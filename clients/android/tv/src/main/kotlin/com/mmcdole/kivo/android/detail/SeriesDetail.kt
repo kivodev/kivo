@@ -23,11 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.tv.R
@@ -41,12 +42,12 @@ import com.mmcdole.kivo.android.ui.ChoicePanel
 import com.mmcdole.kivo.android.ui.Chip
 import com.mmcdole.kivo.android.ui.InlineFailed
 import com.mmcdole.kivo.android.ui.FocusMemory
-import com.mmcdole.kivo.android.ui.IconButton
 import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.KivoIconView
 import com.mmcdole.kivo.android.ui.SkeletonBlock
 import com.mmcdole.kivo.android.ui.SkeletonLine
 import com.mmcdole.kivo.android.ui.Navigator
+import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.LocalSession
@@ -60,7 +61,6 @@ import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
-import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.rating
 
@@ -118,6 +118,26 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val toCards = { if (cardsShown) cards else FocusRequester.Default }
     hero.below = if (strip) pills else cards.takeIf { cardsShown }
 
+    val restart = stringResource(R.string.restart)
+    val markSeason = heading?.takeIf { strip }?.let { season ->
+        stringResource(if (season.userState?.played == true) R.string.mark_season_unplayed else R.string.mark_season_played, seasonName(season.season?.number))
+    }
+    val more = buildList {
+        nextUp?.takeIf { it.userState?.positionMs != null }?.let { add(MoreAction(restart) { navigator.push(Screen.Player(it.id, fromStart = true)) }) }
+        if (markSeason != null) {
+            add(
+                MoreAction(markSeason) {
+                    val unplayed = heading.season?.unplayedCount ?: 0
+                    when {
+                        heading.userState?.played == true -> model.setPlayed(heading.id, false)
+                        unplayed > 1 -> confirming = heading.id to unplayed
+                        else -> model.setPlayed(heading.id, true)
+                    }
+                },
+            )
+        }
+    }
+
     DetailFrame(head.images.backdrop) {
         DetailList(top = HeroTop, bottom = SeriesRoomBelow) {
             item {
@@ -125,6 +145,8 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     HeroTitle(head.title)
                     Spacer(Modifier.height(HeroGap))
                     HeroLine(meta)
+                    Spacer(Modifier.height(HeroGap))
+                    OverviewSlot(hero, page, head.title, work?.overview)
                     Spacer(Modifier.height(HeroGap))
                     nextUp?.let { next ->
                         val code = next.episode?.let(Display::compactEpisodeCode)
@@ -134,16 +156,14 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
                         // Keep Play focused while Next Up loads.
                         if (nextUp != null || work == null) {
-                            PlaybackRow(hero, resume = nextUp?.userState?.positionMs != null) { fromStart ->
-                                nextUp?.let { navigator.push(Screen.Player(it.id, fromStart = fromStart)) }
+                            PlayButton(hero, nextUp?.durationMs, nextUp?.userState?.positionMs) {
+                                nextUp?.let { navigator.push(Screen.Player(it.id)) }
                             }
                         }
-                        WorkActionsRow(model, page, hero, navigator) {
+                        WorkActionsRow(model, page, hero, navigator, more = more) {
                             if (state.played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
                         }
                     }
-                    Spacer(Modifier.height(HeroGap))
-                    OverviewSlot(hero, page, head.title, work?.overview)
                     // Room for its focus outline, and enough that it's wholly off the screen with the episodes at the top.
                     Spacer(Modifier.height(24.dp))
                 }
@@ -154,28 +174,11 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                 item { InlineFailed(seasonsProblem, server, page.retry) }
             } else if (seasons?.isEmpty() != true) {
                 item(key = "episodes") {
-                    // Its strip, heading and cards come to the screen's top together, the hero wholly away rather than half.
+                    // Its line and cards come to the screen's top together, the hero wholly away rather than half.
                     val above = with(LocalDensity.current) { (SafeTop - HeroTop).toPx() }
                     Column(Modifier.bringsTopIntoView(above).raisedOnFocus()) {
-                        when {
-                            strip -> {
-                                SeasonStrip(seasons.orEmpty(), state.selectedSeason, memory, pills, toCards, model.page::chooseSeason)
-                                Spacer(Modifier.height(CardsUnderHeading))
-                            }
-                            // As many seasons as the series is known to have; a single season has no strip.
-                            seasons == null && (series?.seasonCount ?: 0) > 1 -> {
-                                Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight)) {
-                                    repeat(minOf(series?.seasonCount ?: 0, PLACEHOLDERS)) { SkeletonBlock(Modifier.width(60.dp).height(PillHeight), radius = KivoTokens.Radius.full) }
-                                }
-                                Spacer(Modifier.height(CardsUnderHeading))
-                            }
-                        }
-                        SeasonHeading(heading, strip, memory, pills, toCards) { season ->
-                            when {
-                                season.userState?.played == true -> model.setPlayed(season.id, false)
-                                (season.season?.unplayedCount ?: 0) > 1 -> confirming = season.id to (season.season?.unplayedCount ?: 0)
-                                else -> model.setPlayed(season.id, true)
-                            }
+                        SeasonLine(heading, series?.seasonCount) {
+                            if (strip) SeasonStrip(seasons.orEmpty(), state.selectedSeason, memory, pills, toCards, model.page::chooseSeason)
                         }
                         when {
                             episodesProblem != null -> InlineFailed(episodesProblem, server, page.retry, Modifier.padding(top = CardsUnderHeading))
@@ -188,7 +191,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                                     group = cards,
                                     navigator = navigator,
                                     modifier = Modifier.rowPlace(top = FocusBleed - CardsUnderHeading),
-                                    up = { if (strip) memory.requester(SeasonPlayedKey) else FocusRequester.Default },
+                                    up = { if (strip) pills else FocusRequester.Default },
                                 )
                             }
                             else -> EpisodeCardRowSkeleton(Modifier.padding(top = CardsUnderHeading))
@@ -215,19 +218,16 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     if (work != null && nextUp == null) LaunchedEffect(Unit) { memory.replaced("play", "myList") }
 }
 
-/** The focus key of the open season's watched check. */
-private const val SeasonPlayedKey = "season-played"
-
 /**
- * The seasons as pills, the open one outlined in the accent. Focus comes in
- * on the open one, and Down from any goes to [below], past the watched check.
+ * The seasons as pills, the open one by its whole name, outlined in the
+ * accent. Focus comes in on the open one, and Down from any goes to [below].
  */
 @Composable
 private fun SeasonStrip(seasons: List<WorkSummary>, open: WorkSummary?, memory: FocusMemory, group: FocusRequester, below: () -> FocusRequester, onOpen: (String) -> Unit) {
     val state = rememberLazyListState()
     Box(
         Modifier
-            .rowPlace(top = FocusBleed, bottom = FocusBleed)
+            .stripPlace()
             .focusRequester(group)
             .focusProperties {
                 onEnter = {
@@ -245,40 +245,30 @@ private fun SeasonStrip(seasons: List<WorkSummary>, open: WorkSummary?, memory: 
     }
 }
 
+/** As wide as its pills, up to the room there is, and as high as a pill, with its room for focus outside it. */
+private fun Modifier.stripPlace(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val bleed = FocusBleed.roundToPx()
+    val end = if (placeable.width < constraints.maxWidth) SafeEdge.roundToPx() else 0
+    layout(placeable.width - end, placeable.height - bleed * 2) { placeable.place(0, -bleed) }
+}
+
 /**
- * The open season's name, with its watched check when there's a strip above
- * it, which Up from the cards lands on, and how many episodes it has at the
- * right.
+ * The line over a season's cards: the [strip] to choose it from, or
+ * "Episodes" for the only one, then how many episodes it has. Until the
+ * seasons are in, placeholders for as many as the series is known to have.
  */
 @Composable
-private fun SeasonHeading(season: WorkSummary?, strip: Boolean, memory: FocusMemory, pills: FocusRequester, below: () -> FocusRequester, onPlayed: (WorkSummary) -> Unit) {
+private fun SeasonLine(season: WorkSummary?, seasonCount: Int?, strip: @Composable () -> Unit) {
     val colors = Kivo.colors
-    Row(Modifier.width(WideWidth).height(ButtonHeight), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.width(WideWidth).height(PillHeight), horizontalArrangement = Arrangement.spacedBy(HeroGap), verticalAlignment = Alignment.CenterVertically) {
+        val several = (seasonCount ?: 0) > 1
         when {
-            !strip && season != null -> Text(stringResource(R.string.episodes), style = TvType.large, color = colors.text)
-            season != null -> Text(seasonName(season.season?.number), style = TvType.large, color = colors.text)
-            else -> SkeletonLine(160.dp, TvType.large)
+            season == null && several -> repeat(minOf(seasonCount ?: 0, PLACEHOLDERS)) { SkeletonBlock(Modifier.width(60.dp).height(PillHeight), radius = KivoTokens.Radius.full) }
+            season == null -> SkeletonLine(160.dp, TvType.large)
+            several -> Box(Modifier.weight(1f, fill = false)) { strip() }
+            else -> Text(stringResource(R.string.episodes), style = TvType.large, color = colors.text)
         }
-        if (strip && season != null) {
-            val played = season.userState?.played == true
-            Spacer(Modifier.width(HeroGapTight))
-            IconButton(
-                KivoIcon.Watched,
-                stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
-                { onPlayed(season) },
-                Modifier
-                    .focusProperties {
-                        up = pills
-                        down = below()
-                    }
-                    .focusKey(memory, SeasonPlayedKey),
-                on = played,
-                size = ButtonHeight,
-                corners = KivoTokens.Radius.md,
-                container = Color.Transparent,
-            )
-        }
-        Spacer(Modifier.weight(1f))
         season?.season?.episodeCount?.let {
             Text(pluralStringResource(R.plurals.episodes, it, it), style = TvType.small, color = colors.textMuted)
         }
@@ -287,7 +277,7 @@ private fun SeasonHeading(season: WorkSummary?, strip: Boolean, memory: FocusMem
 
 @Composable
 private fun SeasonChip(season: WorkSummary, current: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Chip(seasonLabel(season.season?.number), current, onClick, modifier, height = PillHeight) {
+    Chip(if (current) seasonName(season.season?.number) else seasonLabel(season.season?.number), current, onClick, modifier, height = PillHeight) {
         val colors = Kivo.colors
         val unplayed = season.season?.unplayedCount ?: 0
         if (season.userState?.played == true) {

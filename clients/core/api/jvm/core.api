@@ -1155,7 +1155,9 @@ public final class watch/kivo/player/core/display/TrackName {
 }
 
 public final class watch/kivo/player/core/display/TrackNamesKt {
+	public static final fun getLanguageName (Lwatch/kivo/player/api/models/Track;)Ljava/lang/String;
 	public static final fun getPickerName (Lwatch/kivo/player/api/models/Track;)Lwatch/kivo/player/core/display/TrackName;
+	public static final fun versionWords (Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;)Ljava/lang/String;
 }
 
 public final class watch/kivo/player/core/downloads/DownloadItem {

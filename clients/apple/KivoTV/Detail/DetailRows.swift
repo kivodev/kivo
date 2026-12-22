@@ -2,9 +2,9 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// The rows under a work's hero: cast, more like this, trailers, extras
-/// and, with [collections], the collections it's in; a row with nothing in
-/// it is left out.
+/// The rows under a work's hero: cast, trailers, extras, with [collections]
+/// the collections it's in, then more like this; a row with nothing in it
+/// is left out.
 struct DetailRows: View {
     let work: WorkDetail
     var collections = true
@@ -13,7 +13,6 @@ struct DetailRows: View {
 
     var body: some View {
         cast
-        WorkRow(title: String(localized: "More like this"), works: work.similar ?? [])
         trailers
         WorkRow(title: String(localized: "Extras"), works: work.otherExtras())
         if collections {
@@ -28,6 +27,7 @@ struct DetailRows: View {
                 }
             }
         }
+        WorkRow(title: String(localized: "More like this"), works: work.similar ?? [])
     }
 
     /// The trailer files in the work's folder, then its trailers on YouTube, which open in the YouTube app.

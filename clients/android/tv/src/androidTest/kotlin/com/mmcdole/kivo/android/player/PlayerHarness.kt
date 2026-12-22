@@ -225,7 +225,7 @@ class PlayerHarness(private val compose: ComposeContentTestRule, private val clo
                 }
             }
         }
-        waitFor { shows(node("tracks")) }
+        waitFor { shows(node("Audio & Subtitles")) }
     }
 
     /** Plays three episodes in a row to their ends without input, each in a player of its own, so the next asks "Still watching?". */

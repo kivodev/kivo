@@ -68,6 +68,7 @@ import com.mmcdole.kivo.android.theme.TvType
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.display.timeLeft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -260,7 +261,7 @@ private fun BoxScope.PlayMark(shown: () -> Boolean) {
 }
 
 /**
- * "4. Reload", then the runtime, or "In progress" in the accent, before up to
+ * "4. Reload", then "Watched", the time left or the runtime, before up to
  * [lines] lines of synopsis. While [lit], the text stop, it's dark on a flat
  * white fill. Its colours are given as it's drawn and the fill is drawn behind
  * it, so lighting it costs one card's text a draw.
@@ -271,7 +272,13 @@ private fun EpisodeText(episode: WorkSummary, current: Boolean, lines: Int, lit:
     val light = KivoTokens.light
     val e = episode.episode
     val position = episode.userState?.positionMs
-    val status = if (position != null) stringResource(R.string.in_progress) else episode.durationMs?.let { Display.runtime(it.toLong()) }
+    val duration = episode.durationMs
+    val status = when {
+        episode.userState?.played == true -> stringResource(R.string.watched)
+        duration == null -> null
+        position != null -> Display.timeLeft((duration - position).toLong())
+        else -> Display.runtime(duration.toLong())
+    }
     val synopsis = remember(e?.overview) { synopsisLine(e?.overview) }
     val statusStyle = remember { TvType.small.copy(fontWeight = KivoTokens.FontWeights.medium) }
     // The status sits at the line's start in its own colours, over its own invisible place in the running text.
@@ -328,11 +335,7 @@ private fun EpisodeText(episode: WorkSummary, current: Boolean, lines: Int, lit:
                     status,
                     style = statusStyle,
                     maxLines = 1,
-                    color = if (position != null) {
-                        ColorProducer { if (lit()) light.accent else colors.accent }
-                    } else {
-                        ColorProducer { if (lit()) light.text else colors.text }
-                    },
+                    color = ColorProducer { if (lit()) light.text else colors.text },
                 )
             }
         }

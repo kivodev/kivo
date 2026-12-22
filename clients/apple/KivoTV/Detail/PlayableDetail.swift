@@ -3,11 +3,10 @@ import KivoUI
 import SwiftUI
 
 /// A movie, an episode or another video: its title, details and overview;
-/// Play or Resume, with Play from beginning beside Resume, My List,
-/// watched, the version, audio and subtitle choices, which carry into
-/// playback, and ⋯. An episode has its series above its title, which
-/// opens the series, and its season's episodes below, opening on it. Then
-/// more like this, trailers, cast, extras and collections.
+/// Play or Resume; Watchlist, Watched, Audio & Subtitles, whose choices
+/// carry into playback, and ⋯. An episode has its series above its title,
+/// which opens the series, and its season's episodes below, opening on it.
+/// Then the rows of ``DetailRows``.
 struct PlayableDetail: View {
     let work: WorkSummary
     let page: WorkPageState
@@ -17,7 +16,8 @@ struct PlayableDetail: View {
     @Environment(\.kivoPalette) private var palette
     /// Subtitles downloaded here, by version, shown until the work is read again with them.
     @State private var downloaded: [(versionId: String, track: Track)] = []
-    @State private var searching = false
+    /// Audio & Subtitles, open over the page.
+    @State private var choosing = false
     /// File info, open over the page.
     @State private var showingFileInfo = false
     /// Whether Play has focus, which it takes as the page opens.
@@ -39,29 +39,26 @@ struct PlayableDetail: View {
                         .buttonStyle(.borderless)
                         .font(.headline)
                 }
-                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres), badges: Display.app.qualityBadges(version: version), overview: page.work.map { $0.overview } ?? " ")
+                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres) + quality(version), overview: page.work.map { $0.overview } ?? " ")
                 actions
             }
         } rows: {
             if let episode = work.episode {
-                SeasonRow(title: String(localized: "Season \(episode.seasonNumber)"), episodes: page.episodes?.items, focus: work.id)
+                VStack(alignment: .leading, spacing: TVLayout.titleGap) {
+                    SeasonTitle(String(localized: "Season \(episode.seasonNumber)"))
+                    SeasonRow(episodes: page.episodes?.items, focus: work.id)
+                }
             }
             if let read = page.work {
                 DetailRows(work: read)
             }
         }
         .defaultFocus($playFocused, true)
-        .sheet(isPresented: $searching) {
-            if let version {
-                SubtitleSearchList(
-                    display: server.display,
-                    search: { try await server.session.playback.subtitleResults(version: version) },
-                    download: { result in
-                        let track = try await server.session.playback.addSubtitle(version: version, resultId: result.id)
-                        downloaded.append((version.id, track))
-                        model.chooseSubtitle(id: track.id)
-                    }
-                )
+        .fullScreenCover(isPresented: $choosing) {
+            if let read = page.work, let version {
+                PlaybackChoices(tracks: ChosenTracks(work: read, version: version, choice: page.choice), model: model) { versionId, track in
+                    downloaded.append((versionId, track))
+                }
             }
         }
         .sheet(isPresented: $showingFileInfo) {
@@ -69,6 +66,12 @@ struct PlayableDetail: View {
                 FileInfoPanel(facts: FileFacts.companion.of(version: version))
             }
         }
+    }
+
+    /// The picture of the version that plays, "4K HDR", for the end of the details line.
+    private func quality(_ version: Version?) -> [String] {
+        let words = Display.app.qualityBadges(version: version)
+        return words.isEmpty ? [] : [words.joined(separator: " ")]
     }
 
     /// Opens File info while there's a version to describe.
@@ -82,87 +85,35 @@ struct PlayableDetail: View {
                 .kivoStyle(KivoTokens.TextSize.base, weight: KivoTokens.Weight.semibold)
                 .foregroundStyle(palette.danger)
         } else {
-            HStack(spacing: KivoTokens.spacing * 6) {
-                let resume = DetailWords.resume(work, read: page.work, versionId: page.choice.versionId)
-                Button {
-                    play(fromStart: false)
-                } label: {
-                    Label(resume ?? String(localized: "Play"), systemImage: Symbols.play)
-                }
-                .focused($playFocused)
-                if resume != nil {
-                    Button {
-                        play(fromStart: true)
-                    } label: {
-                        Label("Restart", systemImage: Symbols.playFromBeginning)
-                            .accessibilityLabel(Text("Play from beginning"))
-                    }
-                }
+            PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play"), left: canResume ? work.timeLeft : nil) {
+                play(fromStart: false)
             }
+            .focused($playFocused)
         }
         HStack(spacing: KivoTokens.spacing * 6) {
             UserStateButtons(work: work, page: page)
-            MoreMenu(work: work, fileInfo: fileInfo)
+            if work.available {
+                Button {
+                    choosing = true
+                } label: {
+                    DetailActionLabel(title: String(localized: "Audio & Subtitles"), symbol: "slider.horizontal.3")
+                }
+                .buttonStyle(DetailActionStyle())
+                .disabled(version == nil)
+                .accessibilityIdentifier("playback-choices")
+            }
+            MoreMenu(work: work, restart: work.available && canResume ? { play(fromStart: true) } : nil, fileInfo: fileInfo)
         }
         .focusSection()
-        if work.available, let read = page.work {
-            TrackChoices(work: read, version: version, choice: page.choice, model: model) { searching = true }
-        }
+    }
+
+    private var canResume: Bool {
+        DetailWords.resume(work, read: page.work, versionId: page.choice.versionId) != nil
     }
 
     /// Plays from the server with the version and tracks chosen here.
     private func play(fromStart: Bool) {
         let choice = PlayChoice(workId: work.id, versionId: version?.id, audioTrackId: page.choice.audioTrackId, subtitleTrackId: page.choice.subtitleTrackId)
         server.player.play(choice, fromStart: fromStart)
-    }
-}
-
-/// The version, audio and subtitle choices, each a menu of its own among a
-/// hero's buttons, naming what plays: the version only with more than one,
-/// and each TrackPicker Automatic until a track is chosen. Another version
-/// starts its tracks at Automatic. Subtitles' Search subtitles calls [search].
-private struct TrackChoices: View {
-    let work: WorkDetail
-    let version: Version?
-    let choice: PlayChoice
-    let model: WorkPage
-    let search: () -> Void
-
-    var body: some View {
-        let audio = TrackPicker(
-            kind: .audio,
-            work: work, version: version,
-            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) })
-        )
-        let subtitles = TrackPicker(
-            kind: .subtitles,
-            work: work, version: version,
-            selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
-            search: SubtitleSearch.shared.offered(version: version) ? search : nil
-        )
-        if work.versions.count > 1 || audio.shows || subtitles.shows {
-            HStack(spacing: KivoTokens.spacing * 4) {
-                if work.versions.count > 1 {
-                    Menu {
-                        Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
-                            ForEach(work.versions, id: \.id) { version in
-                                Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
-                            }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Label(version?.name ?? "", systemImage: Symbols.version)
-                    }
-                }
-                if audio.shows {
-                    Menu { audio } label: { Text("Audio · \(audio.value)") }
-                }
-                if subtitles.shows {
-                    Menu { subtitles } label: { Text("Subtitles · \(subtitles.value)") }
-                }
-            }
-            .lineLimit(1)
-            .focusSection()
-        }
     }
 }

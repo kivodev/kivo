@@ -45,10 +45,11 @@ final class DownloadTests: XCTestCase {
         XCTAssert(download.waitForExistence(timeout: 20), "the movie's page has no Download")
         sleep(2)
         // Its subtitle, which comes inside the converted file.
-        app.buttons["Subtitles"].tap()
+        app.buttons["playback-choices"].tap()
         let english = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'English'")).firstMatch
-        XCTAssert(english.waitForExistence(timeout: 5), "the subtitle menu has no English")
+        XCTAssert(english.waitForExistence(timeout: 5), "Audio & Subtitles has no English")
         english.tap()
+        app.buttons["Done"].tap()
         sleep(1)
         download.press(forDuration: 1.2)
         let standard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standard'")).firstMatch
@@ -111,7 +112,7 @@ final class DownloadTests: XCTestCase {
         app.buttons["settings"].tap()
         XCTAssert(app.buttons["Stream info"].waitForExistence(timeout: 5), "Playback settings has no Stream info")
         app.buttons["Stream info"].tap()
-        let source = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Downloaded (converted from'")).firstMatch
+        let source = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Downloaded (converted from'")).firstMatch
         XCTAssert(source.waitForExistence(timeout: 5), "Stream info's Source doesn't name the download")
         let direct = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Direct Play'")).firstMatch
         XCTAssert(direct.exists, "the download doesn't play directly")
@@ -207,14 +208,15 @@ final class DownloadTests: XCTestCase {
         keep("ios-dl2-local-playing")
         closePlayer()
 
-        // Play from Beginning, beside Resume, plays the download from the start.
+        // Restart, in the ⋯ menu, plays the download from the start.
         XCTAssert(play.waitForExistence(timeout: 10), "the movie's page has no Resume")
-        let fromStart = app.buttons["play-from-beginning"]
-        XCTAssert(fromStart.waitForExistence(timeout: 5), "Resume has no Play from Beginning beside it")
+        app.buttons["more"].tap()
+        let fromStart = app.buttons["Restart"]
+        XCTAssert(fromStart.waitForExistence(timeout: 5), "the menu has no Restart")
         sleep(1)
         keep("ios-dl2-restart")
         fromStart.tap()
-        XCTAssert(pause.waitForExistence(timeout: 30), "Play from Beginning didn't play the download")
+        XCTAssert(pause.waitForExistence(timeout: 30), "Restart didn't play the download")
         sleep(3)
         keep("ios-dl2-from-beginning")
         closePlayer()
@@ -229,8 +231,10 @@ final class DownloadTests: XCTestCase {
         sleep(1)
         keep("ios-dl2-show-seasons")
         edit.tap()
-        // Season 1's two episodes, then Season 2's one.
-        app.cells.element(boundBy: 2).tap()
+        // Each season has an Episode 1; Season 2's is the last.
+        let firsts = app.cells.containing(NSPredicate(format: "label CONTAINS '1. Episode 1'"))
+        XCTAssertEqual(firsts.count, 2, "the show doesn't list both seasons' first episodes")
+        firsts.element(boundBy: 1).tap()
         let deleteEpisode = app.buttons["downloads-delete-selected"]
         XCTAssert(deleteEpisode.waitForExistence(timeout: 5), "Edit has no Delete in the bottom bar")
         deleteEpisode.tap()

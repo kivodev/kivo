@@ -3,9 +3,9 @@ import KivoUI
 import SwiftUI
 
 /// A book's page: its primary series and place in it over the title,
-/// opening the series' page; Play, or Resume with the time left, which starts the
-/// book player where the user left off in any app or browser, and Play
-/// from beginning beside it; My List, Mark as Finished and Download; the
+/// opening the series' page; Play, or Resume under the time left, which starts the
+/// book player where the user left off in any app or browser, and Restart
+/// beside it; My List, Mark as Finished and Download; the
 /// overview, the books like it, its authors and narrators, and its
 /// chapters, each starting the book there. It streams, or plays its download when one is ready.
 struct BookDetail: View {
@@ -21,10 +21,13 @@ struct BookDetail: View {
     }
 
     var body: some View {
-        DetailPage(work: work, art: work.images.backdrop ?? work.images.poster, eyebrow: eyebrow, details: details) {
+        DetailPage(work: work, art: work.images.backdrop ?? work.images.poster, eyebrow: eyebrow, details: details, overview: page.work?.overview) {
             actions
-                .actionRowInsets()
-            Overview(text: page.work?.overview)
+        } choices: {
+            EmptyView()
+        } header: {
+            EmptyView()
+        } content: {
             CardRow(title: String(localized: "More like this"), works: page.work?.similar ?? [])
             CastRow(credits: page.work?.credits ?? [])
             if work.available, let chapters, chapters.count > 1 {
@@ -34,8 +37,10 @@ struct BookDetail: View {
                     chapterRow(index: index, chapter: chapter)
                 }
             }
-            Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
-        } actions: {
+        } menu: {
+            if work.available, work.resumeMs != nil {
+                RestartItem { server.listen(work.id, at: 0) }
+            }
             Section {
                 UserStateMenuItems(work: work)
                 GoToLibraryItem(libraryId: work.libraryId)
@@ -59,33 +64,20 @@ struct BookDetail: View {
         return parts
     }
 
-    @ViewBuilder private var actions: some View {
-        if work.available {
-            ActionRow(work: work, page: page, secondary: work.timeLeft) {
-                if server.book.work?.id == work.id {
-                    let playing = server.book.playing
-                    PlayButton(label: playing ? String(localized: "Pause") : String(localized: "Resume"),
-                               symbol: playing ? "pause.fill" : "play.fill", action: server.book.togglePlay)
-                } else {
-                    PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play")) {
-                        server.listen(work.id)
-                    }
+    private var actions: some View {
+        ActionRow(work: work, page: page) {
+            if server.book.work?.id == work.id {
+                let playing = server.book.playing
+                PlayButton(label: playing ? String(localized: "Pause") : String(localized: "Resume"),
+                           left: work.timeLeft,
+                           symbol: playing ? "pause.fill" : "play.fill", action: server.book.togglePlay)
+            } else {
+                PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play"), left: work.resumeMs != nil ? work.timeLeft : nil) {
+                    server.listen(work.id)
                 }
-                if work.resumeMs != nil {
-                    RestartButton { server.listen(work.id, at: 0) }
-                }
-            } extra: {
-                DownloadButton(work: work, choice: PlayChoice(workId: work.id))
             }
-        } else {
-            VStack(spacing: KivoTokens.spacing * 3) {
-                Text("This file is missing")
-                    .font(.headline)
-                    .foregroundStyle(palette.danger)
-                HStack(spacing: KivoTokens.spacing * 3) { UserStateButtons(work: work, page: page) }
-                    .controlSize(.large)
-            }
-            .frame(maxWidth: .infinity)
+        } extra: {
+            DownloadButton(work: work, choice: PlayChoice(workId: work.id))
         }
     }
 

@@ -1,12 +1,13 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { CSSProperties, KeyboardEvent, Ref } from "react";
+import type { CSSProperties, Ref } from "react";
 import { Button, Menu, MenuSection, MenuTrigger, Popover } from "react-aria-components";
 import { subtitlesOff } from "@/api/playback";
 import type { DialogueBoost, PlayStarted, Version } from "@/api/schemas";
 import { Icon } from "@/components/Icon";
-import { type TrackChoices, trackChoices } from "@/components/TrackPicker";
+import { moveInColumns, openAtChosen } from "@/components/menuColumns";
+import { type TrackChoices, trackChoices } from "@/components/trackChoices";
 import { MenuHeading, OptionItem, playerButton, playerMenuPadding, SwitchItem } from "@/features/player/PlayerMenu";
 
 /** The Subtitles section's last item. */
@@ -166,58 +167,4 @@ export function AudioSubtitlesMenu({
       </Popover>
     </MenuTrigger>
   );
-}
-
-/** A column's chosen track. */
-const chosenIn = (rows: readonly HTMLElement[]) =>
-  rows.find((row) => row.getAttribute("role") === "menuitemradio" && row.getAttribute("aria-checked") === "true");
-
-/**
- * Scrolls each scrolling column to its chosen track as the menu opens. A
- * menu opened from the keyboard or a remote focuses its first row, the
- * boost, and focus goes on to the audio playing instead, or the subtitle
- * where there's no choice of audio.
- */
-function openAtChosen(menu: HTMLElement | null) {
-  if (!menu) return;
-  requestAnimationFrame(() => {
-    for (const column of menu.querySelectorAll<HTMLElement>("section")) {
-      const chosen = column.querySelector<HTMLElement>('[aria-checked="true"]');
-      if (!chosen || column.scrollHeight <= column.clientHeight) continue;
-      column.scrollTop = chosen.offsetTop - (column.clientHeight - chosen.offsetHeight) / 2;
-    }
-    const focused = document.activeElement;
-    if (focused === menu || !(focused instanceof HTMLElement) || !menu.contains(focused)) return;
-    chosenIn([...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')])?.focus();
-  });
-}
-
-/**
- * The arrows in the columns while they're side by side: Up and Down move
- * within the focused row's column and stop at its ends, and Left and Right
- * go to the other column's chosen track, or its first row.
- */
-function moveInColumns(e: KeyboardEvent<HTMLElement>) {
-  const vertical = e.key === "ArrowUp" || e.key === "ArrowDown";
-  if (!vertical && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-  const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[role^="menuitem"]') : null;
-  const name = row?.closest<HTMLElement>("[data-column]")?.dataset.column;
-  if (!row || !name) return;
-  const rowsOf = (column: string) => [
-    ...e.currentTarget.querySelectorAll<HTMLElement>(
-      `[data-column="${column}"] [role^="menuitem"]:not([aria-disabled="true"])`,
-    ),
-  ];
-  const own = rowsOf(name);
-  const other = rowsOf(name === "audio" ? "subtitles" : "audio");
-  const across = other[0]?.getBoundingClientRect().left;
-  const here = row.getBoundingClientRect().left;
-  // Stacked, the menu's own arrows go through them as one list.
-  if (across === undefined || Math.abs(across - here) < 1) return;
-  e.preventDefault();
-  e.stopPropagation();
-  let target: HTMLElement | undefined;
-  if (vertical) target = own[own.indexOf(row) + (e.key === "ArrowUp" ? -1 : 1)];
-  else if ((e.key === "ArrowRight") === across > here) target = chosenIn(other) ?? other[0];
-  target?.focus();
 }

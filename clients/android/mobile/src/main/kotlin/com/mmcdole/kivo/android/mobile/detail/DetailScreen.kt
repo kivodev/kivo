@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
@@ -65,7 +67,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,21 +97,16 @@ import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.cast.CastButton
 import com.mmcdole.kivo.android.mobile.ui.Failed
 import com.mmcdole.kivo.android.mobile.ui.sentence
-import com.mmcdole.kivo.android.mobile.ui.ProgressBar
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.labelledTitle
 import com.mmcdole.kivo.android.mobile.ui.markPlayedLabel
-import com.mmcdole.kivo.android.mobile.ui.progressOf
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.catalog.SeasonRef
-import watch.kivo.player.core.catalog.localTrailers
 import watch.kivo.player.core.catalog.resumeAt
 import watch.kivo.player.core.catalog.selectedVersion
-import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
-import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.rating
@@ -118,6 +114,9 @@ import watch.kivo.player.core.display.runtime
 import watch.kivo.player.core.display.timeLeft
 import watch.kivo.player.core.downloads.DownloadStatus
 import watch.kivo.player.core.player.PlayChoice
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * A work's page, as the work's kind has it: a movie, episode, video or
@@ -147,52 +146,83 @@ fun DetailScreen(session: ServerSession, id: String, seasonId: String?, seasonNu
     }
 }
 
+/** What a page's Play plays, a series' being Next Up, and [positionMs], where it was left. */
+private class Playback(val work: WorkSummary, val positionMs: Int?, val play: (fromStart: Boolean) -> Unit)
+
+/** Null when there's nothing to play: a missing file, or a series' Next Up until its page is read. */
+private fun playback(head: WorkSummary, state: DetailUiState, nav: MobileNav): Playback? {
+    val work = state.page.work
+    val choices = state.page.choice
+    if (head.kind == WorkKind.Series) {
+        return work?.series?.nextUp?.let { next -> Playback(next, next.userState?.positionMs) { nav.play(PlayChoice(next.id), fromStart = it) } }
+    }
+    val available = if (work == null) head.available else work.available && work.selectedVersion(choices.versionId)?.available == true
+    if (!available) return null
+    // A book plays in the book player, from its download when it has one; a video its download when it's ready, with the
+    // subtitle chosen here where the download has it, else in the player with the version and tracks chosen here.
+    val ready = state.download?.item?.takeIf { it.status == DownloadStatus.Ready }
+    return Playback(head, if (work != null) work.resumeAt(choices.versionId) else head.userState?.positionMs) { fromStart ->
+        when {
+            head.kind == WorkKind.Book -> nav.play(head, fromStart)
+            ready != null -> nav.play(PlayerRoute(head.id, fromStart, subtitleTrackId = choices.subtitleTrackId, downloadId = ready.id))
+            else -> nav.play(choices, fromStart)
+        }
+    }
+}
+
 /**
- * In a wide window the art is shorter for its width, and the hero, actions
- * and rows under it keep to the leading edge at a readable width, with a
+ * The art with the title over its foot, Play and the actions, the
+ * description, Audio & Subtitles, then the page's rows. A page with a
+ * season's episodes has them in tabs. In a wide window the art is shorter
+ * for its width, the description comes before Play, what's under it keeps to
+ * the leading edge at a readable width, and rows take the tabs' place, a
  * season's episodes a shelf of cards.
  */
 @Composable
 private fun DetailPage(head: WorkSummary, state: DetailUiState, model: DetailViewModel, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
     val list = rememberLazyListState()
-    val titleShown by remember { derivedStateOf { list.firstVisibleItemIndex > 1 } }
-    val seasonHeading = stringResource(R.string.mobile_season_n, head.episode?.seasonNumber ?: 0)
+    val titleShown by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     val wide = LocalWide.current
+    val work = state.page.work
+    val playback = playback(head, state, nav)
+    val seasons = head.kind == WorkKind.Series || head.kind == WorkKind.Episode
+    val tabs = if (seasons && !wide) detailTabs(work) else emptyList()
+    var chosen by rememberSaveable { mutableStateOf(DetailTab.Episodes) }
+    val tab = chosen.takeIf { it in tabs } ?: DetailTab.Episodes
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val artHeight = if (wide) minOf(maxWidth * 9f / 16f, maxHeight * 0.55f) else null
         LazyColumn(Modifier.fillMaxSize().testTag("detail"), state = list) {
-            item(key = "art") { Backdrop(head, artHeight) }
-            item(key = "hero") { Hero(head, state, nav) }
+            item(key = "hero") {
+                Box {
+                    Backdrop(head, artHeight)
+                    Hero(head, work?.genres.orEmpty(), nav, Modifier.align(Alignment.BottomStart))
+                }
+            }
             state.refusal?.let { problem -> item(key = "refusal") { InlineFailure(problem, model.page::retry) } }
-            item(key = "actions") {
-                if (head.kind == WorkKind.Series) SeriesActions(head, state, model, nav) else PlayActions(head, state, model, nav)
+            val overview = head.episode?.overview ?: work?.overview
+            if (wide) item(key = "overview") { Overview(overview) }
+            item(key = "actions") { Actions(head, playback, state, model) }
+            if (!wide) item(key = "overview") { Overview(overview) }
+            if (work != null && head.kind != WorkKind.Series && head.kind != WorkKind.Book) {
+                item(key = "tracks") { PlaybackChoices(work, state.page.choice, model, downloaded = state.download?.item?.status == DownloadStatus.Ready) }
             }
-            item(key = "overview") { Overview(head.episode?.overview ?: state.page.work?.overview) }
-            if (head.kind != WorkKind.Series) {
-                item(key = "tracks") {
-                    state.page.work?.let { TrackRows(it, state.page.choice, model, downloaded = state.download?.item?.status == DownloadStatus.Ready) }
-                }
+            if (tabs.size > 1) item(key = "tabs") { DetailTabs(tabs, tab) { chosen = it } }
+            if (seasons && tab == DetailTab.Episodes) {
+                val current = if (head.kind == WorkKind.Episode) head.id else work?.series?.nextUp?.id
+                seasonItems(state, model, current, nav, openMenu)
             }
-            when (head.kind) {
-                WorkKind.Series -> seasonItems(state, model, nav, openMenu)
-                WorkKind.Episode -> episodeItems(seasonHeading, state, head.id, nav, openMenu, model.page::retry)
-                else -> {}
-            }
-            val credits = state.page.work?.credits.orEmpty()
-            if (credits.isNotEmpty()) item(key = "credits") { CreditsRow(credits, nav) }
-            val similar = state.page.work?.similar.orEmpty()
-            if (similar.isNotEmpty()) item(key = "similar") { WorksRow(stringResource(R.string.mobile_more_like_this), similar, nav, openMenu) }
-            val local = state.page.work?.localTrailers().orEmpty()
-            val online = state.page.work?.youTubeTrailers().orEmpty()
-            if (local.isNotEmpty() || online.isNotEmpty()) item(key = "trailers") { TrailersRow(local, online, nav, openMenu) }
-            state.page.work?.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
-                item(key = "genres") {
-                    Text(genres.joinToString(" · "), Modifier.padding(space(4)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            if (work != null) {
+                if (tab == DetailTab.Cast) creditItems(work.credits, nav)
+                if (tabs.isEmpty() && work.credits.isNotEmpty()) item(key = "credits") { CreditsRow(work.credits, nav) }
+                if (tabs.isEmpty() || tab == DetailTab.Related) relatedItems(work, nav, openMenu)
             }
             item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars).padding(bottom = space(6))) }
         }
-        TopBar(if (titleShown) head.title else null, nav, cast = head.kind != WorkKind.Book) { nav.addToList(head) }
+        TopBar(
+            if (titleShown) head.title else null, nav,
+            cast = head.kind != WorkKind.Book,
+            restart = playback?.takeIf { it.positionMs != null }?.let { { it.play(true) } },
+        ) { nav.addToList(head) }
     }
 }
 
@@ -213,7 +243,7 @@ internal fun InlineFailure(problem: RequestProblem, onRetry: () -> Unit, title: 
 
 /** The page's top bar over the artwork: back and Cast, then the page's colour and title once the title has scrolled away. */
 @Composable
-private fun TopBar(title: String?, nav: MobileNav, cast: Boolean, addToList: () -> Unit) {
+private fun TopBar(title: String?, nav: MobileNav, cast: Boolean, restart: (() -> Unit)?, addToList: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -232,6 +262,17 @@ private fun TopBar(title: String?, nav: MobileNav, cast: Boolean, addToList: () 
                 Icon(Icons.Default.MoreHoriz, stringResource(R.string.mobile_more))
             }
             DropdownMenu(more, onDismissRequest = { more = false }) {
+                if (restart != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.mobile_restart)) },
+                        onClick = {
+                            more = false
+                            restart()
+                        },
+                        leadingIcon = { Icon(Icons.Default.Replay, null) },
+                        modifier = Modifier.testTag("restart"),
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.mobile_add_to_list)) },
                     onClick = {
@@ -267,94 +308,72 @@ private fun Backdrop(head: WorkSummary, height: Dp?) {
     }
 }
 
-/** The title, an episode's series or a book's series and place in it over it, and the details line. */
+/** The title over the foot of the art, an episode's series or a book's series and place in it above it, and the details line. */
 @Composable
-private fun Hero(head: WorkSummary, state: DetailUiState, nav: MobileNav) {
-    val work = state.page.work
-    val version = work?.selectedVersion(state.page.choice.versionId)
-    val wide = LocalWide.current
-    val align = if (wide) TextAlign.Start else TextAlign.Center
-    Column(
-        Modifier.padding(horizontal = space(4)).wideWidth().fillMaxWidth(),
-        horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(space(1)),
-    ) {
-        head.episode?.let { episode ->
-            TextButton(onClick = { nav.openSeries(episode) }) { Text(episode.seriesTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-        (head.book ?: work?.book)?.primarySeries()?.let { series ->
-            TextButton(onClick = { nav.open(BookSeriesRoute(series.id)) }) {
-                Text(series.position?.let { stringResource(R.string.mobile_book_series_place, series.name, it) } ?: series.name)
+private fun Hero(head: WorkSummary, genres: List<String>, nav: MobileNav, modifier: Modifier) {
+    Column(modifier.padding(horizontal = space(4)).wideWidth().fillMaxWidth()) {
+        head.episode?.let { episode -> ParentLink(episode.seriesTitle) { nav.openSeries(episode) } }
+        head.book?.primarySeries()?.let { series ->
+            ParentLink(series.position?.let { stringResource(R.string.mobile_book_series_place, series.name, it) } ?: series.name) {
+                nav.open(BookSeriesRoute(series.id))
             }
         }
         Text(
             labelledTitle(head.title, head.movie),
-            style = if (wide) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium,
-            textAlign = align,
+            style = if (LocalWide.current) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium,
             modifier = Modifier.testTag("title").semantics { heading() },
         )
-        val meta = metaLine(head)
-        if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
-        val badges = Display.qualityBadges(version)
-        if (badges.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(space(2))) {
-                badges.forEach { badge ->
-                    Text(badge, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall).padding(horizontal = space(2), vertical = space(1)), style = MaterialTheme.typography.labelSmall)
-                }
-            }
+        val meta = metaLine(head, genres)
+        if (meta.isNotEmpty()) {
+            Text(meta, Modifier.padding(top = space(1)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** The details line: an episode's code, the years, seasons, runtime, rating, and content rating. */
+/** What a work belongs to, over its title, which opens it. */
 @Composable
-private fun metaLine(head: WorkSummary): String {
+private fun ParentLink(name: String, onClick: () -> Unit) {
+    Row(Modifier.heightIn(min = 48.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The details line: an episode's code and air date, or the years; then seasons, runtime, rating, content rating and two genres. */
+@Composable
+private fun metaLine(head: WorkSummary, genres: List<String>): String {
     val series = head.series
     val years = series?.lastAirYear?.takeIf { it != head.year }?.let { last -> head.year?.let { stringResource(R.string.mobile_years_range, it, last) } }
     return listOfNotNull(
         head.episode?.let { Display.episodeCode(it) },
-        years ?: head.year?.toString(),
+        head.episode?.airDate?.let { LocalDate.parse(it.toString()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) },
+        years ?: head.year?.toString()?.takeIf { head.episode == null },
         series?.seasonCount?.let { pluralStringResource(R.plurals.mobile_count_seasons, it, it) },
         head.durationMs?.takeIf { head.kind != WorkKind.Series }?.let { Display.runtime(it.toLong()) },
         head.communityRating?.takeIf { (head.communityVotes ?: 0) > 0 }?.let { stringResource(R.string.mobile_rating, Display.rating(it)) },
         head.contentRating,
+        genres.take(2).joinToString(", ").takeIf { it.isNotEmpty() && head.episode == null },
     ).joinToString(" · ")
 }
 
+/** Play, over it the episode a series' plays, then the work's actions. */
 @Composable
-private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailViewModel, nav: MobileNav) {
-    val work = state.page.work
-    val choices = state.page.choice
-    val available = if (work == null) head.available else work.available && work.selectedVersion(choices.versionId)?.available == true
-    val position = if (work != null) work.resumeAt(choices.versionId) else head.userState?.positionMs
-    val book = head.kind == WorkKind.Book
-    // A book plays in the book player, from its download when it has one; a video its download when it's ready, with the
-    // subtitle chosen here where the download has it, else in the player with the version and tracks chosen here.
-    val ready = state.download?.item?.takeIf { it.status == DownloadStatus.Ready }
-    fun play(fromStart: Boolean) = when {
-        book -> nav.play(head, fromStart)
-        ready != null -> nav.play(PlayerRoute(head.id, fromStart, subtitleTrackId = choices.subtitleTrackId, downloadId = ready.id))
-        else -> nav.play(choices, fromStart)
-    }
-    Column(Modifier.padding(horizontal = space(4), vertical = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
-        if (available) {
-            PlaybackButtons(position != null, ::play)
-            val duration = head.durationMs
-            if (book && duration != null && position != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(3))) {
-                    progressOf(head)?.let { ProgressBar(it, Modifier.width(72.dp).clip(CircleShape)) }
-                    Text(Display.timeLeft((duration - position).toLong()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else {
+private fun Actions(head: WorkSummary, playback: Playback?, state: DetailUiState, model: DetailViewModel) {
+    Column(Modifier.padding(start = space(4), top = space(4), end = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
+        if (playback != null) {
+            if (head.kind == WorkKind.Series) Text(episodeTarget(playback.work), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            PlayButton(playback.work.durationMs, playback.positionMs) { playback.play(false) }
+        } else if (head.kind != WorkKind.Series) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(2))) {
                 Icon(Icons.Default.Warning, null, tint = LocalKivo.current.warning)
                 Text(stringResource(R.string.mobile_file_missing), color = LocalKivo.current.warning, style = MaterialTheme.typography.titleSmall)
             }
         }
         ActionRow(head, state, model)
-        state.download?.let { download ->
-            Box(Modifier.fillMaxWidth(), contentAlignment = if (LocalWide.current) Alignment.CenterStart else Alignment.Center) { DownloadBadge(download) }
+        if (head.kind != WorkKind.Series) {
+            state.download?.let { download ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = if (LocalWide.current) Alignment.CenterStart else Alignment.Center) { DownloadBadge(download) }
+            }
         }
     }
 }
@@ -364,38 +383,16 @@ private fun episodeTarget(next: WorkSummary): String {
     return listOfNotNull(code, next.title).joinToString(" · ")
 }
 
+/** Play, or Resume and how much of [durationMs] is left from [positionMs]. */
 @Composable
-private fun SeriesActions(head: WorkSummary, state: DetailUiState, model: DetailViewModel, nav: MobileNav) {
-    val next = state.page.work?.series?.nextUp
-    Column(Modifier.padding(horizontal = space(4), vertical = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
-        if (next != null) {
-            Text(episodeTarget(next), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            PlaybackButtons(next.userState?.positionMs != null) { nav.play(PlayChoice(next.id), fromStart = it) }
-        }
-        ActionRow(head, state, model)
-    }
-}
-
-@Composable
-internal fun PlaybackButtons(resume: Boolean, play: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space(2))) {
-        Button(
-            onClick = { play(false) },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("play"),
-            shape = CircleShape,
-        ) {
-            Icon(Icons.Default.PlayArrow, null)
+internal fun PlayButton(durationMs: Int?, positionMs: Int?, onPlay: () -> Unit) {
+    Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("play"), shape = CircleShape) {
+        Icon(Icons.Default.PlayArrow, null)
+        Spacer(Modifier.width(space(2)))
+        Text(stringResource(if (positionMs != null) R.string.mobile_resume else R.string.mobile_play), style = MaterialTheme.typography.titleSmall)
+        if (positionMs != null && durationMs != null) {
             Spacer(Modifier.width(space(2)))
-            Text(stringResource(if (resume) R.string.mobile_resume else R.string.mobile_play), style = MaterialTheme.typography.titleSmall)
-        }
-        if (resume) {
-            IconButton(
-                onClick = { play(true) },
-                modifier = Modifier.testTag("startOver"),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(),
-            ) {
-                Icon(Icons.Default.Replay, stringResource(R.string.mobile_start_over))
-            }
+            Text(Display.timeLeft((durationMs - positionMs).toLong()), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

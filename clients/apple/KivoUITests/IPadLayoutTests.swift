@@ -135,12 +135,11 @@ final class IPadLayoutTests: XCTestCase {
         keep("ipad-third-search")
     }
 
-    /// A series' seasons at full screen are pills over the open season's
-    /// name and its check, which asks before marking the season watched; a
-    /// third of the screen has the season menu instead. The series is
-    /// `KIVO_SERIES` (Severance by default), found by Search. It changes
-    /// nothing on the server.
-    func testSeasonPillsAtFullScreen() throws {
+    /// A series at full screen has its season menu over a row of episode
+    /// cards; a third of the screen has them in a list. The series is `KIVO_SERIES`
+    /// (Severance by default), found by Search. It changes nothing on the
+    /// server.
+    func testSeasonsAndEpisodes() throws {
         let series = environment["KIVO_SERIES"] ?? "Severance"
         try signIn(app, home: app.homeTab, allowingLocalNetwork: true)
         fill()
@@ -156,51 +155,28 @@ final class IPadLayoutTests: XCTestCase {
         sleep(2)
         result.tap()
 
-        let pills = app.buttons.matching(identifier: "season-pill")
+        let seasons = app.buttons["season"]
         XCTAssert(app.buttons["play"].waitForExistence(timeout: 20), "\(series)'s page has no Play")
-        // Under a long overview the seasons start below the fold.
-        if !pills.firstMatch.waitForExistence(timeout: 5) { app.swipeUp() }
-        XCTAssert(pills.firstMatch.waitForExistence(timeout: 10), "\(series) has no season pills at full screen")
-        XCTAssertFalse(app.buttons["season"].exists, "full screen has the season menu")
-        let check = app.buttons["season-watched"]
-        XCTAssert(check.exists, "the season has no check")
-        XCTAssertEqual(pills.allElementsBoundByIndex.filter(\.isSelected).count, 1, "not one season pill is selected")
+        XCTAssert(seasons.waitForExistence(timeout: 10), "\(series) has no season menu at full screen")
         sleep(2)
         keep("ipad-full-seasons")
 
-        let other = try XCTUnwrap(pills.allElementsBoundByIndex.first { !$0.isSelected && $0.isHittable }, "no other season pill in view")
-        let name = other.label
+        let name = seasons.label
+        seasons.tap()
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Season ", name)).firstMatch
+        XCTAssert(other.waitForExistence(timeout: 5), "the menu has no other season")
         other.tap()
-        XCTAssert(app.staticTexts[name].waitForExistence(timeout: 5), "the heading isn't \(name)")
-        XCTAssert(other.isSelected, "the tapped pill isn't selected")
+        let changed = NSPredicate { _, _ in seasons.label != name }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: changed, evaluatedWith: nil)], timeout: 5), .completed, "the season chosen isn't open")
         sleep(2)
         keep("ipad-full-seasons-other")
 
-        if check.label == "Mark season as watched" {
-            check.tap()
-            let question = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "episodes as watched?")).firstMatch
-            XCTAssert(question.waitForExistence(timeout: 5), "the check didn't ask first")
-            keep("ipad-full-seasons-confirm")
-            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-            XCTAssert(question.waitForNonExistence(timeout: 5), "the confirmation stayed open")
-        }
-
-        // A shelf: the episodes side by side, in one row, under the seasons.
         let episodes = app.buttons.matching(identifier: "episode")
-        if !episodes.firstMatch.waitForExistence(timeout: 5) { app.swipeUp() }
         XCTAssert(episodes.firstMatch.waitForExistence(timeout: 10), "the season has no episodes")
-        let shelf = episodes.allElementsBoundByIndex.prefix(2)
-        if shelf.count == 2 {
-            XCTAssertEqual(shelf.first?.frame.minY, shelf.last?.frame.minY, "full screen's episodes aren't a shelf")
-        }
-        sleep(2)
-        keep("ipad-full-episodes")
-        // Back up to the seasons, which a third of the screen makes a menu.
-        app.swipeDown()
+        XCTAssert(app.buttons["all-episodes"].exists, "full screen's episodes aren't a row of cards")
 
         resize(toFraction: 0.33)
-        XCTAssert(app.buttons["season"].waitForExistence(timeout: 10), "a third of the screen has no season menu")
-        XCTAssertFalse(pills.firstMatch.exists, "a third of the screen has season pills")
+        XCTAssert(seasons.waitForExistence(timeout: 10), "a third of the screen has no season menu")
         // A list: the episodes one above another.
         if !episodes.firstMatch.waitForExistence(timeout: 5) { app.swipeUp() }
         let rows = episodes.allElementsBoundByIndex.prefix(2)
@@ -210,11 +186,11 @@ final class IPadLayoutTests: XCTestCase {
         keep("ipad-third-seasons")
     }
 
-    /// A long press on a card in a season's shelf is that episode's menu:
-    /// Mark as Watched from the second card marks the second episode and
-    /// leaves the first as it was. The series is `KIVO_SERIES` (Severance
-    /// by default), found by Search; the mark is undone at the end.
-    func testAShelfCardsLongPressIsItsOwn() throws {
+    /// A long press on an episode's row is that episode's menu: Mark as
+    /// Watched from the second row marks the second episode and leaves the
+    /// first as it was. The series is `KIVO_SERIES` (Severance by default),
+    /// found by Search; the mark is undone at the end.
+    func testAnEpisodesLongPressIsItsOwn() throws {
         let series = environment["KIVO_SERIES"] ?? "Severance"
         try signIn(app, home: app.homeTab, allowingLocalNetwork: true)
         fill()
@@ -234,15 +210,14 @@ final class IPadLayoutTests: XCTestCase {
         let first = episodes.element(boundBy: 0)
         let second = episodes.element(boundBy: 1)
         XCTAssert(second.waitForExistence(timeout: 10), "the season has fewer than two episodes")
-        XCTAssertEqual(first.frame.minY, second.frame.minY, "full screen's episodes aren't a shelf")
         let firstLabel = first.label
         let watched = second.label.contains(", Watched")
 
         toggleWatched(second)
         let marked = NSPredicate { _, _ in second.label.contains(", Watched") != watched }
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: marked, evaluatedWith: nil)], timeout: 10), .completed, "the second card's menu didn't mark the second episode")
-        XCTAssertEqual(first.label, firstLabel, "the second card's menu marked the first episode")
-        keep("ipad-shelf-card-menu")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: marked, evaluatedWith: nil)], timeout: 10), .completed, "the second row's menu didn't mark the second episode")
+        XCTAssertEqual(first.label, firstLabel, "the second row's menu marked the first episode")
+        keep("ipad-episode-menu")
 
         toggleWatched(second)
         let undone = NSPredicate { _, _ in second.label.contains(", Watched") == watched }

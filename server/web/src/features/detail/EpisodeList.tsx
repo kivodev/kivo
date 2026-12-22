@@ -1,17 +1,20 @@
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import type { WorkSummary } from "@/api/schemas";
 import { workQueries } from "@/api/works";
 import { Artwork, cardDensity } from "@/components/Artwork";
+import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { ProgressBar } from "@/components/ProgressBar";
+import { usePhoneLayout } from "@/components/phoneLayout";
 import { Row } from "@/components/Row";
 import { Corner, cardStatus, StatusBadge } from "@/components/WorkBadges";
-import { formatRuntime } from "@/i18n/format";
+import { formatRuntime, formatTimeLeft } from "@/i18n/format";
 import { keyName } from "@/lib/keys";
+import { isTv } from "@/tv/flag";
 
 /** An episode's number, such as "3", or "1–2" for a multi-episode file. */
 function episodeRange(w: WorkSummary): string {
@@ -23,6 +26,54 @@ function episodeRange(w: WorkSummary): string {
 /** The fraction of an episode played, while it's in progress. */
 function progressOf(w: WorkSummary): number | undefined {
   return w.userState?.positionMs !== undefined && w.durationMs ? w.userState.positionMs / w.durationMs : undefined;
+}
+
+/**
+ * A season's episodes under their heading: a row of cards that opens on the
+ * episode the page is about, with See all for them as a list. A phone shows
+ * the list alone.
+ */
+export function SeasonEpisodes({
+  seasonId,
+  currentId,
+  entry,
+  count,
+  heading,
+}: {
+  seasonId: string;
+  /** The episode whose page this is. */
+  currentId?: string;
+  /** The episode the row opens on: Next Up, or the page's own. */
+  entry?: string;
+  /** The season's episode count. */
+  count?: number;
+  heading: ReactNode;
+}) {
+  const phone = usePhoneLayout();
+  const [all, setAll] = useState(false);
+  if (isTv) return <EpisodeShelf seasonId={seasonId} currentId={currentId} entry={entry} header={heading} />;
+  const header = (
+    <div className="flex min-h-10 items-center gap-4">
+      {heading}
+      {count !== undefined && (
+        <span data-part="episode-count" className="ml-auto text-sm text-text-muted">
+          <Plural value={count} one="# episode" other="# episodes" />
+        </span>
+      )}
+      {!phone && (
+        <Button variant="ghost" className="-mr-4 text-accent" onPress={() => setAll(!all)}>
+          {all ? <Trans>Show less</Trans> : <Trans>See all</Trans>}
+        </Button>
+      )}
+    </div>
+  );
+  if (!phone && !all) return <EpisodeShelf seasonId={seasonId} currentId={currentId} entry={entry} header={header} />;
+  return (
+    <div className="flex flex-col gap-4">
+      {header}
+      <EpisodeList seasonId={seasonId} currentId={currentId} count={count} />
+    </div>
+  );
 }
 
 type Props = {
@@ -37,9 +88,9 @@ type Props = {
  * marks. The play button on each still starts that episode, resuming one
  * in progress. The rest of the row opens the episode's page. Until the
  * list arrives, a placeholder row of the same size holds each episode's
- * place. A TV shows them as an EpisodeShelf instead.
+ * place.
  */
-export function EpisodeList({ seasonId, currentId, count = 1 }: Props) {
+function EpisodeList({ seasonId, currentId, count = 1 }: Props) {
   const episodes = useQuery({ ...workQueries.children(seasonId), placeholderData: (prev) => prev });
 
   if (episodes.isPending) return <EpisodesSkeleton count={count} />;
@@ -81,16 +132,28 @@ function EpisodeRowSkeleton() {
   );
 }
 
-function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; current: boolean; preview: boolean }) {
-  const synopsis = current ? undefined : synopsisOf(w);
+/** What the play button on an episode's still does: "Resume S3 E3: Episode 3". */
+function usePlayLabel(w: WorkSummary): string {
   const { t } = useLingui();
-  const progress = progressOf(w);
-  const status = cardStatus(w);
   const season = w.episode?.seasonNumber ?? 0;
   const number = episodeRange(w);
   const title = w.title;
-  const playLabel =
-    progress !== undefined ? t`Resume S${season} E${number}: ${title}` : t`Play S${season} E${number}: ${title}`;
+  return progressOf(w) !== undefined
+    ? t`Resume S${season} E${number}: ${title}`
+    : t`Play S${season} E${number}: ${title}`;
+}
+
+/** A play button on a still, shown while the pointer or focus is on the episode, and always on touch. */
+const playOverStill =
+  "items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-card transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100";
+
+function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; current: boolean; preview: boolean }) {
+  const synopsis = current ? undefined : synopsisOf(w);
+  const progress = progressOf(w);
+  const status = cardStatus(w);
+  const number = episodeRange(w);
+  const title = w.title;
+  const playLabel = usePlayLabel(w);
 
   return (
     <li
@@ -107,7 +170,7 @@ function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; cu
             params={{ workId: w.id }}
             aria-label={playLabel}
             data-part="episode-play"
-            className="absolute inset-0 z-10 m-auto flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-card transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+            className={`absolute inset-0 z-10 m-auto flex size-10 ${playOverStill}`}
           >
             <Icon name="play" />
           </Link>
@@ -120,10 +183,12 @@ function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; cu
         aria-current={current ? "page" : undefined}
         className="min-w-0 flex-1 rounded-sm after:absolute after:inset-0 after:rounded-md"
       >
-        <div className="line-clamp-2 font-semibold">
-          <span className="text-text-muted">E{number}</span> {title}
+        <div
+          className={`line-clamp-2 font-semibold ${current ? "text-accent" : w.userState?.played ? "text-text-muted" : ""}`}
+        >
+          {number}. {title}
         </div>
-        <div className="text-sm text-text-muted">{w.durationMs ? formatRuntime(w.durationMs) : ""}</div>
+        <div className="text-sm text-text-muted">{timeOf(w)}</div>
         {synopsis && (
           <p className="mt-2 hidden max-w-prose text-sm leading-relaxed text-text-muted sm:line-clamp-3">{synopsis}</p>
         )}
@@ -154,13 +219,13 @@ type ShelfProps = {
 };
 
 /**
- * A season's episodes on TV, as the Apple app shows them in a wide window:
- * a row of cards, each its still with the progress bar and a check once
+ * A season's episodes as the Apple app shows them in a wide window: a row of
+ * cards, each its still with the progress bar and a check once
  * watched, then "4. Reload", and the runtime before two lines of its synopsis. A season with no synopses
- * keeps its cards a line shorter. The header heads the row, so the page
- * scrolls it into view with the cards.
+ * keeps its cards a line shorter. The header heads the row, so on TV the
+ * page scrolls it into view with the cards.
  *
- * A card has two stops, as a touch screen's still and text are two targets:
+ * On TV a card has two stops, as a touch screen's still and text are two targets:
  * focus lands on the still, where OK or the remote's Play plays the episode,
  * and Down moves to its text, where OK opens its page. Left and Right stay
  * on the same stop, so descriptions can be read along the row. It's one
@@ -168,7 +233,7 @@ type ShelfProps = {
  * stylesheet reads, so changing stop renders nothing and moving along the
  * row measures nothing more.
  */
-export function EpisodeShelf({ seasonId, currentId, entry, header }: ShelfProps) {
+function EpisodeShelf({ seasonId, currentId, entry, header }: ShelfProps) {
   const episodes = useQuery({ ...workQueries.children(seasonId), placeholderData: (prev) => prev });
   const navigate = useNavigate();
   const shelf = useRef<HTMLDivElement>(null);
@@ -278,21 +343,35 @@ function synopsisOf(w: WorkSummary): string | undefined {
   return text || undefined;
 }
 
+/** Watched, the time left of an episode in progress, or its runtime. */
+function timeOf(w: WorkSummary): ReactNode {
+  const { positionMs, played } = w.userState ?? {};
+  if (played) return <Trans>Watched</Trans>;
+  if (!w.durationMs) return undefined;
+  return positionMs ? formatTimeLeft(w.durationMs - positionMs) : formatRuntime(w.durationMs);
+}
+
 function EpisodeCard({ episode: w, lines, current }: { episode: WorkSummary; lines: 1 | 2; current: boolean }) {
   const progress = progressOf(w);
   const status = cardStatus(w);
-  const time = w.durationMs ? formatRuntime(w.durationMs) : undefined;
+  const time = timeOf(w);
   const synopsis = current ? undefined : synopsisOf(w);
+  const playLabel = usePlayLabel(w);
 
   return (
-    <div data-part="episode-card" data-current={current || undefined} className="flex min-w-0 flex-col gap-2">
+    <div
+      data-part="episode-card"
+      data-current={current || undefined}
+      className="group relative flex min-w-0 flex-col gap-2"
+    >
       <Link
         to="/works/$workId"
         params={{ workId: w.id }}
         state={{ work: w }}
+        aria-current={current ? "page" : undefined}
         className="flex flex-col gap-2 rounded-md"
       >
-        <div data-tv-ring className="relative">
+        <div data-tv-ring className={`relative rounded-md ${current ? "ring-2 ring-accent tv:ring-0" : ""}`}>
           <Artwork
             image={w.images.still ?? w.images.backdrop}
             title={w.title}
@@ -311,7 +390,7 @@ function EpisodeCard({ episode: w, lines, current }: { episode: WorkSummary; lin
               <Trans>Viewing</Trans>
             </span>
           )}
-          {w.available && (
+          {isTv && w.available && (
             <span
               aria-hidden="true"
               data-part="episode-play-hint"
@@ -332,6 +411,19 @@ function EpisodeCard({ episode: w, lines, current }: { episode: WorkSummary; lin
           </p>
         </div>
       </Link>
+      {!isTv && w.available && (
+        <span className="pointer-events-none absolute inset-x-0 top-0 flex aspect-landscape items-center justify-center">
+          <Link
+            to="/watch/$workId"
+            params={{ workId: w.id }}
+            aria-label={playLabel}
+            data-part="episode-play"
+            className={`pointer-events-auto flex size-12 ${playOverStill}`}
+          >
+            <Icon name="play" />
+          </Link>
+        </span>
+      )}
     </div>
   );
 }

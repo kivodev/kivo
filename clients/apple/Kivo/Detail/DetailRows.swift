@@ -164,7 +164,7 @@ struct CastRow: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.text)
                     .lineLimit(2, reservesSpace: true)
-                Text(credit.character ?? Words.role(credit.knownRole, credit.role))
+                Text(credit.line)
                     .font(.caption)
                     .foregroundStyle(palette.textMuted)
             }
@@ -174,6 +174,11 @@ struct CastRow: View {
         .frame(width: faceWidth)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension Credit {
+    /// Who they play, else what they did.
+    var line: String { character ?? Words.role(knownRole, role) }
 }
 
 /// The overview, three lines until More; its skeleton until the page is read.
@@ -201,7 +206,7 @@ struct Overview: View {
                     } label: {
                         VStack(alignment: .leading, spacing: KivoTokens.spacing) {
                             body
-                            Text(expanded ? "Less" : "More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).tapTarget()
+                            Text(expanded ? "Less" : "More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent)
                         }
                         .contentShape(Rectangle())
                     }

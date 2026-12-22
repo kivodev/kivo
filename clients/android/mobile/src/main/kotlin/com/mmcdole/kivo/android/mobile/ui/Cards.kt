@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -233,6 +234,26 @@ fun CollectionCard(collection: CollectionSummary?, width: Dp, onClick: () -> Uni
     }
 }
 
+/** A person's round photo, or their initial without one. */
+@Composable
+fun PersonPhoto(name: String, image: ImageRef?, size: Dp) {
+    Box(Modifier.size(size).clip(CircleShape)) { NamedArtwork(name, image, size) }
+}
+
+/** [image] filling this box, or the initial of [name] without one. */
+@Composable
+private fun BoxScope.NamedArtwork(name: String?, image: ImageRef?, width: Dp) {
+    Artwork(image, width, Modifier.matchParentSize())
+    if (image == null && name != null) {
+        Text(
+            name.take(1).uppercase(),
+            Modifier.align(Alignment.Center).wrapContentSize(),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** A square or round picture with a name and line under it: an author, a book series or a credit. */
 @Composable
 fun NamedCard(
@@ -258,15 +279,7 @@ fun NamedCard(
                     },
                 ),
         ) {
-            Artwork(image, width, Modifier.matchParentSize())
-            if (image == null && name != null) {
-                Text(
-                    name.take(1).uppercase(),
-                    Modifier.align(Alignment.Center).wrapContentSize(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            NamedArtwork(name, image, width)
         }
         Text(name.orEmpty(), Modifier.padding(top = space(2)).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(

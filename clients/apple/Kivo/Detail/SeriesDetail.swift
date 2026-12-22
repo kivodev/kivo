@@ -2,17 +2,11 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A series: Play or Resume of Next Up, with the episode's
-/// number and title above the button and a round Play from Beginning
-/// beside it once it's started, then the overview, the seasons,
-/// then the season's episodes. In a regular width the seasons are a row of
-/// pills, "S1" with its unwatched count, over the season's name and a check
-/// that marks it watched or unwatched, and its episodes a shelf of cards
-/// that opens on Next Up; in a compact one they're a "Season 1 ▾" menu,
-/// each with its unwatched count or Watched, and Mark Season as Watched,
-/// over a list of episode rows. It opens on the season the core's `WorkPage`
-/// opens it on; Specials are last, as the server orders them. Download offers
-/// Next Up, the displayed season or the whole series.
+/// A series: the episode Next Up is, with Play or Resume, then the overview,
+/// and its seasons' episodes, cast and related titles in tabs. It opens on
+/// the season the core's `WorkPage` opens it on; Specials are last, as the
+/// server orders them. Download offers Next Up, the displayed season or the
+/// whole series, and the ⋯ menu marks the season watched.
 struct SeriesDetail: View {
     /// What shows of the series: its page's summary once read.
     let series: WorkSummary
@@ -20,15 +14,9 @@ struct SeriesDetail: View {
     /// Where a season chosen goes.
     let model: WorkPage
     @Environment(ServerModel.self) private var server
-    @Environment(\.kivoPalette) private var palette
-    @Environment(\.wide) private var wide
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.detailLoad) private var load
+    @State private var tab = DetailTab.episodes
     @State private var confirmingPlayed = false
-    @State private var confirmingCheck = false
-    // The watched state a tap last asked for, by season, so the check
-    // animates only when that answer arrives.
-    @State private var askedSeasonPlayed: [String: Bool] = [:]
     @State private var downloading: EpisodesToDownload?
 
     /// What the download sheet is for.
@@ -48,90 +36,39 @@ struct SeriesDetail: View {
         page.seasons?.getOrNull() as? [WorkSummary] ?? []
     }
 
-    private var seasonsRead: Bool {
-        page.seasons?.getOrNull() != nil
-    }
-
-    /// Why the seasons couldn't be read, when the server refused them.
-    private var seasonsProblem: RequestProblem? {
-        page.seasons?.problemOrNull().flatMap { $0.isUnreachable ? nil : $0 }
-    }
-
     /// The season whose episodes are on screen.
     private var season: WorkSummary? { page.displayedSeason }
 
-    private var seasonId: String? { page.selectedSeason?.id }
-
-    /// The episodes shown: the open season's, the last season's kept until the next's are read; nil until the first are.
-    private var episodes: [WorkSummary]? {
-        page.episodes?.items
-    }
-
-    /// Why the open season's episodes couldn't be read, when the server refused them.
-    private var episodesProblem: RequestProblem? {
-        page.episodes?.problem.flatMap { $0.isUnreachable ? nil : $0 }
-    }
-
     var body: some View {
-        DetailPage(work: series, art: series.images.backdrop ?? series.images.poster, details: details) {
+        DetailPage(
+            work: series,
+            art: series.images.backdrop ?? series.images.poster,
+            details: DetailWords.seriesDetails(series),
+            overview: page.work?.overview,
+            tab: tab
+        ) {
             actions
-                .actionRowInsets()
-            Overview(text: page.work?.overview)
-            if let seasonsProblem {
-                InlineFailure(title: String(localized: "Couldn't load the seasons."), problem: seasonsProblem, retry: model.retry)
-            } else if !seasonsRead {
-                seasonsSkeleton
-            } else if !seasons.isEmpty, horizontalSizeClass == .regular {
-                if seasons.count > 1 {
-                    seasonPills
-                        .detailRow(EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0))
-                }
-                // Over the shelf, as wide as it is.
-                seasonHeading
-                    .detailRow(EdgeInsets(top: seasons.count > 1 ? 8 : 20, leading: 20, bottom: 4, trailing: 20))
-            } else if !seasons.isEmpty {
-                seasonMenu
-                    // Over the episodes, as wide as they are.
-                    .wideWidth(KivoTokens.Container.prose, wide: wide)
-                    .wideWidth(.infinity, wide: wide)
-                    .padding(.top, 12)
-                    .overlay(alignment: .top) { Divider() }
-                    .detailRow(EdgeInsets(top: 18, leading: 20, bottom: 4, trailing: 20))
+        } choices: {
+            EmptyView()
+        } header: {
+            DetailTabHeader(tab: $tab, page: page, model: model)
+        } content: {
+            DetailTabContent(tab: tab, page: page, model: model, current: series.series?.nextUp?.id)
+        } menu: {
+            if let next = series.series?.nextUp, next.available, next.resumeMs != nil {
+                RestartItem { server.player.play(PlayChoice(workId: next.id), fromStart: true) }
             }
-            if let episodesProblem {
-                InlineFailure(title: String(localized: "Couldn't load this season."), problem: episodesProblem, retry: model.retry)
-            } else if let episodes, horizontalSizeClass == .regular {
-                EpisodeShelf(episodes: episodes, current: series.series?.nextUp?.id, focus: series.series?.nextUp?.id)
-                    // Each season's shelf starts at its own beginning, or its Next Up.
-                    .id(page.episodes?.seasonId)
-            } else if let episodes {
-                ForEach(episodes, id: \.id) { episode in
-                    EpisodeRow(episode: episode, current: episode.id == series.series?.nextUp?.id)
-                }
-            } else if seasonsProblem == nil, !seasonsRead || !seasons.isEmpty {
-                if horizontalSizeClass == .regular {
-                    EpisodeShelfSkeleton()
-                } else {
-                    let known = season ?? (page.episodes?.seasonId).flatMap { server.session.library.known(id: $0) }
-                    EpisodeRowSkeletons(count: known?.season?.episodeCount?.intValue)
-                }
-            }
-            if let read = page.work {
-                CardRow(title: String(localized: "More like this"), works: read.similar ?? [])
-                TrailersRow(work: read)
-                CastRow(credits: read.credits)
-                CardRow(title: String(localized: "Extras"), works: read.otherExtras())
-            }
-            Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
-        } actions: {
             UserStateMenuItems(work: series)
+            if let season { seasonItem(season) }
             GoToLibraryItem(libraryId: series.libraryId)
         }
-        // A pending confirmation belongs to the season that was on screen.
-        .onChange(of: season?.id) {
-            confirmingPlayed = false
-            confirmingCheck = false
+        .confirmationDialog(
+            String(localized: "Mark \(unplayedInSeason) episodes as watched?"), isPresented: $confirmingPlayed, titleVisibility: .visible
+        ) {
+            Button(String(localized: "Mark as watched")) { setSeasonPlayed(true) }
         }
+        // A pending confirmation belongs to the season that was on screen.
+        .onChange(of: season?.id) { confirmingPlayed = false }
         .sheet(item: $downloading) { what in
             switch what {
             case let .season(season):
@@ -142,74 +79,46 @@ struct SeriesDetail: View {
         }
     }
 
-    /// The seasons' place while they're read: the pills, as many as the series has, in a regular width, and the season's heading.
-    @ViewBuilder private var seasonsSkeleton: some View {
-        let count = Int(series.series?.seasonCount?.intValue ?? 0)
-        if horizontalSizeClass == .regular, count > 1 {
-            HStack(spacing: KivoTokens.spacing * 2) {
-                ForEach(0..<min(count, 12), id: \.self) { _ in
-                    SkeletonBlock(width: 64, height: 36, radius: 18)
-                }
-            }
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .detailRow(EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0))
-        }
-        Text(verbatim: " ")
-            .font(.title3.weight(.bold))
-            .skeletonLine(width: 120)
-            .frame(minHeight: 44)
-            .detailRow(EdgeInsets(top: count > 1 && horizontalSizeClass == .regular ? 8 : 20, leading: 20, bottom: 4, trailing: 20))
-    }
-
     private var unplayedInSeason: Int {
         Int(season?.season?.unplayedCount ?? 0)
     }
 
-    private var markSeasonTitle: String {
-        String(localized: "Mark \(unplayedInSeason) episodes as watched?")
-    }
-
-    /// Marks the season watched, asking first when that's more than one episode.
-    private func markSeasonWatched(confirming: Binding<Bool>) {
-        if unplayedInSeason > 1 {
-            confirming.wrappedValue = true
-        } else {
-            setSeasonPlayed(true)
+    /// Marks the open season watched, asking first when that's more than one episode, or unwatched.
+    private func seasonItem(_ season: WorkSummary) -> some View {
+        let played = season.userState?.played == true
+        return Button {
+            if played {
+                setSeasonPlayed(false)
+            } else if unplayedInSeason > 1 {
+                confirmingPlayed = true
+            } else {
+                setSeasonPlayed(true)
+            }
+        } label: {
+            Label(
+                played ? String(localized: "Mark \(season.title) as unwatched") : String(localized: "Mark \(season.title) as watched"),
+                systemImage: played ? "eye.slash" : "checkmark.rectangle.stack"
+            )
         }
+        .accessibilityIdentifier("season-watched")
     }
 
     private func setSeasonPlayed(_ played: Bool) {
         guard let season else { return }
         Haptics.success()
-        askedSeasonPlayed[season.id] = played
         server.session.workActions.setPlayed(workId: season.id, played: played)
-    }
-
-    private var markSeasonButton: some View {
-        Button(String(localized: "Mark as watched")) {
-            setSeasonPlayed(true)
-        }
-    }
-
-    private var details: [String] {
-        DetailWords.seriesDetails(series)
     }
 
     @ViewBuilder private var actions: some View {
         if !load.loaded, load.problem == nil {
             // Next Up comes with the series' page.
             ActionRowSkeleton()
-                .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
         } else {
             let next = series.series?.nextUp
             ActionRow(work: series, page: page, target: next.map(DetailWords.episodeTarget)) {
                 if let next {
-                    PlayButton(label: DetailWords.play(nextUp: next)) {
+                    PlayButton(label: DetailWords.play(nextUp: next), left: next.resumeMs == nil ? nil : next.timeLeft) {
                         server.player.play(PlayChoice(workId: next.id))
-                    }
-                    if next.resumeMs != nil {
-                        RestartButton { server.player.play(PlayChoice(workId: next.id), fromStart: true) }
                     }
                 }
             } extra: {
@@ -220,7 +129,7 @@ struct SeriesDetail: View {
 
     private var downloadMenu: some View {
         Menu {
-            if let next = series.series?.nextUp, server.download(of: next.id) == nil {
+            if let next = series.series?.nextUp, !server.hasDownload(of: next.id) {
                 Button {
                     server.startDownload(next.id)
                 } label: {
@@ -248,182 +157,5 @@ struct SeriesDetail: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Download"))
         .accessibilityIdentifier("download")
-    }
-
-    private var seasonMenu: some View {
-        HStack {
-            Menu {
-                Picker(String(localized: "Season"), selection: Binding(get: { seasonId }, set: { id in if let id { model.chooseSeason(id: id) } })) {
-                    ForEach(seasons, id: \.id) { season in
-                        Button {} label: {
-                            Text(season.title)
-                            Text(seasonState(season))
-                        }
-                        .tag(String?.some(season.id))
-                    }
-                }
-                .pickerStyle(.inline)
-                if let season, season.userState?.played == true {
-                    Section {
-                        Button {
-                            setSeasonPlayed(false)
-                        } label: {
-                            Label(String(localized: "Mark season as unwatched"), systemImage: "checkmark.circle.fill")
-                        }
-                    }
-                } else if let season, (season.season?.unplayedCount ?? 0) > 0 {
-                    Section {
-                        Button {
-                            markSeasonWatched(confirming: $confirmingPlayed)
-                        } label: {
-                            Label(String(localized: "Mark season as watched"), systemImage: "checkmark.circle")
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: KivoTokens.spacing * 1.5) {
-                    Text(season?.title ?? "")
-                        .font(.title3.weight(.bold))
-                    Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(palette.textMuted)
-                }
-                .foregroundStyle(palette.text)
-                .tapTarget()
-            }
-            .accessibilityIdentifier("season")
-            // Not for the season the page opens on.
-            .sensoryFeedback(.selection, trigger: seasonId) { old, _ in old != nil }
-            // On the menu, so a popover points at it.
-            .confirmationDialog(markSeasonTitle, isPresented: $confirmingPlayed, titleVisibility: .visible) {
-                markSeasonButton
-            }
-            Spacer()
-        }
-    }
-
-    /// The seasons as pills that scroll sideways, the open one outlined in
-    /// the accent and kept in view.
-    private var seasonPills: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: KivoTokens.spacing * 2) {
-                    ForEach(seasons, id: \.id) { season in
-                        seasonPill(season)
-                    }
-                }
-                .padding(.horizontal, 20)
-            }
-            .scrollClipDisabled()
-            // Not for the season the page opens on.
-            .sensoryFeedback(.selection, trigger: seasonId) { old, _ in old != nil }
-            .onAppear {
-                if let seasonId { proxy.scrollTo(seasonId, anchor: .center) }
-            }
-        }
-    }
-
-    private func seasonPill(_ season: WorkSummary) -> some View {
-        let selected = season.id == seasonId
-        let unplayed = season.season?.unplayedCount ?? 0
-        return Button {
-            model.chooseSeason(id: season.id)
-        } label: {
-            HStack(spacing: KivoTokens.spacing * 1.5) {
-                Text(seasonLabel(season))
-                    .foregroundStyle(palette.text)
-                if season.userState?.played == true {
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(palette.accent)
-                } else if unplayed > 0 {
-                    Text(String(unplayed))
-                        .font(.footnote)
-                        .foregroundStyle(palette.textMuted)
-                }
-            }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, KivoTokens.spacing * 4)
-            .frame(minHeight: 36)
-            .background(palette.surfaceRaised, in: Capsule())
-            .overlay {
-                Capsule().strokeBorder(selected ? palette.accent : Color.clear, lineWidth: 1.5)
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .id(season.id)
-        .accessibilityLabel(Text(season.title))
-        .accessibilityValue(Text(seasonState(season)))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("season-pill")
-    }
-
-    /// The open season's name, its check, and its episode count.
-    private var seasonHeading: some View {
-        HStack(spacing: KivoTokens.spacing) {
-            Text(season?.title ?? "")
-                .font(.title3.weight(.bold))
-                .foregroundStyle(palette.text)
-            if let season {
-                let played = season.userState?.played == true
-                Button {
-                    if played {
-                        setSeasonPlayed(false)
-                    } else {
-                        markSeasonWatched(confirming: $confirmingCheck)
-                    }
-                } label: {
-                    Image(systemName: played ? "checkmark.circle.fill" : "checkmark.circle")
-                        .font(.title3)
-                        .foregroundStyle(played ? palette.accent : palette.textMuted)
-                        .symbolReplace(animated: askedSeasonPlayed[season.id] == played)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                // Beside the check, so the seasons above stay in view.
-                .popover(isPresented: $confirmingCheck, arrowEdge: .leading) {
-                    VStack(spacing: KivoTokens.spacing * 3) {
-                        Text(markSeasonTitle)
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textMuted)
-                            .multilineTextAlignment(.center)
-                        Button {
-                            confirmingCheck = false
-                            setSeasonPlayed(true)
-                        } label: {
-                            Text("Mark as watched").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.large)
-                    }
-                    .padding(KivoTokens.spacing * 4)
-                    .frame(width: 280)
-                    .presentationCompactAdaptation(.popover)
-                }
-                .accessibilityLabel(played ? Text("Mark season as unwatched") : Text("Mark season as watched"))
-                .accessibilityIdentifier("season-watched")
-            }
-            Spacer()
-            episodeCount
-        }
-    }
-
-    @ViewBuilder private var episodeCount: some View {
-        if let count = DetailWords.episodeCount(season) {
-            Text(count)
-                .font(.footnote)
-                .foregroundStyle(palette.textMuted)
-        }
-    }
-
-    private func seasonLabel(_ season: WorkSummary) -> String {
-        DetailWords.seasonLabel(season)
-    }
-
-    private func seasonState(_ season: WorkSummary) -> String {
-        DetailWords.seasonState(season)
     }
 }

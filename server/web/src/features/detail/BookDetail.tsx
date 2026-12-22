@@ -6,14 +6,14 @@ import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { useBookPlayer } from "@/features/player/book/useBookPlayer";
-import { formatClock, formatDate, formatRuntime, formatTimeLeft } from "@/i18n/format";
+import { formatClock, formatDate, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { BookNumber } from "./BookShelf";
 import { primarySeries } from "./bookSeries";
 import { DetailMenu } from "./DetailMenu";
 import { Overview } from "./Overview";
-import { PlayFromStartButton } from "./PlaybackControls";
+import { PlayLabel } from "./PlaybackControls";
 import { defaultVersion } from "./versions";
 import { WatchToggles } from "./WatchToggles";
 import { SimilarRow } from "./WorkRows";
@@ -133,7 +133,7 @@ export function BookDetail({ work }: { work: WorkDetail }) {
               <TvFocusable focusKey="play" autoFocus>
                 <Button variant="primary" data-part="play" onPress={() => play(work)}>
                   <Icon name="play" className="size-4" />
-                  {position ? <Trans>Resume</Trans> : <Trans>Play</Trans>}
+                  <PlayLabel durationMs={work.durationMs} positionMs={position} />
                 </Button>
               </TvFocusable>
             ) : (
@@ -142,17 +142,11 @@ export function BookDetail({ work }: { work: WorkDetail }) {
                 <Trans>This file is missing</Trans>
               </p>
             )}
-            {playable && position ? <PlayFromStartButton onPress={() => play(work, 0)} /> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <WatchToggles work={work} />
-            <DetailMenu work={work} />
+            <DetailMenu work={work} onRestart={playable && position ? () => play(work, 0) : undefined} />
           </div>
-          {playable && position && work.durationMs ? (
-            <p data-part="playing" className="text-sm text-text-muted">
-              {formatTimeLeft(work.durationMs - position)}
-            </p>
-          ) : null}
           {work.overview && <Overview text={work.overview} />}
           {(book.publisher || book.releaseDate) && (
             <dl className="flex flex-col gap-1 text-sm">

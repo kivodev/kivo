@@ -12,10 +12,9 @@ import org.junit.runner.RunWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-// The title page's Audio & Subtitles row opens its panel, and the player's
-// button its menu, both of TrackColumns, the audio column marking them: with
-// Automatic heading the column before a play, and Dialogue boost above the
-// tracks in a play.
+// A detail page's Audio & Subtitles opens its panel, and the player's button
+// its menu, both of TrackColumns, the audio column marking them, with
+// Dialogue boost above the tracks in a play.
 
 @RunWith(AndroidJUnit4::class)
 class TracksPanelPlacesTest {
@@ -33,12 +32,11 @@ class TracksPanelPlacesTest {
     private fun panelOpens() = harness.waitFor { harness.shows(harness.node("audio-column")) }
 
     @Test
-    fun theDetailPageOpensItsPanelWithAutomatic() {
+    fun theDetailPageOpensItsPanel() {
         harness.openDetailPage()
-        harness.node("tracks").requestFocus()
+        harness.node("Audio & Subtitles").requestFocus()
         harness.press(KeyEvent.KEYCODE_DPAD_CENTER)
         panelOpens()
-        assertTrue(harness.shows(harness.node("track:automatic-audio")))
         assertTrue(harness.shows(harness.node("track:english")))
         assertFalse(harness.shows(harness.node("dialogue-boost")))
     }
@@ -53,6 +51,5 @@ class TracksPanelPlacesTest {
         panelOpens()
         assertTrue(harness.shows(harness.node("track:english")))
         assertTrue(harness.shows(harness.node("dialogue-boost")))
-        assertFalse(harness.shows(harness.node("track:automatic-audio")))
     }
 }

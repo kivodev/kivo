@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectFocus, focusOf, press, pressUntil } from "./remote";
+import { back, expectFocus, focusOf, press, pressUntil } from "./remote";
 
 // How focus looks on TV, read from the page's computed styles: a card's
 // artwork lifts alone on a glow its row has room for, and a control, a
@@ -312,16 +312,21 @@ test("with reduced motion, focus changes at once: the lift and the glow don't ea
   expect(glow).toBe("0s");
 });
 
-test("a detail page's version, audio and subtitle pickers light up when focused", async ({ page }) => {
+test("a detail page's Audio & Subtitles lights up when focused, and its choices with it", async ({ page }) => {
   // Dune: Part Two, which has more than one version and track to choose.
   await page.goto("/works/0190a000-0000-7000-8000-000000000065");
   await expectFocus(page, { key: "play" });
-  await press(page, "ArrowDown", "ArrowDown");
-  for (const key of ["version", "audio", "subtitle"]) {
-    if (key !== "version") await press(page, "ArrowRight");
-    await expectFocus(page, { key });
-    // The chosen value's button, what a remote sees, not a hidden part of the select.
-    const face = page.locator(`[data-tv-focus-key="${key}"] button`).first();
-    await expect.poll(async () => (await styleOf(face, "background-color"))["background-color"]).toBe(white);
-  }
+  await press(page, "ArrowDown", "ArrowRight", "ArrowRight");
+  await expectFocus(page, { key: "playback-choices" });
+  const face = page.locator('[data-tv-focus-key="playback-choices"] button').first();
+  await expect.poll(async () => (await styleOf(face, "background-color"))["background-color"]).toBe(white);
+  await press(page, "Enter");
+  const choices = page.getByRole("menuitemradio");
+  await expect(choices.filter({ hasText: "4K HDR" })).toBeFocused();
+  await press(page, "ArrowDown");
+  await expect(choices.filter({ hasText: "1080p" })).toBeFocused();
+  await press(page, "ArrowRight");
+  await expect(choices.filter({ hasText: "TrueHD" })).toBeFocused();
+  await back(page);
+  await expectFocus(page, { key: "playback-choices" });
 });

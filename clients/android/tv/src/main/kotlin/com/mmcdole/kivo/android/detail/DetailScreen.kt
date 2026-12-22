@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -74,7 +73,6 @@ import com.mmcdole.kivo.android.ui.CollectionCard
 import com.mmcdole.kivo.android.ui.Failed
 import com.mmcdole.kivo.android.ui.InlineFailed
 import com.mmcdole.kivo.android.ui.FocusMemory
-import com.mmcdole.kivo.android.ui.IconButton
 import com.mmcdole.kivo.android.ui.ControlLabel
 import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.KivoIcon
@@ -87,6 +85,7 @@ import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.PersonCard
 import com.mmcdole.kivo.android.ui.roleLabel
 import com.mmcdole.kivo.android.ui.PosterWidth
+import com.mmcdole.kivo.android.ui.ActionButton
 import com.mmcdole.kivo.android.ui.RowTitle
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SafeTop
@@ -122,7 +121,7 @@ import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.runtime
-import watch.kivo.player.core.display.size
+import watch.kivo.player.core.display.timeLeft
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.session.WorkPageState
 
@@ -276,7 +275,7 @@ internal val HeroGapTight = 7.dp
 
 /** A hero's buttons. */
 internal val ButtonHeight = 35.dp
-private val ActionWidth = 288.dp
+private val PlayWidth = 288.dp
 private val ButtonPadding = PaddingValues(horizontal = 14.dp)
 
 /** A line of a hero's details. */
@@ -313,7 +312,7 @@ internal fun HeroLine(text: String) {
 }
 
 /**
- * A hero's description, holding its [lines] whatever its length; while the
+ * A hero's description, over its buttons, holding its [lines] whatever its length; while the
  * page is read, its lines to come or why it couldn't be read.
  */
 @Composable
@@ -330,10 +329,9 @@ internal fun OverviewSlot(
             Overview(
                 title,
                 text,
-                Modifier.focusKey(hero.memory, HeroLevels.OVERVIEW),
+                Modifier.focusProperties { down = hero.buttons }.focusKey(hero.memory, "overview"),
                 lines = lines,
                 width = width,
-                onClamped = { hero.overviewStops = it },
             )
         } else {
             Pending(page)
@@ -341,13 +339,18 @@ internal fun OverviewSlot(
     }
 }
 
-/** The details line: year, runtime, community rating, content rating and, once read, genres. */
-private fun metaLine(head: WorkSummary, work: WorkDetail?): String = listOfNotNull(
+/** The picture of the version that plays, "4K HDR". */
+private fun quality(work: WorkDetail?, choices: PlayChoice): String? =
+    Display.qualityBadges(work?.selectedVersion(choices.versionId)).joinToString(" ").ifEmpty { null }
+
+/** The details line: year, runtime, community rating, content rating and, once read, genres and quality. */
+private fun metaLine(head: WorkSummary, work: WorkDetail?, choices: PlayChoice): String = listOfNotNull(
     head.year?.toString(),
     head.durationMs?.let { Display.runtime(it.toLong()) },
     head.communityRating?.let { "★ ${Display.rating(it)}" },
     head.contentRating,
     work?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null },
+    quality(work, choices),
 ).joinToString(" · ")
 
 @Composable
@@ -363,11 +366,11 @@ private fun MovieDetail(model: DetailViewModel, page: Page, navigator: Navigator
                 Column(Modifier.bringsTopIntoView()) {
                     HeroTitle(labelledTitle(head.title, head.movie))
                     Spacer(Modifier.height(HeroGap))
-                    HeroLine(metaLine(head, work))
-                    Spacer(Modifier.height(HeroGap))
-                    ActionRow(model, page, choices, hero, navigator)
+                    HeroLine(metaLine(head, work, choices))
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
+                    Spacer(Modifier.height(HeroGap))
+                    PlayableActions(model, page, choices, hero, navigator)
                 }
             }
             if (work != null) extraRows(work, memory, navigator, firstTop = 24.dp)
@@ -385,9 +388,9 @@ private fun playable(head: WorkSummary, work: WorkDetail?, choices: PlayChoice) 
     work.available && work.selectedVersion(choices.versionId)?.available == true
 }
 
-/** Playback above the work actions, using the card until the page loads. */
+/** Play over a work's own actions, using the card until the page loads. */
 @Composable
-private fun ActionRow(
+private fun PlayableActions(
     model: DetailViewModel,
     page: Page,
     choices: PlayChoice,
@@ -403,121 +406,119 @@ private fun ActionRow(
     )
     Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
         if (playable) {
-            PlaybackRow(hero, resume = position != null, onPlay = ::play)
+            PlayButton(hero, work.durationMs, position) { play(false) }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 KivoIconView(KivoIcon.Alert, tint = Kivo.colors.warning)
                 Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
             }
         }
-        WorkActionsRow(model, page, hero, navigator) { model.setPlayed(work.id, !page.state.played) }
-        if (read != null) Pickers(read, choices, model.page, hero)
+        WorkActionsRow(
+            model, page, hero, navigator,
+            more = if (playable && position != null) listOf(MoreAction(stringResource(R.string.restart)) { play(true) }) else emptyList(),
+            tracks = { if (playable || read?.versions.orEmpty().size > 1) PlaybackChoices(read, choices, model.page, hero) },
+        ) { model.setPlayed(work.id, !page.state.played) }
     }
 }
 
+/** An action a page puts first in its hero's More. */
+internal class MoreAction(val label: String, val run: () -> Unit)
+
+/** A hero's actions on one line: Watchlist, Watched, the page's own [tracks], and More, which starts with [more]. */
 @Composable
-internal fun WorkActionsRow(model: DetailViewModel, page: Page, hero: HeroLevels, navigator: Navigator, togglePlayed: () -> Unit) {
+internal fun WorkActionsRow(
+    model: DetailViewModel,
+    page: Page,
+    hero: HeroLevels,
+    navigator: Navigator,
+    more: List<MoreAction>,
+    tracks: @Composable () -> Unit = {},
+    togglePlayed: () -> Unit,
+) {
     val work = page.head
     val onMyList = page.state.onMyList
     val played = page.state.played
-    Row(
-        Modifier.width(ActionWidth),
-        horizontalArrangement = Arrangement.spacedBy(HeroGapTight),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HeroIconButton(
+    Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
+        HeroAction(
             if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
-            stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
+            stringResource(R.string.watchlist),
             hero, "myList", onMyList,
-            caption = stringResource(R.string.watchlist),
+            label = stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
         ) { model.setOnMyList(work.id, !onMyList) }
-        HeroIconButton(
+        HeroAction(
             if (played) KivoIcon.WatchedFilled else KivoIcon.Watched,
-            stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
+            stringResource(R.string.watched),
             hero, "played", played,
-            caption = stringResource(R.string.watched),
+            label = stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
             onClick = togglePlayed,
         )
-        MoreButton(work, hero, navigator)
+        tracks()
+        MoreButton(work, hero, navigator, more)
     }
 }
 
-/** Keep playback and the actions underneath it the same width. */
+/** Play, or Resume and how much of [durationMs] is left from [positionMs]. */
 @Composable
-internal fun PlaybackRow(hero: HeroLevels, resume: Boolean, onPlay: (fromStart: Boolean) -> Unit) {
-    Row(Modifier.width(ActionWidth), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OfferButton(hero, "play")
-        KivoButton(
-            onClick = { onPlay(false) },
-            primary = true,
-            modifier = Modifier
-                .heroButton(hero, "play")
-                .focusProperties { down = hero.memory.requester("myList") }
-                .weight(1f)
-                .height(42.dp)
-                .testTag("play"),
-            contentPadding = ButtonPadding,
-        ) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                KivoIconView(KivoIcon.Play, size = 20.dp)
-                Spacer(Modifier.width(Kivo.space(2)))
-                Text(stringResource(if (resume) R.string.resume else R.string.play), style = ControlLabel)
+internal fun PlayButton(hero: HeroLevels, durationMs: Int?, positionMs: Int?, onPlay: () -> Unit) {
+    OfferButton(hero, "play")
+    KivoButton(
+        onClick = onPlay,
+        primary = true,
+        modifier = Modifier
+            .heroButton(hero, "play")
+            .focusProperties { down = hero.memory.requester("myList") }
+            .width(PlayWidth)
+            .height(42.dp)
+            .testTag("play"),
+        contentPadding = ButtonPadding,
+    ) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            KivoIconView(KivoIcon.Play, size = 20.dp)
+            Spacer(Modifier.width(Kivo.space(2)))
+            Text(stringResource(if (positionMs != null) R.string.resume else R.string.play), style = ControlLabel)
+            if (positionMs != null && durationMs != null) {
+                Text(Display.timeLeft((durationMs - positionMs).toLong()), style = TvType.smallStrong, maxLines = 1, modifier = Modifier.padding(start = Kivo.space(2)))
             }
         }
-        if (resume) {
-            OfferButton(hero, "restart")
-            KivoButton(
-                text = stringResource(R.string.restart),
-                onClick = { onPlay(true) },
-                icon = KivoIcon.Replay,
-                modifier = Modifier.heroButton(hero, "restart").height(42.dp).testTag("restart"),
-                contentPadding = ButtonPadding,
-            )
-        }
     }
 }
 
-/** One of a hero's small buttons, the button [key] of its row. */
+/** One of a hero's actions, the button [key] of its row. */
 @Composable
-private fun RowScope.HeroIconButton(
+internal fun HeroAction(
     icon: KivoIcon,
-    label: String,
+    caption: String,
     hero: HeroLevels,
     key: String,
     on: Boolean = false,
-    caption: String = label,
+    label: String = caption,
     onClick: () -> Unit,
 ) {
     OfferButton(hero, key)
-    IconButton(
-        icon, label, onClick, Modifier.heroButton(hero, key).weight(1f).height(50.dp),
-        on = on, size = ButtonHeight, corners = KivoTokens.Radius.md, container = Color.Transparent, caption = caption,
-    )
+    ActionButton(icon, caption, onClick, Modifier.heroButton(hero, key).height(ButtonHeight), on = on, label = label)
 }
 
-/** The hero's ⋯: Go to series for an episode, and Go to library. */
+/** The hero's More: the page's own [actions], Go to series for an episode, and Go to library. */
 @Composable
-private fun RowScope.MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator) {
+private fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator, actions: List<MoreAction>) {
     var open by remember { mutableStateOf(false) }
-    val seriesId = work.episode?.seriesId
-    val libraryId = work.libraryId
-    val choices = buildList {
-        if (seriesId != null) add(Choice("series", stringResource(R.string.go_to_series)))
-        if (libraryId != null) add(Choice("library", stringResource(R.string.go_to_library)))
+    val goToSeries = stringResource(R.string.go_to_series)
+    val goToLibrary = stringResource(R.string.go_to_library)
+    val all = buildList {
+        addAll(actions)
+        work.episode?.let { add(MoreAction(goToSeries) { navigator.push(Screen.Work(it.seriesId, it)) }) }
+        work.libraryId?.let { add(MoreAction(goToLibrary) { navigator.open(Screen.Library(it)) }) }
     }
-    if (choices.isEmpty()) return
-    HeroIconButton(KivoIcon.More, stringResource(R.string.more_actions), hero, "more", caption = stringResource(R.string.more)) { open = true }
+    if (all.isEmpty()) return
+    HeroAction(KivoIcon.More, stringResource(R.string.more), hero, "more", label = stringResource(R.string.more_actions)) { open = true }
     if (open) {
         ChoicePanel(
             title = work.title,
-            choices = choices,
+            choices = all.mapIndexed { index, action -> Choice("$index", action.label) },
             selected = null,
             onSelect = {
                 open = false
-                when (it) {
-                    "series" -> work.episode?.let { navigator.push(Screen.Work(it.seriesId, it)) }
-                    "library" -> libraryId?.let { id -> navigator.open(Screen.Library(id)) }
-                }
+                all[it.toInt()].run()
             },
             onDismiss = { open = false },
         )
@@ -525,7 +526,7 @@ private fun RowScope.MoreButton(work: WorkSummary, hero: HeroLevels, navigator: 
 }
 
 /**
- * Cast and crew, more like this, trailers, extras and collections under the hero, the first [firstTop] under it; rows with nothing
+ * Cast and crew, trailers, extras, collections and more like this under the hero, the first [firstTop] under it; rows with nothing
  * in them are left out. The Trailers row holds the trailer files in the work's folder, then a movie's or series' trailers on YouTube.
  */
 internal fun LazyListScope.extraRows(work: WorkDetail, memory: FocusMemory, navigator: Navigator, firstTop: Dp = RowGap) {
@@ -536,14 +537,6 @@ internal fun LazyListScope.extraRows(work: WorkDetail, memory: FocusMemory, navi
         extraRow(R.string.cast, nextTop()) {
             items(cast, key = { it.personId }) { credit ->
                 PersonCard(credit.name, credit.photo, credit.character ?: roleLabel(credit.role), { navigator.push(Screen.Person(credit.personId)) }, Modifier.focusKey(memory, "cast/${credit.personId}"))
-            }
-        }
-    }
-    val similar = work.similar.orEmpty()
-    if (similar.isNotEmpty()) {
-        extraRow(R.string.more_like_this, nextTop()) {
-            items(similar, key = { it.id }) { w ->
-                WorkCard(w, CardShape.Poster, PosterWidth, { navigator.push(Screen.Work(w.id)) }, Modifier.focusKey(memory, "row/${w.id}"))
             }
         }
     }
@@ -582,6 +575,14 @@ internal fun LazyListScope.extraRows(work: WorkDetail, memory: FocusMemory, navi
             }
         }
     }
+    val similar = work.similar.orEmpty()
+    if (similar.isNotEmpty()) {
+        extraRow(R.string.more_like_this, nextTop()) {
+            items(similar, key = { it.id }) { w ->
+                WorkCard(w, CardShape.Poster, PosterWidth, { navigator.push(Screen.Work(w.id)) }, Modifier.focusKey(memory, "row/${w.id}"))
+            }
+        }
+    }
 }
 
 /** Opens a trailer in the YouTube app. On a TV with nothing to open it, it does nothing. */
@@ -609,8 +610,8 @@ internal const val PLACEHOLDERS = 6
 /**
  * An episode: its still behind it, one screen that doesn't scroll to reach
  * its season. The series' name, leading back to the series; its title on one
- * line and "S3 · E4 · date · runtime"; Play or Resume with track
- * choices below the actions, up to three lines of description, and its season's
+ * line and "S3 · E4 · date · runtime"; up to three lines of description;
+ * Play or Resume over its actions; and its season's
  * row of cards, opening on this episode, whose neighbours are a move away.
  */
 @Composable
@@ -634,11 +635,11 @@ private fun EpisodeDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Spacer(Modifier.height(HeroGapTight))
                     Text(head.title, style = TvType.title, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = WideWidth))
                     Spacer(Modifier.height(HeroGapTight))
-                    EpisodeLine(head)
+                    EpisodeLine(head, quality(work, choices))
                     Spacer(Modifier.height(HeroGapTight))
-                    ActionRow(model, page, choices, hero, navigator)
-                    Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview, lines = 3, width = EpisodeOverviewWidth)
+                    Spacer(Modifier.height(HeroGap))
+                    PlayableActions(model, page, choices, hero, navigator)
                     Spacer(Modifier.height(HeroGap))
                     if (e != null) page.state.episodes?.let { state ->
                         val episodes = state.items
@@ -701,7 +702,7 @@ private val SeriesLinkPadding = 6.dp
 
 /** An episode's details, "S3 · E4 · Feb 4, 2017 · 44m · ★ 8.5 · TV-14". */
 @Composable
-private fun EpisodeLine(head: WorkSummary) {
+private fun EpisodeLine(head: WorkSummary, quality: String?) {
     val e = head.episode
     HeroLine(
         listOfNotNull(
@@ -710,6 +711,7 @@ private fun EpisodeLine(head: WorkSummary) {
             head.durationMs?.let { Display.runtime(it.toLong()) },
             head.communityRating?.let { "★ ${Display.rating(it)}" },
             head.contentRating,
+            quality,
         ).joinToString(" · "),
     )
 }

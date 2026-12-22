@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import aliases from "@shared/display/languages/aliases.json";
-import type { PlayTrack, Track, Version } from "@/api/schemas";
+import type { PlayTrack, Track, Version, WorkDetail } from "@/api/schemas";
 import { display, lookup, media } from "@/i18n/display";
 import { formatSize } from "@/i18n/format";
 import { methodLabel, subtitleLabel, subtitleSource, trackMethod } from "@/i18n/playback";
@@ -68,7 +68,7 @@ function premiumAudio(t: Track): string | undefined {
 }
 
 /** A resolution class in words: `4k` is "4K" and `sd` is "SD". */
-export function resolutionName(resolution: string): string {
+function resolutionName(resolution: string): string {
   return lookup(media.resolutions, resolution) ?? resolution;
 }
 
@@ -216,6 +216,22 @@ export function trackChange(track: PlayTrack, source: Track | undefined): string
 /** The tracks of one kind as a picker lists them: each by its name, with its title under it. */
 export function trackOptions(tracks: readonly Track[]): Option[] {
   return tracks.map((t) => ({ id: t.id, label: t.name, detail: t.title?.trim() || undefined }));
+}
+
+/** The few words that tell a version apart: its edition and resolution, "4K" or "Final Cut · 4K". */
+function versionBrief(v: Version): string {
+  return [v.edition, v.resolution && resolutionName(v.resolution)].filter(Boolean).join(separator);
+}
+
+/**
+ * What tells a version from the work's others in as few words as do, else
+ * its whole name. It is undefined for a work's only version.
+ */
+export function versionWords(work: Pick<WorkDetail, "versions">, version: Version): string | undefined {
+  if (work.versions.length < 2) return undefined;
+  const words = versionBrief(version);
+  const shared = work.versions.some((v) => v.id !== version.id && versionBrief(v) === words);
+  return words && !shared ? words : version.name;
 }
 
 /** A version as the picker lists it: "Final Cut · 4K HDR" over "HEVC · 58 GB". */

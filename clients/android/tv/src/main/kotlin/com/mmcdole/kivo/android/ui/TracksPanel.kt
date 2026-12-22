@@ -37,9 +37,10 @@ import watch.kivo.player.core.display.TrackName
 import watch.kivo.player.core.player.SUBTITLES_OFF
 
 /**
- * A version's audio and subtitle tracks, and which play: a track's ID,
- * [SUBTITLES_OFF], or null for Automatic; and whether Subtitles offers
- * "Search subtitles…" ([SubtitleSearch.offered]).
+ * A version's audio and subtitle tracks, and which play: a track's ID, or
+ * [SUBTITLES_OFF]; whether Subtitles offers "Search subtitles…"
+ * ([SubtitleSearch.offered]); and, before a play, which of them the show
+ * remembers a choice of, "audio" or "subtitle".
  */
 data class TrackChoices(
     val audio: List<Track>,
@@ -51,14 +52,15 @@ data class TrackChoices(
 )
 
 /** Whether [TrackChoices] has anything to choose: more than one audio track, a subtitle track besides Off, or a search. */
-val TrackChoices.choosable: Boolean get() = audio.size > 1 || subtitles.isNotEmpty() || searchable || saved.isNotEmpty()
+val TrackChoices.choosable: Boolean get() = audio.size > 1 || subtitles.isNotEmpty() || searchable
 
-/** The track a play starts with when none is chosen: an audio track's ID, and a subtitle track's or [SUBTITLES_OFF]. */
-data class AutomaticTracks(val audio: String?, val subtitle: String)
+/** A work's [versions] to choose from, the one [selected] ticked. */
+class VersionChoices(val versions: List<Choice>, val selected: String, val choose: (String) -> Unit)
 
 /**
- * Audio & Subtitles, the panel at the right of the screen that the detail
- * page's row opens, as [TrackColumns] are, under its title. Back closes it.
+ * Audio & Subtitles, the panel across the foot of the screen that a detail
+ * page's button opens: the versions, with more than one, then
+ * [TrackColumns]. Back closes it.
  */
 @Composable
 fun TracksPanel(
@@ -66,12 +68,11 @@ fun TracksPanel(
     onAudio: (String?) -> Unit,
     onSubtitle: (String?) -> Unit,
     onDismiss: () -> Unit,
-    automatic: AutomaticTracks? = null,
-    focusSubtitles: Boolean = false,
+    versions: VersionChoices? = null,
     onSearch: () -> Unit = {},
 ) {
-    SidePanel(stringResource(R.string.audio_and_subtitles), onDismiss, width = PanelWidth) {
-        TrackColumns(tracks, onAudio, onSubtitle, automatic = automatic, focusSubtitles = focusSubtitles, onSearch = onSearch)
+    BottomPanel(stringResource(R.string.audio_and_subtitles), onDismiss) {
+        TrackColumns(tracks, onAudio, onSubtitle, versions = versions, onSearch = onSearch)
     }
 }
 
@@ -86,18 +87,19 @@ private val TracksMenuWidth = 560.dp
 private val TracksMenuColumn = 280.dp
 
 /**
- * Audio & Subtitles' two columns, as the detail page's panel and, in a
- * [MenuPopup] ([menu]), the player's menu show them: the Dialogue boost
- * switch, where the play has one, and the audio tracks; and Off and the
- * subtitle tracks. Each track goes by its name ([pickerName]), with the
- * file's own title under it where it says more; the ones chosen are ticked
- * and the others dimmed. Where [TrackChoices.searchable], Subtitles shows
- * even without a track and ends in "Search subtitles…", which calls
- * [onSearch]. Before a play, [automatic] heads each column with Automatic,
- * named after the track it plays, and a choice of it is null. Each column
- * scrolls on its own under its heading and opens scrolled to its ticked
- * row; Left and Right move between them, entering one on its ticked row.
- * Focus starts on the audio, and stays as tracks are chosen.
+ * Audio & Subtitles' columns, as the detail page's panel and, in a
+ * [MenuPopup] ([menu]), the player's menu show them: [versions], before a
+ * play; the Dialogue boost switch, where the play has one, and the audio
+ * tracks; and Off and the subtitle tracks. Each track goes by its name
+ * ([pickerName]), with the file's own title under it where it says more;
+ * the ones chosen are ticked and the others dimmed. The panel always lists
+ * the tracks, and the menu those with a choice. Where
+ * [TrackChoices.searchable], Subtitles ends in "Search subtitles…", which
+ * calls [onSearch]. A kind the show remembers says so, and ends in "Use
+ * automatic", a choice of null. Each column scrolls on its own under its
+ * heading and opens scrolled to its ticked row; Left and Right move between
+ * them, entering one on its ticked row. Focus starts on the audio, and stays
+ * as tracks are chosen.
  */
 @Composable
 fun ColumnScope.TrackColumns(
@@ -105,50 +107,46 @@ fun ColumnScope.TrackColumns(
     onAudio: (String?) -> Unit,
     onSubtitle: (String?) -> Unit,
     menu: Boolean = false,
-    automatic: AutomaticTracks? = null,
-    focusSubtitles: Boolean = false,
+    versions: VersionChoices? = null,
     dialogueBoost: Boolean? = null,
     onDialogueBoost: (Boolean) -> Unit = {},
     onSearch: () -> Unit = {},
 ) {
     val off = TrackName(stringResource(R.string.off))
-    val automaticName = stringResource(R.string.automatic)
-    val automaticTrack = stringResource(R.string.automatic_track)
-    val reset = stringResource(R.string.reset_series_track)
-    fun automaticRow(kind: String, plays: TrackName?, ticked: Boolean, choose: (String?) -> Unit): TrackRow {
-        val name = if (kind in tracks.saved) TrackName(automaticName, reset)
-        else TrackName(plays?.let { automaticTrack.format(it.name) } ?: automaticName)
-        return TrackRow.Choice("automatic-$kind", null, name, ticked, choose)
-    }
-
+    val useAutomatic = stringResource(R.string.use_automatic)
+    val search = stringResource(R.string.search_subtitles)
     val audio = buildList {
         if (dialogueBoost != null) add(TrackRow.Boost(dialogueBoost, onDialogueBoost))
-        if (tracks.audio.size > 1 || "audio" in tracks.saved) {
-            if (automatic != null) add(automaticRow("audio", tracks.audio.firstOrNull { it.id == automatic.audio }?.pickerName, tracks.audioSelected == null, onAudio))
+        if (!menu || tracks.audio.size > 1) {
             tracks.audio.forEach { add(TrackRow.Choice(it.id, it.id, it.pickerName, it.id == tracks.audioSelected, onAudio)) }
         }
+        if ("audio" in tracks.saved) add(TrackRow.Action("automatic-audio", useAutomatic) { onAudio(null) })
     }
     val subtitles = buildList {
-        if (tracks.subtitles.isNotEmpty() || tracks.searchable || "subtitle" in tracks.saved) {
-            if (automatic != null && (tracks.subtitles.isNotEmpty() || "subtitle" in tracks.saved)) {
-                val plays = if (automatic.subtitle == SUBTITLES_OFF) off else tracks.subtitles.firstOrNull { it.id == automatic.subtitle }?.pickerName
-                add(automaticRow("subtitle", plays, tracks.subtitleSelected == null, onSubtitle))
-            }
+        if (!menu || tracks.subtitles.isNotEmpty() || tracks.searchable) {
             add(TrackRow.Choice(SUBTITLES_OFF, SUBTITLES_OFF, off, tracks.subtitleSelected == SUBTITLES_OFF, onSubtitle))
             tracks.subtitles.forEach {
                 add(TrackRow.Choice(it.id, it.id, it.pickerName, it.id == tracks.subtitleSelected, onSubtitle))
             }
-            if (tracks.searchable) add(TrackRow.Search(onSearch))
         }
+        if ("subtitle" in tracks.saved) add(TrackRow.Action("automatic-subtitle", useAutomatic) { onSubtitle(null) })
+        if (tracks.searchable) add(TrackRow.Action("search-subtitles", search, onSearch))
     }
-    val audioTitle = stringResource(R.string.audio)
-    val subtitlesTitle = stringResource(R.string.subtitles)
+    val remembered = stringResource(R.string.remembered_for_show)
+    fun title(kind: String, name: String) = if (kind in tracks.saved) remembered.format(name) else name
+    val audioTitle = title("audio", stringResource(R.string.audio))
+    val subtitlesTitle = title("subtitle", stringResource(R.string.subtitles))
     val start = remember { FocusRequester() }
-    val startOnSubtitles = audio.isEmpty() || (focusSubtitles && subtitles.isNotEmpty())
     Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(if (menu) MenuColumnGap else Kivo.space(6))) {
-        if (audio.isNotEmpty()) TrackColumn(audioTitle, audio, if (startOnSubtitles) null else start, menu, Modifier.weight(1f).testTag("audio-column"))
+        if (versions != null) {
+            val rows = versions.versions.map { v ->
+                TrackRow.Choice("version-${v.id}", v.id, TrackName(v.label, v.detail), v.id == versions.selected) { versions.choose(v.id) }
+            }
+            TrackColumn(stringResource(R.string.version), rows, null, menu, Modifier.weight(1f).testTag("version-column"))
+        }
+        if (audio.isNotEmpty()) TrackColumn(audioTitle, audio, start, menu, Modifier.weight(1f).testTag("audio-column"))
         if (subtitles.isNotEmpty()) {
-            TrackColumn(subtitlesTitle, subtitles, if (startOnSubtitles) start else null, menu, Modifier.weight(1f).testTag("subtitle-column"))
+            TrackColumn(subtitlesTitle, subtitles, start.takeIf { audio.isEmpty() }, menu, Modifier.weight(1f).testTag("subtitle-column"))
         }
     }
     LaunchedEffect(Unit) { focusWhenPlaced(start) }
@@ -156,7 +154,7 @@ fun ColumnScope.TrackColumns(
 
 private val MenuColumnGap = 12.dp
 
-/** A row of Audio & Subtitles: the Dialogue boost switch, a track, Off or Automatic, [ticked] when it's chosen, or Search subtitles. */
+/** A row of Audio & Subtitles: the Dialogue boost switch, a version, a track or Off, [ticked] when it's chosen, or an action. */
 private sealed interface TrackRow {
     val key: String
     val ticked: Boolean
@@ -166,24 +164,20 @@ private sealed interface TrackRow {
         override val ticked get() = false
     }
 
-    /** "Search subtitles…", which opens the search. */
-    data class Search(val open: () -> Unit) : TrackRow {
-        override val key get() = "search-subtitles"
+    /** "Search subtitles…" or "Use automatic", never ticked. */
+    data class Action(override val key: String, val label: String, val run: () -> Unit) : TrackRow {
         override val ticked get() = false
     }
 
-    /** A track's ID or [SUBTITLES_OFF] as [value], or null for Automatic. */
+    /** A version's or track's ID, or [SUBTITLES_OFF], as [value]. */
     data class Choice(
         override val key: String,
-        val value: String?,
+        val value: String,
         val name: TrackName,
         override val ticked: Boolean,
         val choose: (String?) -> Unit,
     ) : TrackRow
 }
-
-/** The panel's width, enough for two columns of names. */
-private val PanelWidth = 640.dp
 
 /**
  * One kind's rows under its [title], scrolled to its ticked row as it
@@ -220,7 +214,7 @@ private fun TrackColumn(title: String, rows: List<TrackRow>, focusFirst: FocusRe
                         when (row) {
                             is TrackRow.Boost -> BoostRow(row, focus)
                             is TrackRow.Choice -> ChoiceRow(row, focus)
-                            is TrackRow.Search -> SearchRow(row, focus)
+                            is TrackRow.Action -> ActionRow(row, focus)
                         }
                     }
                 }
@@ -229,7 +223,7 @@ private fun TrackColumn(title: String, rows: List<TrackRow>, focusFirst: FocusRe
     }
 }
 
-/** A row of the menu's columns: a track ticked or dimmed, Search subtitles, or the Dialogue boost switch at its end. */
+/** A row of the menu's columns: a track ticked or dimmed, an action, or the Dialogue boost switch at its end. */
 @Composable
 private fun MenuTrackRow(row: TrackRow, modifier: Modifier) {
     val tick: @Composable () -> Unit = { if (row.ticked) KivoIconView(KivoIcon.Check, size = MenuTick) }
@@ -243,7 +237,7 @@ private fun MenuTrackRow(row: TrackRow, modifier: Modifier) {
             dimmed = !row.ticked,
             leading = tick,
         )
-        is TrackRow.Search -> MenuRow(stringResource(R.string.search_subtitles), row.open, modifier.testTag("track:${row.key}"), leading = tick)
+        is TrackRow.Action -> MenuRow(row.label, row.run, modifier.testTag("track:${row.key}"), leading = tick)
         is TrackRow.Boost -> MenuRow(stringResource(R.string.dialogue_boost), { row.switch(!row.on) }, modifier.testTag("dialogue-boost"), leading = tick) {
             SettingSwitch(row.on)
         }
@@ -269,15 +263,15 @@ private fun ChoiceRow(row: TrackRow.Choice, modifier: Modifier) {
     )
 }
 
-/** "Search subtitles…", an action rather than a choice, so never dimmed. */
+/** An action rather than a choice, so never dimmed. */
 @Composable
-private fun SearchRow(row: TrackRow.Search, modifier: Modifier) {
+private fun ActionRow(row: TrackRow.Action, modifier: Modifier) {
     val colors = Kivo.colors
     DenseListItem(
         selected = false,
-        onClick = row.open,
+        onClick = row.run,
         modifier = modifier.testTag("track:${row.key}"),
-        headlineContent = { Text(stringResource(R.string.search_subtitles), style = TvType.body, maxLines = 1) },
+        headlineContent = { Text(row.label, style = TvType.body, maxLines = 1) },
         leadingContent = { Spacer(Modifier.width(24.dp)) },
         colors = ListItemStyle.colors(content = colors.onPlayer),
         shape = ListItemStyle.shape(),

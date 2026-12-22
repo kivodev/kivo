@@ -70,7 +70,7 @@ test.describe("an episode's page", () => {
     await page.goto(`/works/${long}`);
     await expectFocus(page, { key: "play" });
     await shot(page, "episode-long");
-    await press(page, "ArrowDown", "ArrowDown");
+    await press(page, "ArrowUp");
     await expectFocus(page, { part: "overview-open" });
     await shot(page, "episode-long-focus");
     await press(page, "Enter");
@@ -90,10 +90,10 @@ test.describe("an episode's page", () => {
     await expectFocus(page, { key: "overview" });
     await expect(panel).toHaveCount(0);
     await press(page, "ArrowDown");
+    await expectFocus(page, { key: "play" });
+    await pressUntil(page, "ArrowDown", (f) => f.key?.startsWith("card:episodes:") ?? false, 3);
     await expectFocus(page, { key: "card:episodes:", name: "5." });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await press(page, "ArrowUp");
-    await expectFocus(page, { key: "overview" });
   });
 });
 
@@ -148,15 +148,13 @@ test.describe("a season's cards", () => {
     await expect.poll(() => onTextStop(page)).toBe(false);
   });
 
-  test("Down from the season pills passes over the season's check, and Up from the cards lands on it", async ({
-    page,
-  }) => {
+  test("Down from the season pills enters the cards, and Up returns to the open season", async ({ page }) => {
     await page.goto(`/works/${expanse}`);
     await expectFocus(page, { key: "play" });
     await pressUntil(page, "ArrowDown", (f) => f.key?.startsWith("season:") ?? false, 3);
     await press(page, "ArrowDown");
     await expectFocus(page, { key: "card:episodes:" });
     await press(page, "ArrowUp");
-    await expectFocus(page, { key: "season-played" });
+    await expectFocus(page, { key: "season:" });
   });
 });

@@ -122,8 +122,6 @@ struct DetailPage<Hero: View, Rows: View>: View {
 struct HeroTitle: View {
     let work: WorkSummary
     let details: [String]
-    /// The selected version's quality, boxed after the year.
-    var badges: [String] = []
     let overview: String?
     @Environment(\.kivoPalette) private var palette
 
@@ -142,8 +140,8 @@ struct HeroTitle: View {
                     .lineLimit(2)
             }
             .frame(maxWidth: logo == nil ? 1100 : 560, maxHeight: logo == nil ? nil : 200, alignment: .leading)
-            if !details.isEmpty || !badges.isEmpty {
-                DetailsLine(parts: details, badges: badges, after: DetailWords.badgesFollow(work))
+            if !details.isEmpty {
+                Text(details.joined(separator: " · "))
                     .kivoStyle(KivoTokens.TextSize.sm)
                     .foregroundStyle(palette.textMuted)
             }
@@ -279,33 +277,52 @@ private struct ScrollableDescription: UIViewRepresentable {
     }
 }
 
-private struct DetailActionStyle: ButtonStyle {
+struct DetailActionStyle: ButtonStyle {
     @Environment(\.isFocused) private var focused
     @Environment(\.kivoPalette) private var palette
     var on = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.vertical, KivoTokens.spacing * 3)
+            .padding(.horizontal, KivoTokens.spacing * 6)
+            .padding(.vertical, KivoTokens.spacing * 4)
             .foregroundStyle(focused ? palette.bg : on ? palette.accent : palette.text)
             .background(focused ? palette.text : .clear, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
             .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.05 : 1)
     }
 }
 
-private struct DetailActionLabel: View {
+struct DetailActionLabel: View {
     let title: String
     let symbol: String
 
     var body: some View {
-        VStack(spacing: KivoTokens.spacing * 5) {
+        HStack(spacing: KivoTokens.spacing * 4) {
             Image(systemName: symbol)
-                .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
-            Text(title).font(.caption)
+            Text(title)
         }
-        .frame(minWidth: 150)
+        .font(.caption)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A hero's Play, or Resume with how much is [left].
+struct PlayButton: View {
+    let label: String
+    let left: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: KivoTokens.spacing * 4) {
+                Label(label, systemImage: Symbols.play)
+                if let left {
+                    Text(left).fontWeight(.medium).opacity(0.8)
+                }
+            }
+            .fixedSize()
+        }
     }
 }
 
@@ -336,9 +353,12 @@ struct UserStateButtons: View {
     }
 }
 
-/// The ⋯ of a hero's row: Go to series for an episode, and Go to library.
+/// The ⋯ of a hero's row: Restart where Play is Resume, Go to series for an
+/// episode, Go to library and File info.
 struct MoreMenu: View {
     let work: WorkSummary
+    /// Plays from the beginning, on a page whose button is Resume.
+    var restart: (() -> Void)?
     /// Opens File info, for a page with a version to describe.
     var fileInfo: (() -> Void)?
     @Environment(ServerModel.self) private var server
@@ -346,8 +366,11 @@ struct MoreMenu: View {
 
     var body: some View {
         let library = server.library(of: work.libraryId)
-        if work.episode != nil || library != nil || fileInfo != nil {
+        if restart != nil || work.episode != nil || library != nil || fileInfo != nil {
             Menu {
+                if let restart {
+                    Button(String(localized: "Restart"), systemImage: Symbols.playFromBeginning, action: restart)
+                }
                 if let episode = work.episode {
                     Button(String(localized: "Go to series"), systemImage: "tv") { openWork(WorkRoute(seriesOf: episode)) }
                 }

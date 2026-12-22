@@ -2,40 +2,41 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
+/// What a page does with its work: what Play starts, where that names more
+/// than the page, Play or Resume, and Watchlist, Watched and [extra]. A
+/// missing file has no Play.
 struct ActionRow<Primary: View, Extra: View>: View {
     let work: WorkSummary
     let page: WorkPageState
+    /// The episode Play plays, on a series' page.
     var target: String?
-    var secondary: String?
     @ViewBuilder let primary: () -> Primary
-    @ViewBuilder var extra: () -> Extra
+    @ViewBuilder let extra: () -> Extra
     @Environment(\.kivoPalette) private var palette
     @Environment(\.wide) private var wide
 
     var body: some View {
         VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
-            if let target {
-                Text(target).font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                    .accessibilityIdentifier("episode-target")
+            if work.available {
+                if let target {
+                    Text(target).font(.headline)
+                        .foregroundStyle(palette.text)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("episode-target")
+                }
+                primary()
+            } else {
+                Text("This file is missing")
+                    .font(.headline)
+                    .foregroundStyle(palette.danger)
             }
-            HStack(spacing: 8) { primary() }
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: KivoTokens.spacing * 2) {
                 UserStateButtons(work: work, page: page)
-                extra()
+                if work.available { extra() }
             }
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            if let secondary {
-                Text(secondary)
-                    .font(.footnote)
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
         }
-        .controlSize(.large)
         .wideWidth(KivoTokens.Container.form, wide: wide)
-        .wideWidth(.infinity, wide: wide)
     }
 }
 
@@ -54,9 +55,11 @@ struct DetailActionLabel<Glyph: View>: View {
     }
 }
 
-/// The primary button: ▶ and a short label, never truncated.
+/// The primary button: ▶ and a short label, never truncated, then how much
+/// is [left] to play.
 struct PlayButton: View {
     let label: String
+    var left: String?
     var symbol = "play.fill"
     var identifier = "play"
     let action: () -> Void
@@ -69,6 +72,13 @@ struct PlayButton: View {
                 Text(label)
                     .lineLimit(1)
                     .fixedSize()
+                if let left {
+                    Text(left)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .opacity(0.8)
+                }
             }
             .font(.headline)
             // A list tints its buttons' text with the accent, which is this button's fill.
@@ -76,6 +86,7 @@ struct PlayButton: View {
             .frame(maxWidth: .infinity, minHeight: 36)
         }
         .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(left ?? ""))
         .buttonStyle(.borderedProminent)
         .controlSize(.regular)
         .buttonBorderShape(.capsule)
@@ -83,27 +94,21 @@ struct PlayButton: View {
     }
 }
 
-/// Play from Beginning, a round button beside Resume.
-struct RestartButton: View {
+/// Plays from the beginning, in the ⋯ menu of a page whose button is Resume.
+struct RestartItem: View {
     let action: () -> Void
-    @Environment(\.kivoPalette) private var palette
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: Symbols.playFromBeginning)
-                .roundButtonSymbol()
-                .accessibilityLabel(Text("Play from beginning"))
+        Section {
+            Button(action: action) {
+                Label(String(localized: "Restart"), systemImage: Symbols.playFromBeginning)
+            }
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .tint(palette.text)
-        .accessibilityIdentifier("play-from-beginning")
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
 /// Watchlist and completion actions for this work.
-struct UserStateButtons: View {
+private struct UserStateButtons: View {
     let work: WorkSummary
     let page: WorkPageState
     @Environment(ServerModel.self) private var server

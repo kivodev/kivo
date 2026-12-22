@@ -62,7 +62,7 @@
     <string name="mobile_play">Play</string>
     <string name="mobile_resume">Resume</string>
     <string name="mobile_play_from_beginning">Play from beginning</string>
-    <string name="mobile_start_over">Start over</string>
+    <string name="mobile_restart">Restart</string>
     <string name="mobile_mark_watched">Mark as watched</string>
     <string name="mobile_mark_unwatched">Mark as unwatched</string>
     <string name="mobile_mark_finished">Mark as finished</string>
@@ -217,9 +217,11 @@
     <string name="mobile_version">Version</string>
     <string name="mobile_audio">Audio</string>
     <string name="mobile_subtitles">Subtitles</string>
-    <string name="mobile_automatic">Automatic</string>
-    <string name="mobile_automatic_named">Automatic (%1$s)</string>
     <string name="mobile_off">Off</string>
+    <!-- The audio a detail page plays, by language: "English commentary". -->
+    <string name="mobile_audio_commentary">%1$s commentary</string>
+    <string name="mobile_use_automatic">Use automatic</string>
+    <string name="mobile_remembered_for_show">%1$s · Remembered for this show</string>
     <string name="mobile_more">More</string>
     <string name="mobile_less">Less</string>
     <string name="mobile_season_n">Season %1$d</string>
@@ -231,6 +233,10 @@
     <string name="mobile_more_like_this">More like this</string>
     <string name="mobile_trailers">Trailers</string>
     <string name="mobile_opens_in_youtube">Opens in YouTube</string>
+    <string name="mobile_extras">Extras</string>
+    <string name="mobile_related">Related</string>
+    <string name="mobile_cast">Cast</string>
+    <string name="mobile_crew">Crew</string>
     <string name="mobile_cast_and_crew">Cast &amp; Crew</string>
     <string name="mobile_role_actor">Actor</string>
     <string name="mobile_role_director">Director</string>
@@ -547,7 +553,6 @@
     <string name="mobile_app">App</string>
     <string name="mobile_last_used">Last used %1$s</string>
     <string name="mobile_autoplay_next">Play next episode automatically</string>
-    <string name="mobile_reset_series_track">Clear the saved choice for this show</string>
     <string name="mobile_remember_tracks">Remember audio and subtitles per show</string>
     <string name="mobile_audio_language">Audio language</string>
     <string name="mobile_original_language">Original language</string>

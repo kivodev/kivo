@@ -1,5 +1,6 @@
 package watch.kivo.player.core.session
 
+import watch.kivo.player.api.models.EpisodeInfo
 import watch.kivo.player.api.models.SeriesTrackPreferencesUpdate
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
@@ -27,16 +28,16 @@ import kotlinx.coroutines.sync.withLock
 /**
  * A work's page behind its screen ([SessionLibrary.workPage]): the work,
  * shown at once from its card or what the session read of it, then as
- * read; a series' seasons, the one open and its episodes; an episode's
- * season's episodes; the play choices; and whether it's on My List. Every
- * read follows the live events, so a change made through [KivoSession.workActions]
- * shows once the server has it.
+ * read; a series' or an episode's series' seasons, the one open and its
+ * episodes; the play choices; and whether it's on My List. Every read follows
+ * the live events, so a change made through [KivoSession.workActions] shows
+ * once the server has it.
  *
  * A season's page is its series', open on that season: one known as a
  * season reads its series at once, and one that isn't reads the season,
  * then its series. A series opens on the season [openOn] names, else on the
  * season holding Next Up, and stays on the season it opened on, or the one
- * chosen, as Next Up moves.
+ * chosen, as Next Up moves. An episode opens on its own season.
  *
  * Called on the main thread, as the core's work runs; [close] it when the
  * screen goes.
@@ -88,11 +89,12 @@ class WorkPage internal constructor(
         readWork()
         // What's known says which reads the page needs, so they start beside the work's.
         if (head?.kind == WorkKind.Series) readSeasons(target)
-        (asked?.id ?: head?.episode?.seasonId)?.let(::readEpisodes)
+        head?.episode?.let(::readSeasonsOf)
+        asked?.id?.let(::readEpisodes)
         this.scope.launch { source.myListId.collect { listId -> show { it.copy(myListId = listId) } } }
     }
 
-    /** Opens the season [id] of a series' page, which then stays open. */
+    /** Opens the season [id], which then stays open. */
     fun chooseSeason(id: String) {
         reopen(chosen = id)
     }
@@ -175,10 +177,17 @@ class WorkPage internal constructor(
         show { it.copy(head = work.summary(), work = work, problem = null) }
         when (work.kind) {
             WorkKind.Series -> readSeasons(work.id)
-            WorkKind.Episode -> work.episode?.seasonId?.let(::readEpisodes)
+            WorkKind.Episode -> work.episode?.let(::readSeasonsOf)
             else -> Unit
         }
         reopen()
+    }
+
+    /** An episode's series' seasons, open on its own, whose episodes are read beside them. */
+    private fun readSeasonsOf(episode: EpisodeInfo) {
+        if (asked == null) asked = SeasonRef(episode.seasonId, episode.seasonNumber)
+        if (state.value.selectedSeason == null) episode.seasonId?.let(::readEpisodes)
+        readSeasons(episode.seriesId)
     }
 
     private fun readSeasons(seriesId: String) {
@@ -261,7 +270,7 @@ data class WorkPageState internal constructor(
     val work: WorkDetail?,
     /** Why the page couldn't be read when it last tried; null once it is. */
     val problem: RequestProblem?,
-    /** A series' seasons as the server orders them; null for any other work. */
+    /** A series' seasons, or an episode's series', as the server orders them; null for any other work. */
     val seasons: Load<List<WorkSummary>>?,
     /** The picker's selection, even while its episodes load. */
     val selectedSeason: WorkSummary?,

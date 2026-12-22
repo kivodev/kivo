@@ -493,20 +493,40 @@ fun SidePanel(
     width: Dp = KivoTokens.Layout.playerPanelWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    Panel(
+        title, onDismiss, Alignment.CenterEnd,
+        Modifier.fillMaxHeight().width(width),
+        PaddingValues(start = Kivo.space(6), top = SafeTop, end = SafeEdge, bottom = SafeTop),
+        content,
+    )
+}
+
+/** A panel across the foot of the screen, at most three fifths of it high, for lists side by side. Back closes it. */
+@Composable
+fun BottomPanel(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Panel(
+        title, onDismiss, Alignment.BottomCenter,
+        Modifier.fillMaxWidth().heightIn(max = 324.dp),
+        PaddingValues(start = SafeEdge, top = Kivo.space(6), end = SafeEdge, bottom = 0.dp),
+        content,
+    )
+}
+
+@Composable
+private fun Panel(title: String, onDismiss: () -> Unit, alignment: Alignment, size: Modifier, padding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
     val colors = Kivo.colors
     val surface = LocalPanelSurface.current.takeOrElse { colors.playerPanel }
     // A press that began before the panel opened, such as the OK held to open it, doesn't reach its choices.
     val keys = rememberPanelKeys()
     Dialog(onDismissRequest = onDismiss, properties = panelProperties()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.fillMaxSize(), contentAlignment = alignment) {
             Column(
                 Modifier
                     .drawWithContent { trace("Panel:draw") { drawContent() } }
                     .onPreviewKeyEvent { keys.dispatch(it.nativeKeyEvent) }
-                    .fillMaxHeight()
-                    .width(width)
+                    .then(size)
                     .background(surface)
-                    .padding(start = Kivo.space(6), top = SafeTop, end = SafeEdge, bottom = SafeTop),
+                    .padding(padding),
             ) {
                 Text(title, style = TvType.heading, color = colors.text)
                 Spacer(Modifier.height(Kivo.space(4)))

@@ -10,13 +10,12 @@ import { WorkCard } from "@/features/browse/WorkCard";
 import { formatClock } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 
-/** Cast and crew, related titles and trailers, then the other extras by type, then each collection's other members. */
+/** Cast and crew, trailers, the other extras by type, each collection's other members, then the titles like it. */
 export function WorkRows({ work }: { work: WorkDetail }) {
   const { t } = useLingui();
   return (
     <div className="flex flex-col gap-10 px-4 pb-12 sm:px-8 tv:relative">
       <CastRow credits={work.credits} />
-      <SimilarRow similar={work.similar} />
       <TrailersRow extras={work.extras} trailers={work.movie?.trailers ?? work.series?.trailers} />
       {!isTv && work.kind !== "episode" && work.genres.length > 0 && (
         <p className="text-sm text-text-muted">
@@ -28,6 +27,7 @@ export function WorkRows({ work }: { work: WorkDetail }) {
       {work.collections.map((c) => (
         <CollectionRow key={c.id} collection={c} currentId={work.id} />
       ))}
+      <SimilarRow similar={work.similar} />
     </div>
   );
 }

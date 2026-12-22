@@ -17,4 +17,6 @@ enum SubtitleBackground: String {
 enum AppSettingsKey {
     static let subtitleSize = "settings.subtitleSize"
     static let subtitleBackground = "settings.subtitleBackground"
+    /// Temporary, while both layouts are tried: a show's episodes in a column beside its title.
+    static let episodesBeside = "settings.episodesBeside"
 }

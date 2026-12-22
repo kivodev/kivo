@@ -30,15 +30,6 @@ enum DetailWords {
         return parts
     }
 
-    /// How many of the details line's first parts its quality badges follow:
-    /// the year, or an episode's code and air date.
-    static func badgesFollow(_ work: WorkSummary) -> Int {
-        if let episode = work.episode {
-            return airDate(episode) == nil ? 1 : 2
-        }
-        return work.year == nil ? 0 : 1
-    }
-
     /// "2015 to 2022 · 6 seasons · ★ 8.5 · TV-MA".
     static func seriesDetails(_ series: WorkSummary) -> [String] {
         var parts: [String] = []
@@ -81,12 +72,6 @@ enum DetailWords {
         guard let episode = work.episode else { return work.title }
         let code = Display.app.compactEpisodeCode(episode: episode)
         return "\(code) · \(work.title)"
-    }
-
-    /// "S1", or Specials for season 0, or the season's title without a number.
-    static func seasonLabel(_ season: WorkSummary) -> String {
-        guard let number = season.season?.number else { return season.title }
-        return number == 0 ? String(localized: "Specials") : String(localized: "S\(number)")
     }
 
     /// "3 unwatched", or Watched.

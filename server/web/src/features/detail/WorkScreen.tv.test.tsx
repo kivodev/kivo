@@ -16,10 +16,10 @@ const press = (key: string) => {
 function layOut() {
   const places: Record<string, [number, number, number, number]> = {
     play: [250, 400, 180, 70],
-    restart: [450, 400, 70, 70],
     "my-list": [250, 490, 110, 70],
     played: [370, 490, 80, 70],
-    more: [460, 490, 80, 70],
+    "playback-choices": [460, 490, 80, 70],
+    more: [550, 490, 80, 70],
   };
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const el = this as HTMLElement;
@@ -46,14 +46,34 @@ describe("Detail page on TV", () => {
     await waitFor(() => expect(focused()).toBe("played"));
     expect(screen.getByRole("button", { name: "Mark as unwatched" })).toHaveTextContent(/^Watched$/);
     press("ArrowRight");
+    await waitFor(() => expect(focused()).toBe("playback-choices"));
+    expect(document.activeElement).toHaveTextContent(/^Audio & Subtitles$/);
+    press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("more"));
+  });
+
+  it("opens Audio & Subtitles with OK, and Back closes it and returns to the button", async () => {
+    serveMockApi();
+    const { router } = renderApp(`/works/${mockIds.dunePartTwo}`);
+    await waitFor(() => expect(focused()).toBe("play"));
+    focusTv("playback-choices");
+    await waitFor(() => expect(focused()).toBe("playback-choices"));
+    press("Enter");
+    const menu = await screen.findByRole("menu", { name: "Audio & Subtitles" });
+    // The remote can't move in subtitle search's dialog.
+    expect(within(menu).queryByText("Search subtitles…")).not.toBeInTheDocument();
+    fireEvent.click(within(menu).getAllByRole("menuitemradio", { name: /^French/ })[0] as HTMLElement);
+    await waitFor(() => expect(router.state.location.search).toEqual({ audio: "4k-audio-fr" }));
+    fireEvent.keyDown(window, { key: "XF86Back" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(focused()).toBe("playback-choices"));
   });
 
   it("opens the menu with OK, without the admin actions that are web-only, and Back closes it and returns to the button", async () => {
     serveMockApi();
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
-    for (const key of ["my-list", "played", "more"]) {
+    for (const key of ["my-list", "played", "playback-choices", "more"]) {
       press(key === "my-list" ? "ArrowDown" : "ArrowRight");
       await waitFor(() => expect(focused()).toBe(key));
     }
@@ -66,29 +86,27 @@ describe("Detail page on TV", () => {
     await waitFor(() => expect(focused()).toBe("more"));
   });
 
-  it("offers Play from beginning beside Resume once there's progress, and plays from the start with OK", async () => {
+  it("shows the time left in Resume, and plays from the start with Restart in the menu", async () => {
     serveMockApi();
     const { router } = renderApp(`/works/${mockIds.dunePartTwo}`);
     await waitFor(() => expect(focused()).toBe("play"));
+    expect(document.activeElement).toHaveTextContent("Resume 1 hr 34 min left");
     // The packaged TV app can't open YouTube, so the Trailers row holds the folder's trailer alone.
     const row = (await screen.findByRole("heading", { name: "Trailers" })).closest("section");
     expect([...(row?.querySelectorAll<HTMLElement>('[data-part="card"]') ?? [])].map((c) => c.dataset.kind)).toEqual([
       "extra",
     ]);
     expect(screen.queryByText("YouTube ↗")).not.toBeInTheDocument();
-    press("ArrowRight");
-    await waitFor(() => expect(focused()).toBe("restart"));
-    expect(document.activeElement).toHaveTextContent("Restart");
-    press("ArrowDown");
-    await waitFor(() => expect(focused()).toBe("my-list"));
-    press("ArrowUp");
-    await waitFor(() => expect(focused()).toBe("restart"));
+    focusTv("more");
+    await waitFor(() => expect(focused()).toBe("more"));
     press("Enter");
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getAllByRole("menuitem")[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/watch/${mockIds.dunePartTwo}`));
     expect(router.state.location.search).toMatchObject({ from: "start" });
   });
 
-  it("shows a series' open season as a row of episode cards under its heading and episode count", async () => {
+  it("shows a series' open season as a row of episode cards under the seasons and episode count", async () => {
     serveMockApi();
     renderApp(`/works/${mockIds.expanse}`);
     await waitFor(() => expect(focused()).toBe("play"));
@@ -97,11 +115,11 @@ describe("Detail page on TV", () => {
       expect(row?.querySelectorAll('[data-part="episode-card"]')).toHaveLength(10);
       return row as HTMLElement;
     });
-    expect(within(shelf).getByRole("heading", { name: "Season 3" })).toBeInTheDocument();
+    expect(within(shelf).getByRole("button", { name: /Season 3/ })).toHaveAttribute("aria-current", "true");
     expect(within(shelf).getByText("10 episodes")).toBeInTheDocument();
     // The number and title, then the runtime before the synopsis.
     const cards = [...shelf.querySelectorAll('[data-part="episode-card"]')];
-    expect(cards[2]).toHaveTextContent("3. Episode 344m");
+    expect(cards[2]).toHaveTextContent(/^3\. Episode 3\d+ min left/);
     expect(cards[3]).toHaveTextContent("4. Reload44m · Holden races to stop an asteroid before it reaches Earth.");
     // A card's one link is the episode's page; its still's OK plays by the row's key handler.
     expect(within(cards[3] as HTMLElement).getByRole("link")).toHaveAttribute(

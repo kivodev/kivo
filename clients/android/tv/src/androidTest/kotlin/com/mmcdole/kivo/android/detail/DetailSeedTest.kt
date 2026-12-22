@@ -146,21 +146,24 @@ class DetailSeedTest {
     }
 
     @Test
-    fun episodePlaybackActionsAndTracksAreSeparateRows() {
+    fun anEpisodesActionsAreOnOneLineUnderResumeWithRestartInMore() {
         open("episode")
-        waitFor { focused(node("play")) && shows(text("Restart")) }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        waitFor { focused(node("restart")) }
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitFor { focused(node("play")) }
+        waitFor { focused(node("play")) && shows(text(" left", substring = true)) }
+        assertFalse(shows(text("Restart")))
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         waitFor { focused(node("Add to Watchlist")) }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         waitFor { focused(node("Mark as unwatched")) }
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitFor { focused(node("subtitles")) }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        waitFor { focused(node("Audio & Subtitles")) }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        waitFor { focused(node("More actions")) }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor { shows(text("Restart")) }
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor { focused(node("More actions")) }
         press(KeyEvent.KEYCODE_DPAD_UP)
-        waitFor { focused(node("Add to Watchlist")) || focused(node("Mark as unwatched")) }
+        waitFor { focused(node("play")) }
     }
 
     private fun press(key: Int) {
