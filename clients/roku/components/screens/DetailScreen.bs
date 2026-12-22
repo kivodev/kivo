@@ -177,9 +177,9 @@ sub showActions(work as KivoApi.WorkDetail)
         resume = target.positionMs <> invalid and target.positionMs > 0
         if resume
             label = "Resume"
+            if target.durationMs <> invalid then label = label + "  ·  " + KivoUi.timeLeft(target.durationMs - target.positionMs)
         end if
         choices.Push({ id: "play", label: label })
-        if resume then choices.Push({ id: "restart", label: "Restart" })
         if target.id <> work.id
             code = KivoUi.episodeCode(target.episode, true)
             m.nextLine.text = target.title
@@ -341,8 +341,8 @@ sub onSeason(event as object)
 end sub
 
 ' The rows under the hero: a series' seasons' episodes (an episode's
-' own season's), then More like this, Trailers (the trailer files in the
-' work's folder), Cast, Extras and Collections; rows
+' own season's), then Cast & Crew, Trailers (the trailer files in the
+' work's folder), Extras, Collections and More like this; rows
 ' with nothing in them are left out. The row of episodes opens on Next
 ' Up, or on the page's own episode. A reload keeps the focus where it was.
 sub showRows()
@@ -367,7 +367,7 @@ sub showRows()
             item = shelf.GetChild(i)
             episode = m.episodes[i]
             item.title = episode.title
-            item.caption = ""
+            item.caption = episodeStatus(episode)
         end for
         root.AppendChild(shelf)
     end if
@@ -380,8 +380,6 @@ sub showRows()
         end for
     end if
     if cast.Count() > 0 then root.AppendChild(KivoContent.people("Cast & Crew", cast))
-    similar = shownWork().similar
-    if similar <> invalid and similar.Count() > 0 then root.AppendChild(KivoContent.row("More like this", similar, false))
     trailers = []
     extras = []
     if shownWork().extras <> invalid
@@ -396,6 +394,8 @@ sub showRows()
     if trailers.Count() > 0 then root.AppendChild(KivoContent.row("Trailers", trailers, true))
     if extras.Count() > 0 then root.AppendChild(KivoContent.row("Extras", extras, true))
     if shownWork().collections <> invalid and shownWork().collections.Count() > 0 then root.AppendChild(KivoContent.collections("Collections", shownWork().collections))
+    similar = shownWork().similar
+    if similar <> invalid and similar.Count() > 0 then root.AppendChild(KivoContent.row("More like this", similar, false))
     if root.GetChildCount() = 0
         m.rows.visible = false
         updateHint()
@@ -409,6 +409,16 @@ sub showRows()
     KivoContent.showRows(m.rows, root, entry)
     updateHint()
 end sub
+
+' Under an episode's title: "Watched", "18 min left" or its runtime.
+function episodeStatus(episode as KivoApi.WorkSummary) as string
+    if episode.userState <> invalid
+        if episode.userState.played = true then return "Watched"
+        position = episode.userState.positionMs
+        if position <> invalid and position > 0 and episode.durationMs <> invalid then return KivoUi.timeLeft(episode.durationMs - position)
+    end if
+    return KivoUi.duration(episode.durationMs)
+end function
 
 sub onAction()
     action = m.actions.content.GetChild(m.actions.itemSelected).id
@@ -424,7 +434,6 @@ sub onAction()
     end if
     if action = "more" then openMore()
     if action = "play" then playWork(false)
-    if action = "restart" then playWork(true)
 end sub
 
 sub playWork(fromStart as boolean)
@@ -623,6 +632,8 @@ sub openMore()
     end if
     items = []
     work = shownWork()
+    target = playTarget(work)
+    if target <> invalid and target.positionMs <> invalid and target.positionMs > 0 then items.Push({ id: "restart", label: "Restart" })
     if m.myListId <> invalid
         label = "Add to Watchlist"
         if onMyList(work) then label = "Remove from Watchlist"
@@ -645,6 +656,10 @@ end sub
 sub onMoreChosen(id as string)
     page = m.menuPage
     closeMenu()
+    if id = "restart"
+        playWork(true)
+        return
+    end if
     if id = "watchlist"
         if onMyList(shownWork())
             m.tasks.mark = Kivo.send(KivoApi.removeWorkFromList(m.myListId, shownWork().id), "onMarked")
