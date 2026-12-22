@@ -10,9 +10,12 @@ import SwiftUI
 /// stretches when pulled down, and the title comes into the top bar once the
 /// hero has scrolled away.
 ///
-/// A wide window that's wider than tall has two columns: the title down to
-/// [choices] stay at the foot of the leading one, over the art, and [content]
-/// scrolls in the other, which is as narrow as a phone and laid out as one.
+/// In a wide window that's wider than tall, the title down to [choices] sit
+/// at the leading side of the art, a phone's width across, and [content]'s
+/// rows run the window's width under them. A page with a long list, a
+/// season's episodes or a book's chapters, has two columns there instead:
+/// the title down to [choices] stay in the leading one, and [content]
+/// scrolls in the other, laid out as on a phone.
 ///
 /// [header], a tabbed page's tabs, stays at the top while [content] scrolls
 /// under it. Without a work, it's the page's skeleton. A read that failed
@@ -46,9 +49,10 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
 
     var body: some View {
         GeometryReader { geometry in
-            let split = wide && geometry.size.width > geometry.size.height
+            let landscape = wide && geometry.size.width > geometry.size.height
+            let split = landscape && (tab != nil || work?.book != nil)
             // The art shows at 16:9 below the top bar, and runs up under it.
-            let artHeight = wide
+            let artHeight = landscape ? geometry.size.height * 0.85 : wide
                 ? min(geometry.size.width * 9 / 16, geometry.size.height * 0.55)
                 : min(max(175, geometry.size.width * 9 / 16 - 16), geometry.size.height * 0.52)
             let titleInBar = !split && scroll > artHeight - 24
@@ -56,7 +60,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                 if split {
                     columns(geometry)
                 } else {
-                    column(geometry, artHeight: artHeight)
+                    column(geometry, artHeight: artHeight, landscape: landscape)
                 }
             }
             .toolbar {
@@ -90,26 +94,34 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
 
     // MARK: One column
 
-    private func column(_ geometry: GeometryProxy, artHeight: CGFloat) -> some View {
+    private func column(_ geometry: GeometryProxy, artHeight: CGFloat, landscape: Bool) -> some View {
         ZStack(alignment: .top) {
-            columnArt(height: artHeight + geometry.safeAreaInsets.top, overscroll: max(0, -scroll))
+            columnArt(height: artHeight + geometry.safeAreaInsets.top, overscroll: max(0, -scroll), landscape: landscape)
                 .offset(y: -max(0, scroll))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea()
             scrolling(geometry) {
-                hero
-                    .padding(.top, eyebrow == nil ? 0 : artHeight * 0.55)
-                    .frame(maxWidth: .infinity, minHeight: artHeight, alignment: .bottomLeading)
-                    .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
-                failure
-                actions().actionRowInsets()
-                Overview(text: overview)
-                choices()
+                if landscape {
+                    // Short of the window's height, so the first row shows under it.
+                    beside
+                        .frame(width: leadWidth(geometry.size))
+                        .frame(maxWidth: .infinity, minHeight: geometry.size.height * 0.82, alignment: .bottomLeading)
+                        .environment(\.wide, false)
+                } else {
+                    hero
+                        .padding(.top, eyebrow == nil ? 0 : artHeight * 0.55)
+                        .frame(maxWidth: .infinity, minHeight: artHeight, alignment: .bottomLeading)
+                        .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
+                    failure
+                    actions().actionRowInsets()
+                    Overview(text: overview)
+                    choices()
+                }
             }
         }
     }
 
-    private func columnArt(height: CGFloat, overscroll: CGFloat) -> some View {
+    private func columnArt(height: CGFloat, overscroll: CGFloat, landscape: Bool) -> some View {
         artwork
             .frame(maxWidth: .infinity)
             .frame(height: height + overscroll)
@@ -118,8 +130,26 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                 LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 140)
             }
+            .overlay {
+                if landscape {
+                    GeometryReader { art in
+                        fade(to: .leading).frame(width: art.size.width * 0.7)
+                    }
+                }
+            }
             .overlay(alignment: .bottom) { fade(to: .bottom).frame(height: height * 0.55) }
             .clipped()
+    }
+
+    /// The title down to [choices], in the order they have beside content.
+    private var beside: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hero.detailRow(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
+            failure
+            Overview(text: overview)
+            actions().actionRowInsets()
+            choices()
+        }
     }
 
     // MARK: Two columns
@@ -127,32 +157,18 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
     /// The leading column's width: a phone's, or a little over half a narrow window.
     private func leadWidth(_ size: CGSize) -> CGFloat { min(480, size.width * 0.55) }
 
-    /// A movie's art runs across both columns, its content starting low over
-    /// it. Tabs and a book's chapters fill their column, so the art keeps to the other.
-    private var artSpans: Bool { tab == nil && work?.book == nil }
-
     private func columns(_ geometry: GeometryProxy) -> some View {
         let size = geometry.size
         let lead = leadWidth(size)
         return HStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    hero.detailRow(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
-                    failure
-                    Overview(text: overview)
-                    actions().actionRowInsets()
-                    choices()
-                }
-                .padding(.bottom, KivoTokens.spacing * 3)
-                .frame(maxWidth: .infinity, minHeight: size.height, alignment: .bottomLeading)
+                beside
+                    .padding(.bottom, KivoTokens.spacing * 3)
+                    .frame(maxWidth: .infinity, minHeight: size.height, alignment: .bottomLeading)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(width: lead)
-            scrolling(geometry) {
-                if artSpans {
-                    Color.clear.frame(height: size.height * 0.5)
-                }
-            }
+            scrolling(geometry) {}
             // Rows of cards run on under a side bar, but not over the leading column.
             .scrollClipDisabled()
             .clipShape(PastTrailingEdge())
@@ -162,7 +178,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
         .environment(\.detailSplit, true)
         .background(alignment: .topLeading) {
             splitArt
-                .frame(width: artSpans ? nil : lead + geometry.safeAreaInsets.leading)
+                .frame(width: lead + geometry.safeAreaInsets.leading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .ignoresSafeArea()
         }
@@ -172,17 +188,9 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
         artwork
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay {
-                if artSpans {
-                    GeometryReader { art in
-                        fade(to: .leading).frame(width: art.size.width * 0.7)
-                    }
-                    // Quiets the art as the rows come up over it.
-                    palette.bg.opacity(min(0.8, max(0, scroll) / 250))
-                } else {
-                    HStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        fade(to: .trailing).containerRelativeFrame(.horizontal) { width, _ in width * 0.2 }
-                    }
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    fade(to: .trailing).containerRelativeFrame(.horizontal) { width, _ in width * 0.2 }
                 }
             }
             .overlay(alignment: .bottom) {

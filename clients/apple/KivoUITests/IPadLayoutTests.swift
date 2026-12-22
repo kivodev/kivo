@@ -135,12 +135,11 @@ final class IPadLayoutTests: XCTestCase {
         keep("ipad-third-search")
     }
 
-    /// A series at full screen has its seasons as pills and its episodes in
-    /// a column beside its title; a third of the screen has the season menu
-    /// over the episodes, under the title. The series is `KIVO_SERIES`
+    /// A series at full screen has its season menu and episodes in a column
+    /// beside its title; a third of the screen has them under the title. The series is `KIVO_SERIES`
     /// (Severance by default), found by Search. It changes nothing on the
     /// server.
-    func testSeasonPillsAtFullScreen() throws {
+    func testSeasonsBesideTheTitle() throws {
         let series = environment["KIVO_SERIES"] ?? "Severance"
         try signIn(app, home: app.homeTab, allowingLocalNetwork: true)
         fill()
@@ -156,19 +155,19 @@ final class IPadLayoutTests: XCTestCase {
         sleep(2)
         result.tap()
 
-        let pills = app.buttons.matching(identifier: "season-pill")
+        let seasons = app.buttons["season"]
         XCTAssert(app.buttons["play"].waitForExistence(timeout: 20), "\(series)'s page has no Play")
-        XCTAssert(pills.firstMatch.waitForExistence(timeout: 10), "\(series) has no season pills at full screen")
-        XCTAssertFalse(app.buttons["season"].exists, "full screen has the season menu")
-        XCTAssertEqual(pills.allElementsBoundByIndex.filter(\.isSelected).count, 1, "not one season pill is selected")
+        XCTAssert(seasons.waitForExistence(timeout: 10), "\(series) has no season menu at full screen")
         sleep(2)
         keep("ipad-full-seasons")
 
-        let other = try XCTUnwrap(pills.allElementsBoundByIndex.first { !$0.isSelected && $0.isHittable }, "no other season pill in view")
-        let name = other.label
+        let name = seasons.label
+        seasons.tap()
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Season ", name)).firstMatch
+        XCTAssert(other.waitForExistence(timeout: 5), "the menu has no other season")
         other.tap()
-        let chosen = pills.matching(NSPredicate(format: "label == %@ AND selected == true", name)).firstMatch
-        XCTAssert(chosen.waitForExistence(timeout: 5), "the tapped pill isn't selected")
+        let changed = NSPredicate { _, _ in seasons.label != name }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: changed, evaluatedWith: nil)], timeout: 5), .completed, "the season chosen isn't open")
         sleep(2)
         keep("ipad-full-seasons-other")
 
@@ -177,8 +176,7 @@ final class IPadLayoutTests: XCTestCase {
         XCTAssertGreaterThan(episodes.firstMatch.frame.minX, app.buttons["play"].frame.maxX, "full screen's episodes aren't beside the title")
 
         resize(toFraction: 0.33)
-        XCTAssert(app.buttons["season"].waitForExistence(timeout: 10), "a third of the screen has no season menu")
-        XCTAssertFalse(pills.firstMatch.exists, "a third of the screen has season pills")
+        XCTAssert(seasons.waitForExistence(timeout: 10), "a third of the screen has no season menu")
         // A list: the episodes one above another.
         if !episodes.firstMatch.waitForExistence(timeout: 5) { app.swipeUp() }
         let rows = episodes.allElementsBoundByIndex.prefix(2)

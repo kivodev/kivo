@@ -9,7 +9,6 @@ struct SeasonPicker: View {
     let page: WorkPageState
     let model: WorkPage
     @Environment(\.kivoPalette) private var palette
-    @Environment(\.detailSplit) private var split
 
     private var seasons: [WorkSummary] { page.seasons?.getOrNull() as? [WorkSummary] ?? [] }
     private var openId: String? { page.selectedSeason?.id }
@@ -23,7 +22,7 @@ struct SeasonPicker: View {
                 }
             } else {
                 HStack(spacing: KivoTokens.spacing * 3) {
-                    if split, seasons.count > 1 { pills } else { menu }
+                    menu
                     if let count = DetailWords.episodeCount(page.displayedSeason) {
                         Text(count)
                             .font(.footnote)
@@ -67,46 +66,6 @@ struct SeasonPicker: View {
         .accessibilityIdentifier("season")
         .padding(.leading, CardRow.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var pills: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: KivoTokens.spacing * 2) {
-                    ForEach(seasons, id: \.id, content: pill)
-                }
-                .padding(.leading, CardRow.inset)
-            }
-            .onAppear {
-                if let openId { proxy.scrollTo(openId, anchor: .center) }
-            }
-        }
-    }
-
-    private func pill(_ season: WorkSummary) -> some View {
-        let open = season.id == openId
-        return Button {
-            model.chooseSeason(id: season.id)
-        } label: {
-            HStack(spacing: KivoTokens.spacing * 1.5) {
-                Text(open ? season.title : DetailWords.seasonLabel(season))
-                if season.userState?.played == true {
-                    Image(systemName: "checkmark").font(.caption2.weight(.bold))
-                }
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(open ? palette.bg : palette.text)
-            .padding(.horizontal, KivoTokens.spacing * 4)
-            .frame(minHeight: 36)
-            .background(open ? palette.text : palette.surfaceRaised, in: Capsule())
-            .tapTarget()
-        }
-        .buttonStyle(.plain)
-        .id(season.id)
-        .accessibilityLabel(Text(season.title))
-        .accessibilityValue(Text(DetailWords.seasonState(season)))
-        .accessibilityAddTraits(open ? .isSelected : [])
-        .accessibilityIdentifier("season-pill")
     }
 }
 

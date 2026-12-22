@@ -23,6 +23,7 @@ final class DetailPageTests: XCTestCase {
         keep("movie")
 
         let choices = app.buttons["playback-choices"]
+        if !choices.isHittable { scrollDown() }
         XCTAssert(choices.label.contains("Subtitles off"), "the row says \(choices.label)")
         choices.tap()
         let spanish = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spanish")).firstMatch
@@ -30,7 +31,11 @@ final class DetailPageTests: XCTestCase {
         XCTAssert(english.waitForExistence(timeout: 5), "Audio & Subtitles has no English audio")
         sleep(1)
         keep("movie-choices")
-        for _ in 0..<3 where !(spanish.exists && spanish.isHittable) { english.swipeUp() }
+        for _ in 0..<4 where !(spanish.exists && spanish.isHittable) {
+            // The first drag makes the sheet taller, the next ones scroll it.
+            let start = english.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -180)))
+        }
         XCTAssert(spanish.exists, "Audio & Subtitles has no Spanish audio")
         spanish.tap()
         app.buttons["Done"].tap()
