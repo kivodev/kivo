@@ -12,10 +12,12 @@ const chosenIn = (rows: readonly HTMLElement[]) =>
  * Scrolls each scrolling column to its chosen row as the menu opens. A
  * menu opened from the keyboard or a remote focuses its first row, and
  * focus goes on to the first row chosen instead. On TV focus always goes
- * there, as a remote has no pointer to choose with.
+ * there, as a remote has no pointer to choose with, also when the menu gets
+ * it late, once the page's transitions end.
  */
 export function openAtChosen(menu: HTMLElement | null) {
   if (!menu) return;
+  const focusChosen = () => chosenIn([...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')])?.focus();
   requestAnimationFrame(() => {
     for (const column of menu.querySelectorAll<HTMLElement>("section")) {
       const chosen = column.querySelector<HTMLElement>('[aria-checked="true"]');
@@ -23,8 +25,8 @@ export function openAtChosen(menu: HTMLElement | null) {
       column.scrollTop = chosen.offsetTop - (column.clientHeight - chosen.offsetHeight) / 2;
     }
     const focused = document.activeElement;
-    if (!(focused instanceof HTMLElement) || !menu.contains(focused) || (focused === menu && !isTv)) return;
-    chosenIn([...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')])?.focus();
+    if (focused === menu ? isTv : menu.contains(focused)) focusChosen();
+    else if (isTv) menu.addEventListener("focus", () => requestAnimationFrame(focusChosen), { once: true });
   });
 }
 
