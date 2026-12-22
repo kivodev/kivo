@@ -2,7 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// What the next play uses, "English · Subtitles off", in one row
+/// What the next play uses, "Audio English  Subtitles Off", in one row
 /// that opens a sheet of the versions and tracks to choose from.
 struct PlaybackChoices: View {
     /// Nil until the page is read.
@@ -26,16 +26,21 @@ struct PlaybackChoices: View {
                     Image(systemName: "slider.horizontal.3")
                         .foregroundStyle(palette.textMuted)
                         .frame(width: 24)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Audio & Subtitles")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(palette.text)
-                        Text(tracks.words)
-                            .font(.footnote)
-                            .foregroundStyle(palette.textMuted)
+                    FlowLayout(spacing: KivoTokens.spacing * 4, rowSpacing: KivoTokens.spacing) {
+                        ForEach(tracks.settings, id: \.name) { setting in
+                            HStack(alignment: .firstTextBaseline, spacing: KivoTokens.spacing * 1.5) {
+                                if let name = setting.name {
+                                    Text(name)
+                                        .foregroundStyle(palette.textMuted)
+                                }
+                                Text(setting.value)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(palette.text)
+                            }
+                        }
                     }
+                    .font(.subheadline)
                     .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(palette.textMuted)
@@ -65,6 +70,23 @@ struct PlaybackChoices: View {
     }
 
     private static let height: CGFloat = 60
+}
+
+private extension ChosenTracks {
+    /// What the row says: the version, with more than one and unnamed as
+    /// "4K" says what it is, the audio's language and the subtitles', or
+    /// that they're off.
+    var settings: [(name: String?, value: String)] {
+        let audio = (audio.first { $0.id == audioId } ?? audio.first).map { track in
+            track.commentary?.boolValue == true ? String(localized: "\(track.languageName) commentary") : track.languageName
+        }
+        let subtitle = subtitles.first { $0.id == subtitleId }?.languageName ?? String(localized: "Off")
+        return [
+            work.versionWords(version: version).map { (nil, $0) },
+            audio.map { (String(localized: "Audio"), $0) },
+            (String(localized: "Subtitles"), subtitle),
+        ].compactMap { $0 }
+    }
 }
 
 /// Audio & Subtitles: the versions, with more than one, and the version's

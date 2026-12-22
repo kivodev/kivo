@@ -19,19 +19,6 @@ struct ChosenTracks {
         subtitleId = choice.subtitleTrackId ?? version.subtitleTrackId ?? SUBTITLES_OFF
     }
 
-    /// What plays, by language: "English · Subtitles off", "Japanese ·
-    /// English subtitles", with the version first where there's more than
-    /// one: "4K · English commentary · Subtitles off".
-    var words: String {
-        let audio = (audio.first { $0.id == audioId } ?? audio.first).map { track in
-            track.commentary?.boolValue == true ? String(localized: "\(track.languageName) commentary") : track.languageName
-        }
-        let subtitle = subtitles.first { $0.id == subtitleId }.map { String(localized: "\($0.languageName) subtitles") }
-        return [work.versionWords(version: version), audio, subtitle ?? String(localized: "Subtitles off")]
-            .compactMap { $0 }
-            .joined(separator: " · ")
-    }
-
     /// Whether the show remembers a choice of this [kind], "audio" or "subtitle".
     func remembers(_ kind: String) -> Bool {
         work.savedSeriesTracks?.contains(kind) == true

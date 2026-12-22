@@ -23,7 +23,7 @@ final class DetailPageTests: XCTestCase {
 
         let choices = app.buttons["playback-choices"]
         if !choices.isHittable { scrollDown() }
-        XCTAssert(choices.label.contains("Subtitles off"), "the row says \(choices.label)")
+        XCTAssert(choices.label.contains("Subtitles, Off"), "the row says \(choices.label)")
         choices.tap()
         let spanish = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spanish")).firstMatch
         let english = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "English")).firstMatch
@@ -97,6 +97,9 @@ final class DetailPageTests: XCTestCase {
         let field = app.searchFields.firstMatch
         // A tap while Home is still loading can miss.
         if !field.waitForExistence(timeout: 4) { search.tap() }
+        // An upright iPad's field is a button until it's tapped.
+        let folded = app.navigationBars["Search"].buttons["Search"]
+        if !field.waitForExistence(timeout: 2), folded.exists { folded.tap() }
         XCTAssert(field.waitForExistence(timeout: 10), "Search has no field")
         field.tap()
         // Return puts the keyboard away, which would cover a lower result.
