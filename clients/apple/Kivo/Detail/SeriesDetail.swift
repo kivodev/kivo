@@ -129,7 +129,7 @@ struct SeriesDetail: View {
 
     private var downloadMenu: some View {
         Menu {
-            if let next = series.series?.nextUp, server.download(of: next.id) == nil {
+            if let next = series.series?.nextUp, !server.hasDownload(of: next.id) {
                 Button {
                     server.startDownload(next.id)
                 } label: {

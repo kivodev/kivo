@@ -97,7 +97,7 @@ struct PlayableDetail: View {
         if work.available, canResume {
             RestartItem { play(fromStart: true) }
         }
-        if let item = server.download(of: work.id) {
+        if server.hasDownload(of: work.id) {
             Section {
                 if work.available, download != nil {
                     Button {
@@ -107,8 +107,7 @@ struct PlayableDetail: View {
                     }
                 }
                 Button(role: .destructive) {
-                    // A download that can't be removed stays in the list, and the app says why.
-                    Task { server.tell(try? await server.session.downloads?.delete(id: item.id)) }
+                    server.removeDownload(of: work.id)
                 } label: {
                     Label(String(localized: "Remove download"), systemImage: "trash")
                 }

@@ -78,7 +78,7 @@ struct WorkActions: View {
         }
         if [WorkKind.movie, .episode, .video, .book].contains(work.kind), work.available, server.session.downloads != nil {
             Section {
-                if server.download(of: work.id) != nil {
+                if server.hasDownload(of: work.id) {
                     Button(role: .destructive) {
                         server.removeDownload(of: work.id)
                     } label: {

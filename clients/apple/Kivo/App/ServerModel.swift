@@ -49,6 +49,8 @@ final class ServerModel {
 
     /// The downloads the device keeps of this server, as the core lists them.
     @ObservationIgnored private let onDevice: (items: Observed<[DownloadItem]>, asking: Observed<Set<String>>)?
+    /// The same downloads, each followed on its own.
+    @ObservationIgnored private let workDownloads: WorkDownloads
     @ObservationIgnored private var listsTask: Task<Void, Never>?
     @ObservationIgnored private var librariesTask: Task<Void, Never>?
     @ObservationIgnored private var marksTask: Task<Void, Never>?
@@ -60,8 +62,10 @@ final class ServerModel {
         book = BookPlayer(session: session, artwork: { Self.artwork(session) })
         cast = CastModel(session: session)
         navigation = Navigation(serverId: session.savedServer.value.id)
+        let workDownloads = WorkDownloads()
+        self.workDownloads = workDownloads
         if let downloads = session.downloads {
-            onDevice = (Observed([], downloads.items), Observed([], downloads.asking))
+            onDevice = (Observed([], downloads.items, onChange: workDownloads.take), Observed([], downloads.asking))
         } else {
             onDevice = nil
         }
@@ -87,7 +91,12 @@ final class ServerModel {
 
     /// The download of [workId], if there is one.
     func download(of workId: String) -> DownloadItem? {
-        downloads.first { $0.workId == workId }
+        workDownloads[workId]?.item
+    }
+
+    /// Whether [workId] has a download, whatever its state.
+    func hasDownload(of workId: String) -> Bool {
+        workDownloads[workId] != nil
     }
 
     /// Downloads [workId] at the download quality setting, keeping why in
@@ -117,7 +126,7 @@ final class ServerModel {
 
     /// The download of [workId] once it's ready, which Play plays rather than streaming.
     func readyDownload(of workId: String) -> DownloadItem? {
-        download(of: workId).flatMap { $0.status is DownloadStatusReady ? $0 : nil }
+        workDownloads[workId]?.ready
     }
 
     var artwork: ArtworkSource {
