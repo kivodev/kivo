@@ -16,7 +16,7 @@ class HeroLevelsTest {
 
     @Test
     fun aButtonThatHasGoneGivesWayToPlay() {
-        assertEquals("play", returningButton("restart", setOf("play", "myList")))
+        assertEquals("play", returningButton("tracks", setOf("play", "myList")))
     }
 
     @Test

@@ -32,9 +32,9 @@ import kotlin.test.assertEquals
 // menu and the detail page's panel: focus starts on the audio playing, Right
 // and Left enter the other column on its ticked row, Up and Down move within
 // a column, OK chooses, Back closes, and each column opens scrolled to its
-// ticked row. Before a play, Automatic heads each column, named after what
-// it plays. A searchable version's Subtitles shows even without a track,
-// ending in Search subtitles.
+// ticked row. Before a play, the versions come first, and a kind the show
+// remembers ends in Use automatic. A searchable version's Subtitles ends in
+// Search subtitles.
 
 @RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalTestApi::class)
@@ -64,13 +64,13 @@ class TracksPanelTest {
     private val chosen = mutableListOf<String?>()
     private var closed = false
 
-    /** The detail page's panel before a play, with [automatic]; else the player's menu, with Dialogue boost. */
-    private fun open(subtitle: String? = SUBTITLES_OFF, playing: String? = "a1", automatic: AutomaticTracks? = null) {
-        val tracks = TrackChoices(audio, subtitles, playing, subtitle)
+    /** The detail page's panel before a play, with [versions]; else the player's menu, with Dialogue boost. */
+    private fun open(subtitle: String = SUBTITLES_OFF, versions: VersionChoices? = null) {
+        val tracks = TrackChoices(audio, subtitles, "a1", subtitle, saved = if (versions != null) listOf("audio") else emptyList())
         compose.setContent {
             KivoTheme {
-                if (automatic != null) {
-                    TracksPanel(tracks, onAudio = { chosen += it }, onSubtitle = { chosen += it }, onDismiss = { closed = true }, automatic = automatic)
+                if (versions != null) {
+                    TracksPanel(tracks, onAudio = { chosen += it }, onSubtitle = { chosen += it }, onDismiss = { closed = true }, versions = versions)
                 } else {
                     MenuPopup(onDismiss = { closed = true }, alignment = Alignment.BottomEnd, margin = PaddingValues(48.dp), width = tracksMenuWidth(tracks.columns(false)), maxHeight = 392.dp) {
                         TrackColumns(tracks, onAudio = { chosen += it }, onSubtitle = { chosen += it }, menu = true, dialogueBoost = false)
@@ -122,21 +122,25 @@ class TracksPanelTest {
     }
 
     @Test
-    fun beforeAPlayAutomaticHeadsEachColumnNamedAfterWhatItPlays() {
-        open(subtitle = null, playing = null, automatic = AutomaticTracks(audio = "a1", subtitle = "s3"))
-        waitForFocus("track:automatic-audio")
-        compose.onNodeWithText("Automatic (English · 5.1)").assertIsDisplayed()
-        compose.onNodeWithText("Automatic (Japanese)").assertIsDisplayed()
+    fun beforeAPlayTheVersionsComeFirstAndARememberedKindEndsInUseAutomatic() {
+        val picked = mutableListOf<String>()
+        open(versions = VersionChoices(listOf(Choice("4k", "4K HDR", "42.1 GB"), Choice("1080", "1080p")), "4k") { picked += it })
+        waitForFocus("track:a1")
+        compose.onNodeWithText("Audio · Remembered for this show").assertIsDisplayed()
         compose.onNodeWithTag("dialogue-boost").assertDoesNotExist()
 
+        press(Key.DirectionLeft)
+        waitForFocus("track:version-4k")
         press(Key.DirectionDown)
-        waitForFocus("track:a1")
         press(Key.DirectionCenter)
+        assertEquals(listOf("1080"), picked)
+
         press(Key.DirectionRight)
-        waitForFocus("track:automatic-subtitle")
-        press(Key.DirectionDown)
+        waitForFocus("track:a1")
+        press(Key.DirectionDown, audio.size)
+        waitForFocus("track:automatic-audio")
         press(Key.DirectionCenter)
-        assertEquals(listOf<String?>("a1", SUBTITLES_OFF), chosen)
+        assertEquals(listOf<String?>(null), chosen)
     }
 
     @Test
@@ -150,7 +154,7 @@ class TracksPanelTest {
     }
 
     @Test
-    fun withOneAudioTrackAndNoSubtitlesSubtitlesStillOffersASearch() {
+    fun withOneAudioTrackAndNoSubtitlesBothStillShowWithASearch() {
         var searched = false
         compose.setContent {
             KivoTheme {
@@ -163,6 +167,8 @@ class TracksPanelTest {
                 )
             }
         }
+        waitForFocus("track:a1")
+        press(Key.DirectionRight)
         waitForFocus("track:${SUBTITLES_OFF}")
         press(Key.DirectionDown)
         waitForFocus("track:search-subtitles")

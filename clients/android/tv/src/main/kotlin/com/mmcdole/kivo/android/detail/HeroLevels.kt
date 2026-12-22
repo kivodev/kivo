@@ -24,14 +24,13 @@ internal fun returningButton(last: String, offered: Set<String>): String = when 
     else -> "myList"
 }
 
-/** The playback, action and track rows form one group that remembers its last button. */
+/** Play and the actions under it form one group that remembers its last button. */
 @Stable
 internal class HeroLevels(val memory: FocusMemory, private val last: MutableState<String>) {
     val buttons = FocusRequester()
-    val overview: FocusRequester = memory.requester(OVERVIEW)
     private val offered = HashSet<String>()
 
-    var overviewStops = false
+    /** Where Down goes from the buttons, or null to leave it to where things are. */
     var below: FocusRequester? = null
 
     fun enterButtons() {
@@ -49,10 +48,6 @@ internal class HeroLevels(val memory: FocusMemory, private val last: MutableStat
     fun focused(key: String) {
         last.value = key
     }
-
-    companion object {
-        const val OVERVIEW = "overview"
-    }
 }
 
 @Composable
@@ -66,10 +61,7 @@ internal fun Modifier.heroButtons(hero: HeroLevels): Modifier =
     focusRequester(hero.buttons).focusProperties {
         onEnter = { hero.enterButtons() }
         onExit = {
-            if (requestedFocusDirection == FocusDirection.Down) {
-                val next = if (hero.overviewStops) hero.overview else hero.below
-                next?.requestFocus()
-            }
+            if (requestedFocusDirection == FocusDirection.Down) hero.below?.requestFocus()
         }
     }.focusGroup()
 

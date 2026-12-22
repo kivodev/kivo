@@ -2,12 +2,13 @@ package com.mmcdole.kivo.android.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -95,7 +96,7 @@ internal fun KivoButton(
 }
 
 /**
- * A round icon button, such as My List or Played, read out as [label] and
+ * A round icon button, such as Move up, read out as [label] and
  * marked in the accent when on, the light theme's on the white when lit.
  * Disabled, it keeps focus and shows it with a ring, as Move up does once
  * its library reaches the top.
@@ -109,18 +110,15 @@ fun IconButton(
     on: Boolean = false,
     enabled: Boolean = true,
     size: Dp = 44.dp,
-    corners: Dp = KivoTokens.Radius.full,
-    container: Color = Kivo.colors.surfaceRaised,
-    caption: String? = null,
 ) {
     val colors = Kivo.colors
     Surface(
         onClick = onClick,
         modifier = modifier.size(size).testTag(label),
         enabled = enabled,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(corners)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(KivoTokens.Radius.full)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = container,
+            containerColor = colors.surfaceRaised,
             contentColor = if (on) colors.accent else colors.text,
             focusedContainerColor = Lit.container,
             focusedContentColor = if (on) KivoTokens.light.accent else Lit.content,
@@ -130,11 +128,34 @@ fun IconButton(
         scale = ClickableSurfaceDefaults.scale(focusedScale = KivoTokens.Tv.focusScale, focusedDisabledScale = KivoTokens.Tv.focusScale),
         border = ClickableSurfaceDefaults.border(focusedDisabledBorder = focusRing(RoundedCornerShape(KivoTokens.Radius.full))),
     ) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             KivoIconView(icon, size = size / 2, contentDescription = label)
-            if (caption != null) {
-                Text(caption, style = TvType.smallStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
-            }
+        }
+    }
+}
+
+/**
+ * A quiet button with its [icon] beside its [caption], such as a detail
+ * page's Watchlist, read out as [label] and marked in the accent when on.
+ */
+@Composable
+fun ActionButton(icon: KivoIcon, caption: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, label: String = caption) {
+    val colors = Kivo.colors
+    Surface(
+        onClick = onClick,
+        modifier = modifier.testTag(label),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(KivoTokens.Radius.md)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = if (on) colors.accent else colors.text,
+            focusedContainerColor = Lit.container,
+            focusedContentColor = if (on) KivoTokens.light.accent else Lit.content,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = KivoTokens.Tv.focusScale),
+    ) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = Kivo.space(3)), verticalAlignment = Alignment.CenterVertically) {
+            KivoIconView(icon, size = 18.dp, contentDescription = label)
+            Text(caption, style = SmallControlLabel, maxLines = 1, modifier = Modifier.padding(start = Kivo.space(2)).clearAndSetSemantics {})
         }
     }
 }
