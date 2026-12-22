@@ -90,6 +90,15 @@ func played(kinds []catalog.WorkKind) string {
 	return "played (work, at) AS MATERIALIZED (\n  " + strings.Join(parts, "\n  UNION ALL\n  ") + "\n)"
 }
 
+// unplayedEpisodes is the rest of a SELECT ... FROM over the episodes e the
+// user hasn't played, those with column pointing at w and in a library the
+// Viewer is granted. A series or season with none is played.
+func unplayedEpisodes(column string) string {
+	return `work e WHERE ` + column + ` = w.id AND e.kind = 'episode'
+      AND EXISTS (SELECT 1 FROM work_library el WHERE el.work_id = e.id AND ` + catalog.Granted("el.library_id") + `)
+      AND NOT EXISTS (SELECT 1 FROM user_state eu WHERE eu.user_id = @user AND eu.work_id = e.id AND eu.played)`
+}
+
 // rollupPlayState is a series' or season's play state from its episodes,
 // those with column pointing at w: played when the user has played every
 // one in a library the Viewer is granted, and in progress when the user
@@ -97,20 +106,18 @@ func played(kinds []catalog.WorkKind) string {
 // once for the statement, from the user's states.
 func rollupPlayState(column string) string {
 	return `CASE
-      WHEN NOT EXISTS (SELECT 1 FROM work fe WHERE ` + column + ` = w.id AND fe.kind = 'episode'
-        AND EXISTS (SELECT 1 FROM work_library fl WHERE fl.work_id = fe.id AND ` + catalog.Granted("fl.library_id") + `)
-        AND NOT EXISTS (SELECT 1 FROM user_state fu WHERE fu.user_id = @user AND fu.work_id = fe.id AND fu.played))
+      WHEN NOT EXISTS (SELECT 1 FROM ` + unplayedEpisodes(column) + `)
         THEN 'played'
-      WHEN w.id IN (SELECT ` + column + ` FROM user_state fu CROSS JOIN work fe ON fe.id = fu.work_id
-        WHERE fu.user_id = @user AND (fu.played OR fu.resumable) AND fe.kind = 'episode')
+      WHEN w.id IN (SELECT ` + column + ` FROM user_state eu CROSS JOIN work e ON e.id = eu.work_id
+        WHERE eu.user_id = @user AND (eu.played OR eu.resumable) AND e.kind = 'episode')
         THEN 'inProgress'
       ELSE 'unplayed' END`
 }
 
 // playState is the user's state: a series' and season's roll up their
 // episodes; no state means unplayed.
-var playState = `CASE w.kind WHEN 'series' THEN ` + rollupPlayState("fe.root_id") + `
-    WHEN 'season' THEN ` + rollupPlayState("fe.parent_id") + `
+var playState = `CASE w.kind WHEN 'series' THEN ` + rollupPlayState("e.root_id") + `
+    WHEN 'season' THEN ` + rollupPlayState("e.parent_id") + `
     ELSE coalesce(CASE WHEN us.played THEN 'played' WHEN us.resumable THEN 'inProgress' END, 'unplayed') END`
 
 // fieldValues are the statements that read a field's values: every one the

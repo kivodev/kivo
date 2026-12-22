@@ -141,16 +141,29 @@ func stopFailure(b *gen.StopPlayJSONRequestBody, c caller) (*playback.FailReport
 	if b.PositionMs == nil {
 		return nil, invalid("a code needs the position playback failed at", field("/positionMs", "required"))
 	}
-	if utf8.RuneCountInString(deref(b.Detail)) > 1000 {
-		return nil, invalid("detail: at most 1000 characters", field("/detail", "tooLarge"))
+	f, err := failReport(*b.PositionMs, *b.Code, b.Detail)
+	if err != nil {
+		return nil, err
 	}
-	return &playback.FailReport{Position: duration(*b.PositionMs), Code: string(*b.Code), Detail: deref(b.Detail)}, nil
+	return &f, nil
+}
+
+// failReport is what a player says failed, with a detail of at most 1000
+// characters.
+func failReport(positionMs int, code gen.PlayerErrorCode, detail *string) (playback.FailReport, error) {
+	if utf8.RuneCountInString(deref(detail)) > 1000 {
+		return playback.FailReport{}, invalid("detail: at most 1000 characters", field("/detail", "tooLarge"))
+	}
+	return playback.FailReport{Position: duration(positionMs), Code: string(code), Detail: deref(detail)}, nil
 }
 
 func (h *playbackHandlers) RetryPlayWithTranscoding(ctx context.Context, req gen.RetryPlayWithTranscodingRequestObject) (gen.RetryPlayWithTranscodingResponseObject, error) {
 	c := callerOf(ctx)
 	b := req.Body
-	failed := playback.FailReport{Position: duration(b.PositionMs), Code: string(b.Code), Detail: deref(b.Detail)}
+	failed, err := failReport(b.PositionMs, b.Code, b.Detail)
+	if err != nil {
+		return nil, err
+	}
 	st, err := h.playback.Fallback(ctx, c.Caller, c.viewer, req.ID, failed)
 	if err != nil {
 		return nil, h.playbackError(ctx, c.viewer, err)

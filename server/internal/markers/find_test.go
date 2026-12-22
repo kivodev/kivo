@@ -49,7 +49,7 @@ func TestMarkerSeasonsOrder(t *testing.T) {
 func TestAudioTrackSkipsCommentary(t *testing.T) {
 	audio := func(index int, lang string, mt media.Track) catalog.Track {
 		info, _ := json.Marshal(mt)
-		return catalog.Track{Index: index, Type: string(media.Audio), Language: lang, Info: info}
+		return catalog.Track{Index: index, Type: string(media.Audio), Language: lang, Title: mt.Title, Info: info}
 	}
 	f := catalog.File{Tracks: []catalog.Track{
 		audio(1, "eng", media.Track{Title: "Director's Commentary"}),
