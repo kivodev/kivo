@@ -105,10 +105,13 @@ struct AppearanceSettingsView: View {
                 }
             }
             Section {
-                Toggle(String(localized: "Episodes beside the title"), isOn: $episodesBeside)
-                    .accessibilityIdentifier("episodes-beside")
+                Picker(String(localized: "TV Show Layout"), selection: $episodesBeside) {
+                    Text("Rows").tag(false)
+                    Text("Side by Side").tag(true)
+                }
+                .accessibilityIdentifier("show-layout")
             } footer: {
-                Text("On an open iPhone Duo or an iPad in landscape, a show's episodes scroll in their own column.")
+                Text("On an open iPhone Duo or an iPad in landscape, Side by Side lists a show's episodes next to its details.")
             }
         }
         .pickerStyle(.navigationLink)
