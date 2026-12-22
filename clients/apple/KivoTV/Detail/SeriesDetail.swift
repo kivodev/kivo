@@ -2,16 +2,16 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A series: its title, details and overview; Play or Resume of Next Up,
-/// with Play from beginning beside it once it's started, My List, watched
-/// and ⋯; then the seasons as tabs, the open one lit, and the open season's
-/// episodes as a row of cards that opens on Next Up; then more like this, trailers, cast and
-/// extras. It opens on the season the core's `WorkPage` opens it on.
+/// A series: its title, details and overview; Play or Resume of Next Up;
+/// Watchlist, Watched and ⋯; then the seasons as tabs, the open one lit,
+/// over the open season's episodes, a row of cards that opens on Next Up;
+/// then the rows of ``DetailRows``. It opens on the season the core's `WorkPage` opens it on.
 struct SeriesDetail: View {
     let series: WorkSummary
     let page: WorkPageState
     let model: WorkPage
     @Environment(ServerModel.self) private var server
+    @Environment(\.kivoPalette) private var palette
     /// Whether Play has focus, which it takes as the page opens.
     @FocusState private var playFocused: Bool
 
@@ -28,45 +28,46 @@ struct SeriesDetail: View {
                         .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.semibold)
                         .lineLimit(1)
                         .frame(maxWidth: 1000, alignment: .leading)
-                    HStack(spacing: KivoTokens.spacing * 6) {
-                        Button {
-                            server.play(nextUp.id)
-                        } label: {
-                            Label(DetailWords.play(nextUp: nextUp), systemImage: Symbols.play)
-                        }
-                        .focused($playFocused)
-                        if nextUp.resumeMs != nil {
-                            Button {
-                                server.play(nextUp.id, fromStart: true)
-                            } label: {
-                                Label("Restart", systemImage: Symbols.playFromBeginning)
-                                    .accessibilityLabel(Text("Play from beginning"))
-                            }
-                        }
+                    PlayButton(label: DetailWords.play(nextUp: nextUp), left: nextUp.resumeMs == nil ? nil : nextUp.timeLeft) {
+                        server.play(nextUp.id)
                     }
+                    .focused($playFocused)
                 }
                 HStack(spacing: KivoTokens.spacing * 6) {
                     UserStateButtons(work: series, page: page)
-                    MoreMenu(work: series)
+                    MoreMenu(work: series, restart: restart)
                 }
                 .focusSection()
             }
         } rows: {
-            if seasons.count > 1 {
-                seasonPills
+            VStack(alignment: .leading, spacing: TVLayout.titleGap) {
+                HStack(spacing: KivoTokens.spacing * 8) {
+                    if seasons.count > 1 {
+                        seasonPills
+                    } else {
+                        SeasonTitle(page.displayedSeason?.title ?? " ")
+                    }
+                    if let count = DetailWords.episodeCount(page.displayedSeason) {
+                        Text(count)
+                            .kivoStyle(KivoTokens.TextSize.xs)
+                            .foregroundStyle(palette.textMuted)
+                            .fixedSize()
+                    }
+                }
+                SeasonRow(episodes: page.episodes?.items, focus: series.series?.nextUp?.id)
+                    .id(page.episodes?.seasonId)
             }
-            SeasonRow(
-                title: page.displayedSeason?.title ?? " ",
-                detail: DetailWords.episodeCount(page.displayedSeason),
-                episodes: page.episodes?.items,
-                focus: series.series?.nextUp?.id
-            )
-            .id(page.episodes?.seasonId)
             if let read = page.work {
                 DetailRows(work: read, collections: false)
             }
         }
         .defaultFocus($playFocused, true)
+    }
+
+    /// Plays Next Up from its beginning, once it's started.
+    private var restart: (() -> Void)? {
+        guard let nextUp = series.series?.nextUp, nextUp.resumeMs != nil else { return nil }
+        return { server.play(nextUp.id, fromStart: true) }
     }
 
     /// The seasons as tabs, "Season 1" with a check once watched, the open one lit.
@@ -91,6 +92,9 @@ struct SeriesDetail: View {
             }
         }
         .scrollClipDisabled()
+        // As wide as its tabs, so what follows them sits beside them.
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .fixedSize(horizontal: seasons.count <= 6, vertical: true)
         .focusSection()
     }
 
@@ -101,52 +105,50 @@ struct SeriesDetail: View {
     }
 }
 
-/// A season's episodes as a row of cards under its title, opening on the
-/// episode [focus], such as Next Up or the episode whose page it's on.
-/// Placeholders hold their place until they're read.
-struct SeasonRow: View {
+/// A season's name over its episodes.
+struct SeasonTitle: View {
     let title: String
-    var detail: String?
-    let episodes: [WorkSummary]?
-    let focus: String?
     @Environment(\.kivoPalette) private var palette
 
+    init(_ title: String) {
+        self.title = title
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: TVLayout.titleGap) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .kivoStyle(KivoTokens.TextSize.lg, weight: KivoTokens.Weight.semibold)
-                    .foregroundStyle(palette.text)
-                Spacer()
-                if let detail {
-                    Text(detail)
-                        .kivoStyle(KivoTokens.TextSize.xs)
-                        .foregroundStyle(palette.textMuted)
-                }
-            }
-            // The count ends over the fourth card's right edge.
-            .frame(width: TVLayout.episodeWidth * 4 + TVLayout.cardGap * 3)
-            ScrollViewReader { scroller in
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: TVLayout.cardGap) {
-                        if let episodes {
-                            // A row with no synopses keeps its cards a line shorter.
-                            let lines = episodes.contains { $0.synopsis != nil } ? 2 : 1
-                            ForEach(episodes, id: \.id) { episode in
-                                EpisodeLockup(episode: episode, lines: lines)
-                                    .id(episode.id)
-                            }
-                        } else {
-                            ForEach(0..<4, id: \.self) { _ in
-                                SkeletonCard(style: .landscape, width: TVLayout.episodeWidth)
-                            }
+        Text(title)
+            .kivoStyle(KivoTokens.TextSize.lg, weight: KivoTokens.Weight.semibold)
+            .foregroundStyle(palette.text)
+    }
+}
+
+/// A season's episodes as a row of cards, opening on the episode [focus],
+/// such as Next Up or the episode whose page it's on. Placeholders hold
+/// their place until they're read.
+struct SeasonRow: View {
+    let episodes: [WorkSummary]?
+    let focus: String?
+
+    var body: some View {
+        ScrollViewReader { scroller in
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: TVLayout.cardGap) {
+                    if let episodes {
+                        // A row with no synopses keeps its cards a line shorter.
+                        let lines = episodes.contains { $0.synopsis != nil } ? 2 : 1
+                        ForEach(episodes, id: \.id) { episode in
+                            EpisodeLockup(episode: episode, lines: lines)
+                                .id(episode.id)
+                        }
+                    } else {
+                        ForEach(0..<4, id: \.self) { _ in
+                            SkeletonCard(style: .landscape, width: TVLayout.episodeWidth)
                         }
                     }
                 }
-                .scrollClipDisabled()
-                .onAppear {
-                    if let focus { scroller.scrollTo(focus, anchor: .leading) }
-                }
+            }
+            .scrollClipDisabled()
+            .onAppear {
+                if let focus { scroller.scrollTo(focus, anchor: .leading) }
             }
         }
         .focusSection()

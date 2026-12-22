@@ -2,7 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// What the next play uses, "4K HDR · English · Subtitles off", in one row
+/// What the next play uses, "English · Subtitles off", in one row
 /// that opens a sheet of the versions and tracks to choose from.
 struct PlaybackChoices: View {
     /// Nil until the page is read.
@@ -18,7 +18,7 @@ struct PlaybackChoices: View {
 
     var body: some View {
         if let work, let version {
-            let tracks = ChosenTracks(version: version, choice: choice)
+            let tracks = ChosenTracks(work: work, version: version, choice: choice)
             Button {
                 choosing = true
             } label: {
@@ -30,7 +30,7 @@ struct PlaybackChoices: View {
                         Text("Audio & Subtitles")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(palette.text)
-                        Text(([version.name] + tracks.words).joined(separator: " · "))
+                        Text(tracks.words)
                             .font(.footnote)
                             .foregroundStyle(palette.textMuted)
                     }
@@ -52,7 +52,7 @@ struct PlaybackChoices: View {
             .accessibilityIdentifier("playback-choices")
             .sheet(isPresented: $choosing) {
                 NavigationStack {
-                    PlaybackChoicesList(work: work, version: version, tracks: tracks, model: model, downloaded: downloaded) { choosing = false }
+                    PlaybackChoicesList(tracks: tracks, model: model, downloaded: downloaded) { choosing = false }
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -67,36 +67,11 @@ struct PlaybackChoices: View {
     private static let height: CGFloat = 60
 }
 
-/// The tracks the next play uses: the ones chosen, else the server's.
-private struct ChosenTracks {
-    let audio: [Track]
-    let subtitles: [Track]
-    let audioId: String?
-    let subtitleId: String
-
-    init(version: Version, choice: PlayChoice) {
-        audio = version.tracks.filter { $0.type == .audio }
-        subtitles = version.tracks.filter { $0.type == .subtitle }
-        audioId = choice.audioTrackId ?? version.audioTrackId
-        subtitleId = choice.subtitleTrackId ?? version.subtitleTrackId ?? SUBTITLES_OFF
-    }
-
-    var words: [String] {
-        let subtitle = subtitles.first { $0.id == subtitleId }?.name
-        return [
-            (audio.first { $0.id == audioId } ?? audio.first)?.name,
-            subtitle.map { String(localized: "\($0) subtitles") } ?? String(localized: "Subtitles off"),
-        ].compactMap { $0 }
-    }
-}
-
 /// Audio & Subtitles: the versions, with more than one, and the version's
 /// tracks, the ones that play checked. Another version's tracks start at the
 /// server's choice. Tracks remembered for a show can go back to automatic,
 /// and subtitles be searched for. A choice applies at once.
 private struct PlaybackChoicesList: View {
-    let work: WorkDetail
-    let version: Version
     let tracks: ChosenTracks
     let model: WorkPage
     let downloaded: (_ versionId: String, _ track: Track) -> Void
@@ -105,12 +80,14 @@ private struct PlaybackChoicesList: View {
     @State private var searching = false
 
     var body: some View {
+        let work = tracks.work
+        let version = tracks.version
         List {
             if work.versions.count > 1 {
                 Section(String(localized: "Version")) {
-                    ForEach(work.versions, id: \.id) { version in
-                        ChoiceRow(title: DetailWords.versionLabel(version), detail: Display.app.size(bytes: version.sizeBytes), chosen: version.id == self.version.id) {
-                            model.chooseVersion(id: version.id)
+                    ForEach(work.versions, id: \.id) { item in
+                        ChoiceRow(title: DetailWords.versionLabel(item), detail: Display.app.size(bytes: item.sizeBytes), chosen: item.id == version.id) {
+                            model.chooseVersion(id: item.id)
                         }
                     }
                 }
@@ -120,11 +97,11 @@ private struct PlaybackChoicesList: View {
                     ForEach(tracks.audio, id: \.id) { track in
                         row(track, chosen: track.id == tracks.audioId) { model.chooseAudio(id: track.id) }
                     }
-                    if remembers("audio") { automatic { model.chooseAudio(id: nil) } }
+                    if tracks.remembers("audio") { automatic { model.chooseAudio(id: nil) } }
                 } header: {
                     Text("Audio")
                 } footer: {
-                    if remembers("audio") { Text("Remembered for this show") }
+                    if tracks.remembers("audio") { Text("Remembered for this show") }
                 }
             }
             Section {
@@ -132,7 +109,7 @@ private struct PlaybackChoicesList: View {
                 ForEach(tracks.subtitles, id: \.id) { track in
                     row(track, chosen: track.id == tracks.subtitleId) { model.chooseSubtitle(id: track.id) }
                 }
-                if remembers("subtitle") { automatic { model.chooseSubtitle(id: nil) } }
+                if tracks.remembers("subtitle") { automatic { model.chooseSubtitle(id: nil) } }
                 if SubtitleSearch.shared.offered(version: version) {
                     Button(String(localized: "Search subtitles…")) { searching = true }
                         .accessibilityIdentifier("search-subtitles")
@@ -140,7 +117,7 @@ private struct PlaybackChoicesList: View {
             } header: {
                 Text("Subtitles")
             } footer: {
-                if remembers("subtitle") { Text("Remembered for this show") }
+                if tracks.remembers("subtitle") { Text("Remembered for this show") }
             }
         }
         .navigationTitle(String(localized: "Audio & Subtitles"))
@@ -168,10 +145,5 @@ private struct PlaybackChoicesList: View {
 
     private func automatic(_ choose: @escaping () -> Void) -> some View {
         Button(String(localized: "Use automatic"), action: choose)
-    }
-
-    /// Whether the show remembers a choice of this [kind], "audio" or "subtitle".
-    private func remembers(_ kind: String) -> Bool {
-        work.savedSeriesTracks?.contains(kind) == true
     }
 }

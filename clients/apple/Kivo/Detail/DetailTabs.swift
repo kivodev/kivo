@@ -154,7 +154,7 @@ private struct CreditList: View {
     }
 }
 
-/// What goes with a movie, show or episode: titles like it, its trailers and extras, and its collections.
+/// What goes with a movie, show or episode: its trailers and extras, its collections, then titles like it.
 struct RelatedRows: View {
     let work: WorkDetail
 
@@ -164,11 +164,11 @@ struct RelatedRows: View {
     }
 
     var body: some View {
-        CardRow(title: String(localized: "More like this"), works: work.similar ?? [])
         TrailersRow(work: work)
         CardRow(title: String(localized: "Extras"), works: work.otherExtras())
         ForEach(work.collections, id: \.id) { collection in
             CollectionRow(collection: collection)
         }
+        CardRow(title: String(localized: "More like this"), works: work.similar ?? [])
     }
 }

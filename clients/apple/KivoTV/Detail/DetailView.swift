@@ -279,7 +279,7 @@ private struct ScrollableDescription: UIViewRepresentable {
     }
 }
 
-private struct DetailActionStyle: ButtonStyle {
+struct DetailActionStyle: ButtonStyle {
     @Environment(\.isFocused) private var focused
     @Environment(\.kivoPalette) private var palette
     var on = false
@@ -293,7 +293,7 @@ private struct DetailActionStyle: ButtonStyle {
     }
 }
 
-private struct DetailActionLabel: View {
+struct DetailActionLabel: View {
     let title: String
     let symbol: String
 
@@ -306,6 +306,24 @@ private struct DetailActionLabel: View {
         }
         .frame(minWidth: 150)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A hero's Play, or Resume with how much is [left].
+struct PlayButton: View {
+    let label: String
+    let left: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: KivoTokens.spacing * 4) {
+                Label(label, systemImage: Symbols.play)
+                if let left {
+                    Text(left).fontWeight(.medium).opacity(0.8)
+                }
+            }
+        }
     }
 }
 
@@ -336,9 +354,12 @@ struct UserStateButtons: View {
     }
 }
 
-/// The ⋯ of a hero's row: Go to series for an episode, and Go to library.
+/// The ⋯ of a hero's row: Restart where Play is Resume, Go to series for an
+/// episode, Go to library and File info.
 struct MoreMenu: View {
     let work: WorkSummary
+    /// Plays from the beginning, on a page whose button is Resume.
+    var restart: (() -> Void)?
     /// Opens File info, for a page with a version to describe.
     var fileInfo: (() -> Void)?
     @Environment(ServerModel.self) private var server
@@ -346,8 +367,11 @@ struct MoreMenu: View {
 
     var body: some View {
         let library = server.library(of: work.libraryId)
-        if work.episode != nil || library != nil || fileInfo != nil {
+        if restart != nil || work.episode != nil || library != nil || fileInfo != nil {
             Menu {
+                if let restart {
+                    Button(String(localized: "Restart"), systemImage: Symbols.playFromBeginning, action: restart)
+                }
                 if let episode = work.episode {
                     Button(String(localized: "Go to series"), systemImage: "tv") { openWork(WorkRoute(seriesOf: episode)) }
                 }
