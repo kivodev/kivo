@@ -81,7 +81,7 @@
   --layout-list-row-height: 3.5rem;
   --layout-rail-width: 1.75rem;
   --layout-player-panel-width: 26rem;
-  --layout-up-next-width: 20rem;
+  --layout-up-next-width: 25rem;
   --layout-cast-remote-width: 36rem;
   --layout-mini-player-height: 4.5rem;
   --layout-mini-player-inset: calc(var(--layout-mini-player-height) + var(--layout-safe-area-bottom));

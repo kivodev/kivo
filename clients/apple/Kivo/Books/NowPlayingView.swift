@@ -286,7 +286,7 @@ private struct ChapterSeekBar: View {
     }
 }
 
-/// Speed, Sleep, Chapters and AirPlay.
+/// Speed, Volume boost, Sleep, Chapters and AirPlay.
 private struct BottomRow: View {
     let book: BookPlayer
     @Binding var chaptersShown: Bool
@@ -295,6 +295,8 @@ private struct BottomRow: View {
         HStack {
             speed
             Spacer()
+            VolumeBoostMenu(book: book)
+            Spacer()
             sleep
             Spacer()
             Button {
@@ -302,14 +304,14 @@ private struct BottomRow: View {
             } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 64, height: 44)
+                    .frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(TransportButtonStyle())
             .accessibilityLabel(Text("Chapters"))
             .accessibilityIdentifier("chapters")
             Spacer()
             RoutePicker()
-                .frame(width: 64, height: 44)
+                .frame(width: 44, height: 44)
                 .accessibilityLabel(Text("AirPlay"))
         }
     }
@@ -326,7 +328,7 @@ private struct BottomRow: View {
         } label: {
             Text(BookWords.speed(book.speed))
                 .font(.system(size: 16, weight: .bold).monospacedDigit())
-                .frame(width: 64, height: 44)
+                .frame(minWidth: 44, minHeight: 44)
         }
         .tint(.primary)
         .accessibilityLabel(Text("Speed \(BookWords.speed(book.speed))"))
@@ -359,7 +361,7 @@ private struct BottomRow: View {
             }
             .font(.system(size: running == nil ? 19 : 14, weight: .semibold))
             .labelStyle(SleepLabelStyle())
-            .frame(minWidth: 64, minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44)
         }
         .tint(.primary)
         .accessibilityLabel(Text("Sleep timer"))
@@ -370,6 +372,31 @@ private struct BottomRow: View {
         let all: [SleepChoice] = SleepChoice.companion.MINUTES.map { SleepChoice.Minutes(minutes: $0.int32Value) } + [SleepChoice.EndOfChapter.shared]
         guard let last = book.model.lastSleep else { return all }
         return [last] + all.filter { $0 != last }
+    }
+}
+
+/// Keep the open menu independent of playback position updates.
+private struct VolumeBoostMenu: View {
+    let book: BookPlayer
+    @Environment(\.kivoPalette) private var palette
+
+    var body: some View {
+        let active = book.volumeBoost != .off
+        return Menu {
+            Picker(String(localized: "Volume boost"), selection: Binding(get: { book.volumeBoost }, set: { book.setVolumeBoost($0) })) {
+                ForEach(VolumeBoost.allCases, id: \.self) { boost in
+                    Text(BookWords.volumeBoost(boost)).tag(boost)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: active ? "speaker.wave.3.fill" : "speaker.wave.2")
+                .font(.system(size: 19, weight: .semibold))
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .tint(active ? palette.accent : .primary)
+        .accessibilityLabel(Text("Volume boost, \(BookWords.volumeBoost(book.volumeBoost))"))
+        .accessibilityIdentifier("volumeBoost")
     }
 }
 

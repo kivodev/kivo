@@ -459,9 +459,11 @@ test.describe("Settings", () => {
 });
 
 test.describe("Detail", () => {
-  test("Down from Resume goes to the season in progress, then its episode in progress", async ({ page }) => {
+  test("Down through actions reaches the season in progress, then its episode in progress", async ({ page }) => {
     await page.goto(`/works/${expanse}`);
     await expectFocus(page, { key: "play", name: "Resume" });
+    await press(page, "ArrowDown");
+    await expectFocus(page, { key: "my-list" });
     await press(page, "ArrowDown");
     await expectFocus(page, { key: "season:", name: "S3" });
     await pressUntil(page, "ArrowDown", (f) => f.key?.startsWith("card:episodes:") ?? false, 3);

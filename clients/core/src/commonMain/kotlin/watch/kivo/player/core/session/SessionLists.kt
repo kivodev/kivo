@@ -19,6 +19,8 @@ import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryPage
+import watch.kivo.player.api.models.WorkQuery
+import watch.kivo.player.api.models.WorkQueryRequest
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.Load
@@ -50,15 +52,24 @@ class SessionLists internal constructor(
      * as they change; [settleMs] as for [SessionLibrary.libraryGrid].
      */
     @DefaultArgumentInterop.Enabled
-    fun grid(listId: String, kinds: List<WorkKind>?, settleMs: Long = 0): GridPager = GridPager(
+    fun grid(listId: String, kinds: List<WorkKind>?, settleMs: Long = 0): GridPager =
+        pager("list $listId $kinds", settleMs) { offset, limit -> listPage(listId, offset, limit, kinds) }
+
+    /** The unsaved query, paged like a saved list. */
+    fun preview(query: WorkQuery, settleMs: Long): GridPager =
+        pager("list preview $query", settleMs) { offset, limit ->
+            connection.works.queryWorks(WorkQueryRequest(query, offset = offset, limit = limit)).result()
+        }
+
+    private fun pager(key: String, settleMs: Long, load: suspend (Int, Int) -> WorkSummaryPage): GridPager = GridPager(
         read = { offset, limit ->
-            val page = listPage(listId, offset, limit, kinds)
+            val page = load(offset, limit)
             GridPage(page.items.map(GridItem::Work), page.total, page.letters)
         },
         changes = invalidations.filter(Invalidation::affectsLists).map { },
         reachability = connection.reachability,
         known = seen,
-        key = "list $listId $kinds",
+        key = key,
         scope = scope,
         work = Dispatchers.Default,
         settleMs = settleMs,

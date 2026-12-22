@@ -157,17 +157,15 @@ func (s *Service) changed(tx *store.Tx, user id.ID, works ...id.ID) {
 	})
 }
 
-// classify decides whether a position finishes a work, and otherwise
-// whether it's past the "Continue Watching" floor. A video is finished at
-// the played threshold, and resumable after both 2 minutes and 5%. A book
-// is finished with bookTail or less left, and resumable after 2 minutes.
+// Books resume at any unfinished position. Videos resume only after
+// the Continue Watching floor and before the played threshold.
 func classify(pos, dur time.Duration, book bool, threshold float64) (finished, resumable bool) {
 	if dur <= 0 || pos <= 0 {
 		return false, false
 	}
 	if book {
 		finished = dur-pos <= min(bookTail, dur/10)
-		return finished, !finished && pos >= floorMin
+		return finished, !finished
 	}
 	finished = float64(pos) >= threshold*float64(dur)
 	return finished, !finished && pos >= floorMin && float64(pos) >= floorFraction*float64(dur)

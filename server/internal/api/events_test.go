@@ -149,6 +149,30 @@ func TestEventStreamFollowsGrants(t *testing.T) {
 	}
 }
 
+// A recheck that can't read the session says nothing about it, so the
+// socket stays open and follows permissions again once reads work.
+func TestEventStreamOutlastsAFailedRecheck(t *testing.T) {
+	recheckSoon(t)
+	e := newEnv(t, serving{})
+	conn, ctx := e.dial(e.nobodyToken)
+	read(t, ctx, conn) // the snapshot
+	rename := func(from, to string) {
+		e.b.Write(func(ctx context.Context, tx *store.Tx) error {
+			_, err := tx.ExecContext(ctx, "ALTER TABLE "+from+" RENAME TO "+to)
+			return err
+		})
+	}
+	rename("session", "session_away")
+	time.Sleep(10 * recheckEvery)
+	rename("session_away", "session")
+	if err := e.d.Users.Update(ctx, id.ID{}, e.nobody, users.Change{Grants: &users.Grants{Libraries: []id.ID{e.lib}}}); err != nil {
+		t.Fatal(err)
+	}
+	if m := read(t, ctx, conn); m["type"] != "resync" {
+		t.Fatalf("after the failed rechecks %v", m)
+	}
+}
+
 // homeChanged goes to the user's own sockets when the layout changes.
 func TestHomeRowsPublishHomeChanged(t *testing.T) {
 	e := newEnv(t, serving{})

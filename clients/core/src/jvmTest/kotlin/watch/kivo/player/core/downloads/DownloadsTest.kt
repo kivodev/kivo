@@ -6,8 +6,6 @@ import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.SubtitleEntry
 import watch.kivo.player.api.models.CurrentUser
-import watch.kivo.player.api.models.OfflineCopyAvailability
-import watch.kivo.player.api.models.DownloadCheckResult
 import watch.kivo.player.api.models.DownloadEstimate
 import watch.kivo.player.api.models.DownloadEstimateList
 import watch.kivo.player.api.models.DownloadList
@@ -81,6 +79,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import okio.FileSystem
+import okio.ForwardingFileSystem
+import okio.Path
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -95,8 +95,7 @@ import watch.kivo.player.core.SERVER_KEY
 // The download store and its state machine against Ktor's mock engine, a
 // transport the tests drive, and a real SQLite store and folder: transfers
 // resume, the server's restarts and forgetting are recovered from, the
-// outbox's latest position wins, and a download the user may no longer have
-// goes, while one they may plays however long the server has been away.
+// outbox's latest position wins, and local copies stay until explicitly removed.
 
 private val caps = PlaybackCapabilities(
     video = emptyList(),
@@ -184,6 +183,7 @@ private class Harness(
     at: String = "https://kivo.test",
     addresses: List<String> = listOf(at),
     val network: NetworkEpoch = NetworkEpoch(),
+    fs: FileSystem = FileSystem.SYSTEM,
 ) {
     val server = FakeServer(StandardTestDispatcher(scope.testScheduler))
     val connection: ServerConnection = server.connection(at = at, addresses = addresses, network = network)
@@ -200,7 +200,7 @@ private class Harness(
     // which backgroundScope's it wouldn't wait for.
     val downloads = Downloads(
         DownloadDatabase(this.driver), disk, transport, { storedSettings.first() }, CoroutineScope(StandardTestDispatcher(scope.testScheduler) + SupervisorJob()),
-        now = { clock }, background = StandardTestDispatcher(scope.testScheduler),
+        now = { clock }, background = StandardTestDispatcher(scope.testScheduler), fs = fs,
     )
 
     /** What the server holds: the download it answers with, and the files it serves. */
@@ -240,13 +240,14 @@ private class Harness(
     val unreachable = MutableStateFlow(false)
     var awaitReachable: suspend () -> Unit = {}
 
-    suspend fun connect(token: String = "token") {
+    suspend fun connect(token: String = "token", accountId: String = "u1") {
         connection.signIn(token, SERVER_KEY.encoded)
-        downloads.attach(DownloadServer(connection, { caps }, unreachable, { awaitReachable() }))
+        downloads.attach(DownloadServer(connection, accountId, { caps }, unreachable, { awaitReachable() }))
         scope.advanceUntilIdle()
     }
 
-    suspend fun item(): DownloadItem? = downloads.items.first().singleOrNull()
+    suspend fun item(connection: ServerConnection = this.connection): DownloadItem? =
+        downloads.itemsFor(connection).first().singleOrNull()
 
     /** The transfer of a file, by its name, as last started. */
     fun transfer(name: String) = transport.started.last { it.id.endsWith("/$name") }
@@ -327,19 +328,19 @@ class DownloadsTest {
         }
         val taps = List(3) { async { h.downloads.download(DownloadRequest("w1")) } }
         runCurrent()
-        assertEquals(setOf("w1"), h.downloads.asking.first(), "the button shows it's waiting at once")
+        assertEquals(setOf("w1"), h.downloads.askingFor(h.connection).first(), "the button shows it's waiting at once")
         assertNull(h.item(), "nothing stored before the server answers")
         created.complete(Unit)
         val ids = taps.awaitAll()
         advanceUntilIdle()
 
-        val rows = h.downloads.items.first()
+        val rows = h.downloads.itemsFor(h.connection).first()
         assertEquals(
             listOf(1, 1, 1),
             listOf(rows.size, ids.toSet().size, h.server.to("POST", "/api/v1/downloads").size),
             "one download of the work, every tap given it, the server asked once",
         )
-        assertEquals(emptySet(), h.downloads.asking.first())
+        assertEquals(emptySet(), h.downloads.askingFor(h.connection).first())
 
         // With one download of it here, the server forgets its copy once, and nothing asks for it again.
         h.arriveAll()
@@ -362,14 +363,14 @@ class DownloadsTest {
         val waiting = async { h.downloads.download(DownloadRequest("w1")) }
         runCurrent()
         assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
-        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertEquals(setOf("w1"), h.downloads.askingFor(h.connection).first())
         assertTrue(waiting.isActive)
 
         first.cancel()
         runCurrent()
         assertTrue(first.isCompleted)
         assertTrue(waiting.isCompleted && waiting.isCancelled)
-        assertEquals(emptySet(), h.downloads.asking.first())
+        assertEquals(emptySet(), h.downloads.askingFor(h.connection).first())
         assertNull(h.item())
 
         created.complete(Unit)
@@ -392,16 +393,16 @@ class DownloadsTest {
         }
         val original = async { h.downloads.download(DownloadRequest("w1")) }
         runCurrent()
-        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertEquals(setOf("w1"), h.downloads.askingFor(h.connection).first())
         assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
 
-        h.downloads.attach(DownloadServer(other, { caps }))
+        h.downloads.attach(DownloadServer(other, "u1", { caps }))
         runCurrent()
-        assertEquals(emptySet(), h.downloads.asking.first())
+        assertEquals(emptySet(), h.downloads.askingFor(other).first())
         val current = async { h.downloads.download(DownloadRequest("w1")) }
         runCurrent()
         assertEquals(listOf("Bearer token", "Bearer other"), h.server.to("POST", "/api/v1/downloads").map { it.authorization })
-        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertEquals(setOf("w1"), h.downloads.askingFor(other).first())
 
         originalAnswer.complete(Unit)
         val originalId = original.await()
@@ -410,12 +411,12 @@ class DownloadsTest {
             originalId
         })
         assertTrue(current.isActive)
-        assertEquals(setOf("w1"), h.downloads.asking.first(), "the first server's answer can't clear the second request")
-        assertNull(h.item())
+        assertEquals(setOf("w1"), h.downloads.askingFor(other).first(), "the first server's answer can't clear the second request")
+        assertNull(h.item(other))
 
         otherAnswer.complete(Unit)
-        assertEquals(current.await(), h.item()?.id)
-        assertEquals(emptySet(), h.downloads.asking.first())
+        assertEquals(current.await(), h.item(other)?.id)
+        assertEquals(emptySet(), h.downloads.askingFor(other).first())
     }
 
     @Test
@@ -621,7 +622,7 @@ class DownloadsTest {
     }
 
     @Test
-    fun pausingSendsOfflineProgressOnceEvenWithPeriodicHeartbeats() = runTest {
+    fun aPausedDownloadDoesNotResendItsPositionOnHeartbeatOrClose() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
@@ -636,12 +637,20 @@ class DownloadsTest {
             json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 90_000))
         }
         val paused = watch.kivo.player.api.models.PlayHeartbeat(positionMs = 90_000, state = "paused")
+        val listenedAt = h.clock
+        plays.heartbeat(id, paused.copy(state = "playing"))
+        h.clock += 10_000
         plays.heartbeat(id, paused)
         advanceUntilIdle()
         plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        h.clock += 60_000
+        plays.stop(id, watch.kivo.player.api.models.PlayStop(90_000))
         advanceUntilIdle()
         assertEquals(1, sent.size)
-        assertTrue("90000" in sent.single())
+        val body = Json.parseToJsonElement(sent.single()).jsonObject
+        assertEquals(90_000, body["positionMs"]!!.jsonPrimitive.long)
+        assertEquals(Instant.fromEpochMilliseconds(listenedAt), Instant.parse(body["playedAt"]!!.jsonPrimitive.content))
     }
 
     @Test
@@ -664,6 +673,7 @@ class DownloadsTest {
         h.clock -= 120_000
         h.downloads.record(id, 500_000) // an older report, arriving late, doesn't win
         h.clock += 120_000
+        assertEquals(2_000_000, h.downloads.storedWork("w1")?.userState?.positionMs)
 
         // Back online: one POST, the latest.
         h.server.on("POST", "/api/v1/works/w1/offline-progress") {
@@ -831,6 +841,40 @@ class DownloadsTest {
     }
 
     private suspend fun Harness.startMs(id: String) = downloads.offline(id).plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs
+
+    @Test
+    fun aRestoredCardAndPlaybackUseTheSameSavedPosition() = runTest {
+        val (h, id) = heldBack(CompletableDeferred(Unit), serverPosition = 3_000_000)
+        assertEquals(1_500_000, h.downloads.storedWork("w1")?.userState?.positionMs)
+        val offline = h.downloads.offline(id)
+        assertEquals(3_000_000, offline.work.userState?.positionMs)
+        assertEquals(3_000_000, offline.plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs)
+    }
+
+    @Test
+    fun aPreviouslyFinishedDownloadResumesItsReplay() = runTest {
+        val (h, id) = heldBack(CompletableDeferred(Unit), serverPosition = 60_000)
+        h.server.on("GET", "/api/v1/works/w1") {
+            val replay = WORK.replace(""""played":false""", """"played":true""")
+            respond(replay, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        assertEquals(60_000, h.startMs(id))
+    }
+
+    @Test
+    fun failedProgressReportsNeverRewindTheRetainedCopy() = runTest {
+        val (h, id) = heldBack(CompletableDeferred(Unit), serverPosition = 60_000)
+        val path = "/api/v1/works/w1/offline-progress"
+        for (status in listOf(HttpStatusCode.ServiceUnavailable, HttpStatusCode.NotFound, HttpStatusCode.Forbidden)) {
+            h.server.on("POST", path) { problem(status, "unavailable") }
+            h.downloads.record(id, 1_500_000)
+            repeat(2) { assertEquals(1_500_000, h.startMs(id), "report refused with $status") }
+        }
+        h.server.on("POST", path) {
+            json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 60_000))
+        }
+        assertEquals(60_000, h.startMs(id), "successful sync accepts a newer server position")
+    }
 
     @Test
     fun aDownloadPlaysWithinASecondWhenTheServerDoesntAnswerAndTheNextPlayTakesItsPosition() = runTest {
@@ -1020,23 +1064,21 @@ class DownloadsTest {
     }
 
     @Test
-    fun aDownloadTheUserMayNoLongerHaveGoes() = runTest {
+    fun aMissingWorkDoesNotInvalidateTheLocalCopy() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
         h.arriveAll()
-        h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
-        }
+        h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.NotFound, "notFound") }
         h.clock += 2 * 60 * 60 * 1000
         h.downloads.sync()
-        advanceUntilIdle()
+        assertNotNull(h.downloads.playable("w1"))
+        assertTrue(h.server.to("POST", "/api/v1/downloads/check").isEmpty())
+        assertTrue(File(h.disk.folder, id).exists())
+        h.downloads.delete(id)
         assertNull(h.item())
         assertFalse(File(h.disk.folder, id).exists())
-        assertEquals(1, h.downloads.deleted.first(), "the list says so once")
-        h.downloads.deletionsSeen()
-        assertEquals(0, h.downloads.deleted.first())
     }
 
     @Test
@@ -1048,7 +1090,6 @@ class DownloadsTest {
         h.arriveAll()
 
         h.clock += 365.days.inWholeMilliseconds
-        h.server.on("POST", "/api/v1/downloads/check") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         assertEquals("download-$id", h.downloads.offline(id).plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).id)
         assertNotNull(h.downloads.playable("w1"))
@@ -1071,11 +1112,11 @@ class DownloadsTest {
         h.remote = download(id = "d3")
         val coming = h.downloads.download(DownloadRequest("w3"))
         advanceUntilIdle()
-        assertEquals(listOf(DownloadStatus.Ready::class, DownloadStatus.Converting::class, DownloadStatus.Downloading::class), listOf(ready, converting, coming).map { id -> h.downloads.items.first().single { it.id == id }.status::class })
+        assertEquals(listOf(DownloadStatus.Ready::class, DownloadStatus.Converting::class, DownloadStatus.Downloading::class), listOf(ready, converting, coming).map { id -> h.downloads.itemsFor(h.connection).first().single { it.id == id }.status::class })
 
         h.downloads.delete(listOf(ready, converting, coming))
         advanceUntilIdle()
-        assertTrue(h.downloads.items.first().isEmpty())
+        assertTrue(h.downloads.itemsFor(h.connection).first().isEmpty())
         assertTrue("$coming/part-0.mp4" in h.transport.cancelled, "the transfer under way stops")
         assertEquals(1, h.server.to("DELETE", "/api/v1/downloads/d2").size, "the server stops converting it")
         assertEquals(1, h.server.to("DELETE", "/api/v1/downloads/d3").size, "the server forgets the copy it was sending")
@@ -1083,16 +1124,137 @@ class DownloadsTest {
     }
 
     @Test
-    fun signingOutDeletesTheServersDownloads() = runTest {
+    fun failedFileRemovalKeepsTheCopyDiscoverableForRetry() = runTest {
+        val disk = object : ForwardingFileSystem(FileSystem.SYSTEM) {
+            var fail = true
+            override fun delete(path: Path, mustExist: Boolean) {
+                if (fail) throw IOException("cannot delete")
+                super.delete(path, mustExist)
+            }
+        }
+        val h = Harness(this, fs = disk)
+        h.connect()
+        val id = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.arriveAll()
+        assertFailsWith<IOException> { h.downloads.delete(id) }
+        assertEquals(id, h.item()?.id)
+        assertTrue(h.downloads.storage().usedBytes > 0)
+
+        disk.fail = false
+        h.downloads.clearDevice()
+        assertNull(h.item())
+        assertFalse(File(h.disk.folder, id).exists())
+    }
+
+    @Test
+    fun cancellationDuringRemovalFinishesLocalCleanup() = runTest {
+        lateinit var removal: kotlinx.coroutines.Job
+        val disk = object : ForwardingFileSystem(FileSystem.SYSTEM) {
+            override fun delete(path: Path, mustExist: Boolean) {
+                removal.cancel()
+                super.delete(path, mustExist)
+            }
+        }
+        val h = Harness(this, fs = disk)
+        h.connect()
+        val id = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.arriveAll()
+        removal = launch { h.downloads.delete(id) }
+        removal.join()
+        assertTrue(removal.isCancelled)
+        assertNull(h.item())
+        assertFalse(File(h.disk.folder, id).exists())
+    }
+
+    @Test
+    fun switchingAccountsStopsTransfersAndResumesWithFreshCredentials() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
-        h.downloads.forget("server-1")
+        val part = "$id/part-0.mp4"
+        assertTrue(part in h.transport.running)
+        h.downloads.detach(h.connection)
+        assertTrue(h.transport.running.isEmpty())
+        assertTrue(part in h.transport.stopped)
+        assertTrue(h.transport.cancelled.isEmpty())
+        h.connection.signOut()
+        h.connect("other", "u2")
+        assertTrue(h.transport.running.isEmpty())
+        h.connect("fresh")
+        assertTrue(part in h.transport.running)
+        assertEquals("Bearer fresh", h.transfer("part-0.mp4").authorization)
+        h.connect("other", "u2")
+        assertTrue(h.transport.running.isEmpty(), "replacement without explicit detach")
+    }
+
+    @Test
+    fun localCopiesAndProgressBelongToTheDownloadingAccount() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
+        h.arriveAll()
+        h.downloads.record(id, 1234)
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
         assertNull(h.item())
-        assertTrue(h.transport.cancelled.contains("$id/part-0.mp4"))
-        assertFalse(File(h.disk.folder, id).exists())
+
+        h.connect("other", "u2")
+        assertNull(h.item())
+        assertNull(h.downloads.playable("w1"))
+        h.downloads.delete(id)
+        val other = h.downloads.download(DownloadRequest("w1"))
+        assertTrue(other != id)
+        advanceUntilIdle()
+        val path = "/api/v1/works/w1/offline-progress"
+        assertTrue(h.server.to("POST", path).isEmpty())
+
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
+        h.connect()
+        assertEquals(id, h.item()?.id)
+        assertNotNull(h.downloads.playable("w1"))
+        assertTrue(h.server.to("POST", path).isNotEmpty())
+    }
+
+    @Test
+    fun storageSeparatesAccountsAndDeviceCleanupWorksSignedOut() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val first = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.arriveAll()
+        val bytes = h.downloads.storage().usedBytes
+        assertTrue(bytes > 0)
+        h.downloads.record(first, 1234)
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
+
+        h.connect("other", "u2")
+        val second = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        val queued = h.downloads.storage()
+        assertTrue(queued.hasDownloads)
+        assertEquals(bytes, queued.otherBytes)
+        h.arriveAll()
+        assertEquals(2 * bytes, h.downloads.storage().totalBytes)
+        h.downloads.delete(listOf(second))
+        assertFalse(h.downloads.storage().hasDownloads)
+        assertEquals(bytes, h.downloads.storage().otherBytes)
+        assertTrue(File(h.disk.folder, first).exists())
+
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
+        assertEquals(bytes, h.downloads.storage().totalBytes)
+        h.downloads.clearDevice()
+        assertFalse(File(h.disk.folder, first).exists())
+        assertFalse(h.downloads.storage().hasOtherDownloads)
+        h.connect()
+        assertNull(h.item())
+        assertTrue(h.server.to("POST", "/api/v1/works/w1/offline-progress").isNotEmpty())
     }
 
     @Test
@@ -1318,35 +1480,28 @@ class DownloadsTest {
     }
 
     @Test
-    fun aDownloadWhoseWorkWasDeletedOnTheServerGoes() = runTest {
+    fun aMissingWorkLeavesAnIncompleteDownloadFailed() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
-        // The server forgot it as the work went: asking again finds no work, and the check says so.
+        // The server forgot it as the work went: asking again finds no work, so the request fails.
         h.server.on("POST", "/api/v1/downloads") { problem(HttpStatusCode.NotFound, "notFound") }
-        h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
-        }
         h.downloads.transferred(TransferEvent.Failed(h.transfer("part-0.mp4").id, 404, "Not Found"))
         advanceUntilIdle()
-        assertNull(h.item())
-        assertFalse(File(h.disk.folder, id).exists())
-        assertEquals(1, h.downloads.deleted.first(), "the list says so once")
+        assertEquals(id, h.item()?.id)
+        assertIs<DownloadStatus.Failed>(h.item()?.status)
     }
 
     @Test
-    fun aRefusedTransferAsksWhetherTheUserMayStillHaveIt() = runTest {
+    fun aRefusedTransferFailsWithoutDeletingTheDownload() = runTest {
         val h = Harness(this)
         h.connect()
         h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
-        h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
-        }
         h.downloads.transferred(TransferEvent.Failed(h.transfer("part-0.mp4").id, 403, "Forbidden"))
         advanceUntilIdle()
-        assertNull(h.item(), "downloads are no longer allowed: it goes")
+        assertIs<DownloadStatus.Failed>(h.item()?.status)
     }
 
     @Test
@@ -1543,7 +1698,7 @@ private class Shelf(val h: Harness) {
         remotes[work] = download(id = "d-$work")
     }
 
-    suspend fun items() = h.downloads.items.first()
+    suspend fun items() = h.downloads.itemsFor(h.connection).first()
 
     suspend fun id(work: String) = items().single { it.workId == work }.id
 

@@ -52,7 +52,7 @@ struct LibrariesPage: View {
             ChoiceRow(title: String(localized: "All"), detail: nil, chosen: draft.libraries.isEmpty) {
                 draft = draft.inLibraries(libraries: [])
             }
-            ForEach(server.libraries, id: \.id) { library in
+            ForEach(server.libraries.filter { draft.offersLibrary(library: $0) }, id: \.id) { library in
                 ChoiceRow(title: library.name, detail: nil, chosen: draft.libraries.contains(library.id)) {
                     draft = draft.togglingLibrary(id: library.id)
                 }
@@ -71,6 +71,7 @@ struct RulePage: View {
     @Binding var rule: RuleDraft
     let fields: [WorkField]
     @Binding var names: [String: String]
+    let kinds: [WorkKind]
     let session: KivoSession
     /// The unit of a period, one of [units].
     @State private var unit = "D"
@@ -118,7 +119,7 @@ struct RulePage: View {
     /// Reads the field's values, a moment after a search stops changing.
     private func readValues() async {
         guard let field, field.valueSource != nil else { return }
-        if let values = try? await session.lists.editor.values(field: field.field, search: search), !Task.isCancelled {
+        if let values = try? await session.lists.editor.values(field: field.field, search: search, kinds: kinds), !Task.isCancelled {
             found = values
         }
     }

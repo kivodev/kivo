@@ -93,6 +93,10 @@
     "hoursLeft": "{hours} hr left",
     "hoursMinutesLeft": "{hours} hr {minutes} min left"
   },
+  "compactEpisodeCode": {
+    "one": "S{season} E{episode}",
+    "range": "S{season} E{episode} to E{end}"
+  },
   "episodeCode": {
     "one": "S{season} · E{episode}",
     "range": "S{season} · E{episode} to E{end}"

@@ -24,6 +24,8 @@ class DeviceSettingsStoreTest {
             remoteQuality = Quality.Limit(4_000_000),
             audio = AudioSettings(PassthroughMode.Off, maxChannels = 6),
             dialogueBoost = true,
+            bookVolumeBoost = VolumeBoost.High,
+            allowDirectPlay = false,
             downloadQuality = DownloadQuality.Standard,
         )
         settings.update { changed }
@@ -66,6 +68,7 @@ class DeviceSettingsStoreTest {
             it[stringPreferencesKey("kivo.quality.local")] = "bogus"
             it[stringPreferencesKey("kivo.audio.passthrough")] = "On"
             it[intPreferencesKey("kivo.audio.maxChannels")] = 4
+            it[stringPreferencesKey("kivo.audio.bookVolumeBoost")] = "turbo"
             it[stringPreferencesKey("kivo.quality.home")] = "8000000"
         }
         assertEquals(DeviceSettings(), DeviceSettingsStore(store).values.first())

@@ -29,8 +29,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What a page's Download button downloads: a work, with the version and tracks chosen on its page; a book its original. */
-data class DownloadTarget(val choice: PlayChoice, val book: Boolean)
+/** A download to observe, with an estimate when the user can choose a quality. */
+data class DownloadTarget(val choice: PlayChoice, val estimate: Boolean = true)
 
 /** A null season means the whole series. The plan updates while the sheet is open. */
 data class EpisodesSheet(val season: WorkSummary?, val plan: EpisodePlan? = null)
@@ -64,14 +64,14 @@ class WorkDownloads(
     setting: Flow<DownloadQuality?>,
     private val scope: CoroutineScope,
 ) {
-    private val targets = target.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
+    private val targets = target.distinctUntilChanged()
     private val sheet = MutableStateFlow<EpisodesSheet?>(null)
     private var planning: Job? = null
     private val submitting = MutableStateFlow(false)
     private val problem = MutableStateFlow<DownloadProblem?>(null)
 
     private val estimate: Flow<DownloadEstimate?> = targets.flatMapLatest { t ->
-        if (t == null) {
+        if (t == null || !t.estimate) {
             flowOf(null)
         } else {
             flow {
@@ -95,14 +95,8 @@ class WorkDownloads(
         DownloadUiState(item, asking, estimate, setting, sheet, problem)
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DownloadUiState())
 
-    /** Downloads the page's work at [quality], or the setting's when null; a book downloads its original. */
-    fun download(quality: DownloadQuality? = null) {
-        val t = targets.value ?: return
-        act {
-            Display.downloadProblem(
-                if (t.book) downloads.download(PlayChoice(t.choice.workId), DownloadQuality.Original) else downloads.download(t.choice, quality),
-            )
-        }
+    fun download(choice: PlayChoice, quality: DownloadQuality? = null) {
+        act { Display.downloadProblem(downloads.download(choice, quality)) }
     }
 
     fun pause() = state.value.item?.let { act { downloads.pause(it.id).problemOrNull()?.let(::sentence) } }

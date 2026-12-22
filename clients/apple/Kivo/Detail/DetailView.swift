@@ -117,7 +117,7 @@ private struct DetailSkeleton: View {
 
     var body: some View {
         DetailPage(work: nil, art: nil, eyebrow: kind == .episode || kind == .book ? (label: "", open: {}) : nil, details: []) {
-            ActionRowSkeleton(roundButtons: kind == .series ? 2 : 3)
+            ActionRowSkeleton()
                 .actionRowInsets()
             OverviewSkeleton()
         } actions: {

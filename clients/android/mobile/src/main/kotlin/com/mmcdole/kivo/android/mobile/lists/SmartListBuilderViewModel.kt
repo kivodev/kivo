@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 
 /** Where the builder is: its form, or a page the form opened. */
 sealed interface BuilderPage {
+    data object Preview : BuilderPage
     data object Form : BuilderPage
 
     data object Kinds : BuilderPage
@@ -88,10 +89,8 @@ class SmartListBuilderViewModel(
     }
 
     private suspend fun count(query: WorkQuery?) {
-        if (query == null) {
-            mutable.update { it.copy(matching = null, matchingProblem = null) }
-            return
-        }
+        mutable.update { it.copy(matching = null, matchingProblem = null) }
+        if (query == null) return
         try {
             val total = session.lists.editor.count(query)
             mutable.update { it.copy(matching = total, matchingProblem = null) }
@@ -160,6 +159,7 @@ class SmartListBuilderViewModel(
 
     fun removeGroup(id: String) = changeDraft { it.removingGroup(id) }
 
+    fun setMatch(match: RuleGroupMatch) = changeDraft { it.withMatch(match) }
     fun setGroupMatch(id: String, match: RuleGroupMatch) = changeDraft { it.withGroupMatch(id, match) }
 
     fun setSort(sort: List<SortKey>) = changeDraft { it.sorted(sort) }
@@ -168,7 +168,7 @@ class SmartListBuilderViewModel(
 
     /** The values of [field] a search finds, null when they couldn't be read. */
     suspend fun values(field: String, search: String): List<WorkFieldValue>? = try {
-        session.lists.editor.values(field, search)
+        session.lists.editor.values(field, search, mutable.value.draft?.kinds.orEmpty())
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

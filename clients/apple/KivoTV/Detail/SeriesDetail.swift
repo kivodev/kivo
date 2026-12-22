@@ -23,32 +23,33 @@ struct SeriesDetail: View {
         DetailPage(art: series.images.backdrop ?? series.images.poster) {
             VStack(alignment: .leading, spacing: KivoTokens.spacing * 6) {
                 HeroTitle(work: series, details: DetailWords.seriesDetails(series), overview: page.work.map { $0.overview } ?? " ")
-                HStack(spacing: KivoTokens.spacing * 6) {
-                    if let nextUp = series.series?.nextUp {
+                if let nextUp = series.series?.nextUp {
+                    Text(DetailWords.episodeTarget(nextUp))
+                        .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.semibold)
+                        .lineLimit(1)
+                        .frame(maxWidth: 1000, alignment: .leading)
+                    HStack(spacing: KivoTokens.spacing * 6) {
                         Button {
                             server.play(nextUp.id)
                         } label: {
                             Label(DetailWords.play(nextUp: nextUp), systemImage: Symbols.play)
                         }
                         .focused($playFocused)
-                        if nextUp.progress != nil {
+                        if nextUp.resumeMs != nil {
                             Button {
                                 server.play(nextUp.id, fromStart: true)
                             } label: {
-                                Image(systemName: Symbols.playFromBeginning)
+                                Label("Restart", systemImage: Symbols.playFromBeginning)
                                     .accessibilityLabel(Text("Play from beginning"))
                             }
-                            .buttonBorderShape(.circle)
                         }
                     }
+                }
+                HStack(spacing: KivoTokens.spacing * 6) {
                     UserStateButtons(work: series, page: page)
                     MoreMenu(work: series)
                 }
-                if let nextUp = series.series?.nextUp {
-                    Text(DetailWords.secondLine(nextUp: nextUp))
-                        .kivoStyle(KivoTokens.TextSize.sm)
-                        .lineLimit(1)
-                }
+                .focusSection()
             }
         } rows: {
             if seasons.count > 1 {

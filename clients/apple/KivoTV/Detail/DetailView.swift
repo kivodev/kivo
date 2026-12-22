@@ -279,8 +279,36 @@ private struct ScrollableDescription: UIViewRepresentable {
     }
 }
 
-/// My List and watched, as round buttons of a hero's row, showing the state the
-/// server's events send back, so a mark that fails leaves them as they were.
+private struct DetailActionStyle: ButtonStyle {
+    @Environment(\.isFocused) private var focused
+    @Environment(\.kivoPalette) private var palette
+    var on = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.vertical, KivoTokens.spacing * 3)
+            .foregroundStyle(focused ? palette.bg : on ? palette.accent : palette.text)
+            .background(focused ? palette.text : .clear, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
+            .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.05 : 1)
+    }
+}
+
+private struct DetailActionLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        VStack(spacing: KivoTokens.spacing * 5) {
+            Image(systemName: symbol)
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
+            Text(title).font(.caption)
+        }
+        .frame(minWidth: 150)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct UserStateButtons: View {
     let work: WorkSummary
     let page: WorkPageState
@@ -293,18 +321,18 @@ struct UserStateButtons: View {
         Button {
             if let myListId = page.myListId { marks.setOnList(listId: myListId, workId: work.id, on: !onMyList) }
         } label: {
-            Image(systemName: Symbols.myList(onMyList))
+            DetailActionLabel(title: String(localized: "Watchlist"), symbol: Symbols.myList(onMyList))
                 .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))
         }
-        .buttonBorderShape(.circle)
+        .buttonStyle(DetailActionStyle(on: onMyList))
         .disabled(page.myListId == nil)
         Button {
             marks.setPlayed(workId: work.id, played: !played)
         } label: {
-            Image(systemName: Symbols.watched(played))
+            DetailActionLabel(title: String(localized: "Watched"), symbol: Symbols.watched(played))
                 .accessibilityLabel(Text(Words.markPlayed(!played, kind: work.kind)))
         }
-        .buttonBorderShape(.circle)
+        .buttonStyle(DetailActionStyle(on: played))
     }
 }
 
@@ -330,10 +358,9 @@ struct MoreMenu: View {
                     Button(String(localized: "File info"), systemImage: "info.circle", action: fileInfo)
                 }
             } label: {
-                Image(systemName: Symbols.more)
-                    .accessibilityLabel(Text("More"))
+                DetailActionLabel(title: String(localized: "More"), symbol: Symbols.more)
             }
-            .buttonBorderShape(.circle)
+            .buttonStyle(DetailActionStyle())
         }
     }
 }

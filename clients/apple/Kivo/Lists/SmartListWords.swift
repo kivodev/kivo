@@ -130,7 +130,7 @@ enum SmartListWords {
     /// [query]'s rules in a line: "Comedy or Drama, no Animation, 1990 to 1999, (Unplayed or Runtime at most 90 min)".
     static func summary(of query: WorkQuery, fields: [WorkField], names: [String: String]) -> String {
         guard let root = query.where else { return "" }
-        return phrases(of: root, fields: fields, names: names).joined(separator: ", ")
+        return phrases(of: root, fields: fields, names: names).joined(separator: root.match == .any ? String(localized: " or ") : ", ")
     }
 
     private static func phrases(of group: RuleGroup, fields: [WorkField], names: [String: String]) -> [String] {

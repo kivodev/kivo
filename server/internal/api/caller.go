@@ -27,8 +27,6 @@ func callerOf(ctx context.Context) caller {
 	return c
 }
 
-var errUnauthenticated = problem{status: http.StatusUnauthorized, code: codeUnauthenticated}
-
 // errCastOnly answers a cast token on a route outside the cast level.
 var errCastOnly = problem{status: http.StatusForbidden, code: codeForbidden, detail: "a cast token reaches only the cast routes"}
 
@@ -39,15 +37,12 @@ var errCastOnly = problem{status: http.StatusForbidden, code: codeForbidden, det
 func (h *identityHandlers) authenticate(r *http.Request, lv level) (caller, error) {
 	token, cookie := credentials(r)
 	if token == "" {
-		return caller{}, errUnauthenticated
+		return caller{}, auth.ErrUnauthenticated
 	}
 	if cookie && (unsafeMethod(r.Method) || isUpgrade(r)) && !sameOrigin(r) {
 		return caller{}, problem{status: http.StatusForbidden, code: codeCrossOrigin}
 	}
 	a, err := h.auth.Authenticate(r.Context(), token)
-	if errors.Is(err, auth.ErrUnauthenticated) {
-		return caller{}, errUnauthenticated
-	}
 	if err != nil {
 		return caller{}, err
 	}
@@ -75,7 +70,7 @@ func (h *identityHandlers) authenticate(r *http.Request, lv level) (caller, erro
 func (h *identityHandlers) viewerOf(ctx context.Context, a auth.Caller) (users.Viewer, error) {
 	v, err := h.users.Viewer(ctx, a.User)
 	if errors.Is(err, users.ErrDisabled) || errors.Is(err, users.ErrNotFound) {
-		return users.Viewer{}, errUnauthenticated
+		return users.Viewer{}, auth.ErrUnauthenticated
 	}
 	if err != nil {
 		return users.Viewer{}, err

@@ -121,6 +121,7 @@ internal data class WordsTable(
     val sizes: SizeWords,
     val durations: DurationWords,
     val episodeCode: EpisodeCodeWords,
+    val compactEpisodeCode: EpisodeCodeWords,
     val quality: QualityWords,
     /** A sentence per problem code. */
     val problems: Map<String, String>,

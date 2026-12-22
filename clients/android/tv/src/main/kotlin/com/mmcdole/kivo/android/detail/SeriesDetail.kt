@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.tv.R
@@ -60,7 +61,7 @@ import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
-import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.rating
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
@@ -107,8 +108,6 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
         head.communityRating?.let { "★ ${Display.rating(it)}" },
         head.contentRating,
     ).joinToString(" · ")
-    val played = state.played
-    val onMyList = state.onMyList
     val server = LocalSession.current.session.baseUrl
 
     val pills = remember { FocusRequester() }
@@ -127,25 +126,22 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Spacer(Modifier.height(HeroGap))
                     HeroLine(meta)
                     Spacer(Modifier.height(HeroGap))
-                    Row(Modifier.heroButtons(hero), horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-                        // Until the series is read, the button holds Next Up's place, and focus, as Play.
-                        if (nextUp != null || work == null) {
-                            val position = nextUp?.userState?.positionMs
-                            PlayButton(
-                                stringResource(if (position != null) R.string.resume else R.string.play),
-                                hero,
-                            ) { nextUp?.let { navigator.push(Screen.Player(it.id)) } }
-                            nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
-                        }
-                        HeroIconButton(if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
-                        HeroIconButton(KivoIcon.Watched, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
-                            if (played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
-                        }
-                        MoreButton(head, hero, navigator)
+                    nextUp?.let { next ->
+                        val code = next.episode?.let(Display::compactEpisodeCode)
+                        Text(listOfNotNull(code, next.title).joinToString(" · "), style = TvType.smallStrong, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(HeroGapTight))
                     }
-                    Spacer(Modifier.height(HeroGapTight))
-                    // What the button plays: "S3 · E4 · Reload · 30 min left".
-                    HeroLine(if (nextUp == null) "" else listOfNotNull(nextUp.episode?.let(Display::episodeCode), nextUp.title).joinToString(" · "))
+                    Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
+                        // Keep Play focused while Next Up loads.
+                        if (nextUp != null || work == null) {
+                            PlaybackRow(hero, resume = nextUp?.userState?.positionMs != null) { fromStart ->
+                                nextUp?.let { navigator.push(Screen.Player(it.id, fromStart = fromStart)) }
+                            }
+                        }
+                        WorkActionsRow(model, page, hero, navigator) {
+                            if (state.played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
+                        }
+                    }
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                     // Room for its focus outline, and enough that it's wholly off the screen with the episodes at the top.

@@ -11,8 +11,11 @@ SELECT edition FROM media_version WHERE id = @id;
 UPDATE media_file SET version_id = @version_id, part = @part WHERE id = @file_id;
 
 -- name: ClearParts :exec
--- Files leave their versions before the versions are deleted.
-UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));
+-- Only files going directly into the replacement version stay identified.
+UPDATE media_file SET version_id = NULL, part = NULL,
+  identified = CASE WHEN id IN (SELECT unhex(value) FROM (SELECT CAST(@retained AS TEXT) AS ids), json_each(ids))
+    THEN identified ELSE NULL END
+WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(@versions AS TEXT) AS ids), json_each(ids));
 
 -- name: InsertVersionWork :exec
 INSERT INTO media_version_work (version_id, work_id, ord) VALUES (@version_id, @work_id, @ord);

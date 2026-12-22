@@ -31,6 +31,7 @@ import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
 import watch.kivo.player.core.settings.Quality
 import watch.kivo.player.core.settings.QualityOption
+import watch.kivo.player.core.settings.VolumeBoost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -152,6 +152,8 @@ class PreferencesViewModel(
 
     fun setDialogueBoost(on: Boolean) = save { core.setDialogueBoost(on) }
 
+    fun setBookVolumeBoost(boost: VolumeBoost) = save { core.setBookVolumeBoost(boost) }
+
     fun setLocalQuality(quality: Quality) = save { core.setLocalQuality(quality) }
 
     fun setRemoteQuality(quality: Quality) = save { core.setRemoteQuality(quality) }
@@ -165,11 +167,12 @@ class PreferencesViewModel(
 
     fun setSubtitleBackground(background: SubtitleBackground) = save { screen.setSubtitleBackground(background) }
 
-    /** Deletes every download of this server, those under way cancelled. */
-    fun deleteAllDownloads() {
+    fun removeDownloads(deviceWide: Boolean) {
         val downloads = session.downloads ?: return
         report {
-            downloads.delete(downloads.items.first().map { it.id }).also { if (it is Done.Ok) readStorage() }.problemOrNull()
+            val result = if (deviceWide) core.clearDeviceDownloads() else downloads.removeAll()
+            readStorage()
+            result.problemOrNull()
         }
     }
 

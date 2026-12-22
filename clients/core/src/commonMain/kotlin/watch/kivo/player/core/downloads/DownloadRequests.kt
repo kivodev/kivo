@@ -10,6 +10,7 @@ import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.DownloadEstimateRequest
 import watch.kivo.player.api.result
 import watch.kivo.player.core.quietly
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
 import kotlinx.coroutines.CompletableDeferred
@@ -38,23 +39,23 @@ internal class DownloadRequests(
     private val updates: DownloadSync,
     private val background: CoroutineContext,
 ) {
-    private data class WorkKey(val serverId: String, val workId: String)
+    private data class WorkKey(val serverId: String, val accountId: String, val workId: String)
 
     /** Pending requests use the same identity as the stored download. */
     private val inFlight = MutableStateFlow<Map<WorkKey, Deferred<String>>>(emptyMap())
 
     /** The works being asked of the server now, before their downloads are listed. */
-    val asking: Flow<Set<String>> = combine(server, inFlight) { current, pending ->
-        pending.keys.workIds(current?.connection?.serverId)
+    fun askingFor(connection: ServerConnection): Flow<Set<String>> = combine(server, inFlight) { current, pending ->
+        if (current == null || current.connection !== connection) emptySet() else pending.keys.workIds(current)
     }.distinctUntilChanged()
 
-    private fun Set<WorkKey>.workIds(serverId: String?): Set<String> =
-        filter { it.serverId == serverId }.mapTo(mutableSetOf()) { it.workId }
+    private fun Set<WorkKey>.workIds(server: DownloadServer): Set<String> =
+        filter { it.serverId == server.connection.serverId && it.accountId == server.accountId }.mapTo(mutableSetOf()) { it.workId }
 
-    /** The episode picker only needs IDs. Reread when a request leaves [asking] so its new row is already visible. */
-    fun requestedWorks(serverId: String): Flow<Set<String>> =
-        combine(store.q.downloadedWorkIds(serverId).asFlow(), inFlight) { query, pending ->
-            pending.keys.workIds(serverId) + query.executeAsList()
+    /** The episode picker only needs IDs. Reread when a request leaves [askingFor] so its new row is already visible. */
+    fun requestedWorks(s: DownloadServer): Flow<Set<String>> =
+        combine(store.q.downloadedWorkIds(s.connection.serverId, s.accountId).asFlow(), inFlight) { query, pending ->
+            pending.keys.workIds(s) + query.executeAsList()
         }.flowOn(background).distinctUntilChanged()
 
     /**
@@ -78,7 +79,7 @@ internal class DownloadRequests(
      */
     suspend fun download(request: DownloadRequest): String {
         val s = attached()
-        val work = WorkKey(s.connection.serverId, request.workId)
+        val work = WorkKey(s.connection.serverId, s.accountId, request.workId)
         val mine = CompletableDeferred<String>()
         val pending = store.lock.withLock {
             val asked = inFlight.value[work]
@@ -98,7 +99,7 @@ internal class DownloadRequests(
 
     private suspend fun ask(s: DownloadServer, request: DownloadRequest): String {
         val c = s.connection
-        store.q.downloadByWork(c.serverId, request.workId).executeAsOneOrNull()?.let {
+        store.q.downloadByWork(c.serverId, s.accountId, request.workId).executeAsOneOrNull()?.let {
             if (it.state == FAILED) retry(it.id, s)
             return it.id
         }
@@ -113,11 +114,10 @@ internal class DownloadRequests(
         val option = estimate.options.firstOrNull { it.quality == wanted.value }
             ?: throw DownloadRefusedException(DownloadStatus.NOT_PLAYABLE)
         room.ensureRoom(option.sizeBytes)
-        val user = c.users.getCurrentUser().result().id
         val created = s.create(request.copy(versionId = estimate.versionId ?: request.versionId), option.quality)
         val id = randomId()
         // A download of this work stored meanwhile stays; the server's copy asked for here goes, unless it's the same one.
-        val existing = store.insert(id, c.serverId, user, request, work, created)
+        val existing = store.insert(id, c.serverId, s.accountId, request, work, created)
         if (existing != null) {
             if (existing.remote_id != created.id) quietly { c.downloads.deleteDownload(created.id).check() }
             return existing.id
@@ -133,8 +133,7 @@ internal class DownloadRequests(
      * the server forgot is asked for afresh.
      */
     suspend fun retry(id: String, s: DownloadServer = attached()) {
-        val row = store.lock.withLock { store.row(id) } ?: return
-        check(row.server_id == s.connection.serverId) { "download belongs to another server" }
+        val row = store.lock.withLock { store.row(id) } ?: error("no download $id")
         if (readablePlan(row) == null) {
             renew(s, row)
             transfers.startTransfers(id)

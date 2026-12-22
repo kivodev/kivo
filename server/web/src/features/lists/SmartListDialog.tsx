@@ -1,12 +1,14 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useCreateList, useUpdateList } from "@/api/lists";
 import { errorCode } from "@/api/problem";
 import type { SortKey, WorkField, WorkKind, WorkQuery } from "@/api/schemas";
 import { workQueryQueries } from "@/api/workQuery";
+import { workQueries } from "@/api/works";
+import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { LoadError } from "@/components/LoadError";
 import { ModalDialog, useDismissal } from "@/components/ModalDialog";
@@ -14,6 +16,7 @@ import { Select } from "@/components/Select";
 import { settingsCardClass } from "@/components/SettingsLayout";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
+import { workShape } from "@/components/WorkBadges";
 import { debounceMs, Picker, RuleCard, ValuePicker } from "./SmartListRules";
 import { countOfKinds, useSmartLabels } from "./smartLabels";
 import { blankGroup, draftOf, emptyRule, queryOf, refusal, ruleComplete } from "./smartQuery";
@@ -72,6 +75,7 @@ function Builder({ fields, listId, name = "", query, onClose }: Props & { fields
   const update = useUpdateList();
   const offered = kindsOf(fields);
   const [start] = useState(() => draftOf(name, query ?? { kinds: offered.slice(0, 1) }));
+  const [preview, setPreview] = useState(false);
   const [draft, setDraft] = useState(start);
   useDismissal(draft !== start ? "ask" : "close");
   const [sentName, setSentName] = useState<string>();
@@ -100,7 +104,6 @@ function Builder({ fields, listId, name = "", query, onClose }: Props & { fields
   const count = useQuery({
     ...workQueryQueries.count(JSON.parse(counted) as WorkQuery),
     enabled: complete && counted === body,
-    placeholderData: keepPreviousData,
   });
 
   const error = create.error ?? update.error;
@@ -182,11 +185,12 @@ function Builder({ fields, listId, name = "", query, onClose }: Props & { fields
             }}
           />
         </PickerRow>
-        {librariesField && draft.match === "all" && (
+        {librariesField && (
           <PickerRow label={t`Libraries`}>
             <ValuePicker
               label={t`Libraries`}
               field={librariesField}
+              kinds={draft.kinds}
               selected={draft.libraries}
               emptyLabel={t`All`}
               onChange={(next) => setDraft((d) => ({ ...d, libraries: next }))}
@@ -196,41 +200,41 @@ function Builder({ fields, listId, name = "", query, onClose }: Props & { fields
       </div>
       <RuleCard
         labels={labels}
+        kinds={draft.kinds}
+        onAddGroup={() => {
+          if (available().length > 0) setDraft((d) => ({ ...d, groups: [...d.groups, blankGroup()] }));
+        }}
         match={draft.match}
+        onMatch={(match) => setDraft((d) => ({ ...d, match }))}
         rules={draft.rules}
         onRules={(rules) => setDraft((d) => ({ ...d, rules }))}
         available={available}
         newRule={newRule}
       >
-        <button
-          type="button"
-          onClick={() => {
-            if (available().length > 0) setDraft((d) => ({ ...d, groups: [...d.groups, blankGroup()] }));
-          }}
-          className="flex min-h-12 w-full cursor-pointer items-center px-4 text-left font-medium text-accent hover:bg-surface-hover"
-        >
-          <Trans>Add Group</Trans>
-        </button>
+        {draft.groups.map((group) => (
+          <RuleCard
+            key={group.key}
+            kinds={draft.kinds}
+            onRemoveGroup={() => setDraft((d) => ({ ...d, groups: d.groups.filter((g) => g.key !== group.key) }))}
+            labels={labels}
+            match={group.match}
+            onMatch={(match) =>
+              setDraft((d) => ({ ...d, groups: d.groups.map((g) => (g.key === group.key ? { ...g, match } : g)) }))
+            }
+            rules={group.rules}
+            onRules={(rules) =>
+              setDraft((d) => ({
+                ...d,
+                groups: d.groups.flatMap((g) =>
+                  g.key !== group.key ? [g] : rules.length > 0 ? [{ ...g, rules }] : [],
+                ),
+              }))
+            }
+            available={available}
+            newRule={newRule}
+          />
+        ))}
       </RuleCard>
-      {draft.groups.map((group) => (
-        <RuleCard
-          key={group.key}
-          labels={labels}
-          match={group.match}
-          onMatch={(match) =>
-            setDraft((d) => ({ ...d, groups: d.groups.map((g) => (g.key === group.key ? { ...g, match } : g)) }))
-          }
-          rules={group.rules}
-          onRules={(rules) =>
-            setDraft((d) => ({
-              ...d,
-              groups: d.groups.flatMap((g) => (g.key !== group.key ? [g] : rules.length > 0 ? [{ ...g, rules }] : [])),
-            }))
-          }
-          available={available}
-          newRule={newRule}
-        />
-      ))}
       <div className={settingsCardClass}>
         <PickerRow label={t`Sort`}>
           <Select
@@ -245,11 +249,17 @@ function Builder({ fields, listId, name = "", query, onClose }: Props & { fields
           />
         </PickerRow>
       </div>
-      {complete && count.data && (
-        <p data-part="smart-count" className="text-sm text-text-muted tabular-nums">
-          {plural(total, { one: `${noun} matches`, other: `${noun} match` })}
-        </p>
+      {complete && counted === body && count.data && (
+        <div className="flex items-center justify-between gap-2">
+          <p data-part="smart-count" className="text-sm text-text-muted tabular-nums">
+            {plural(total, { one: `${noun} matches`, other: `${noun} match` })}
+          </p>
+          <Button variant="ghost" isDisabled={total === 0} onPress={() => setPreview(true)}>
+            <Trans>Preview</Trans>
+          </Button>
+        </div>
       )}
+      {preview && <Preview query={queryOf(draft)} onClose={() => setPreview(false)} />}
     </SubmitForm>
   );
 }
@@ -260,5 +270,35 @@ function PickerRow({ label, children }: { label: string; children: ReactNode }) 
       <span>{label}</span>
       {children}
     </div>
+  );
+}
+
+function Preview({ query, onClose }: { query: WorkQuery; onClose: () => void }) {
+  const result = useInfiniteQuery(workQueries.preview(query));
+  return (
+    <ModalDialog isOpen onClose={onClose} title={<Trans>Preview</Trans>} width="prose" placement="side">
+      {result.isPending && <Trans>Loading…</Trans>}
+      {result.isError && <LoadError error={result.error} onRetry={() => void result.refetch()} />}
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+        {result.data?.pages
+          .flatMap((page) => page.items)
+          .map((work) => (
+            <div key={work.id} className="min-w-0">
+              <Artwork
+                image={work.images.poster ?? work.images.still ?? work.images.backdrop}
+                title={work.title}
+                shape={workShape(work.kind)}
+                width={240}
+              />
+              <p className="mt-1 line-clamp-2 text-sm">{work.title}</p>
+            </div>
+          ))}
+      </div>
+      {result.hasNextPage && (
+        <Button isPending={result.isFetchingNextPage} onPress={() => void result.fetchNextPage()}>
+          <Trans>Load more</Trans>
+        </Button>
+      )}
+    </ModalDialog>
   );
 }

@@ -129,10 +129,6 @@ type Part struct {
 	SHA256   string // a conversion's hash, to check what was fetched
 }
 
-// KeptVersion is a version of a work a client keeps downloaded, for the
-// availability check.
-type KeptVersion struct{ Work, Version id.ID }
-
 // preparation is a download this process is preparing. Its fields are
 // guarded by Downloads' mu.
 type preparation struct {
@@ -374,7 +370,7 @@ func (s *Service) List(ctx context.Context, p auth.Caller) ([]Status, error) {
 	for _, d := range rows {
 		st, err := s.status(ctx, d)
 		if errors.Is(err, catalog.ErrNotFound) {
-			continue // the files are gone; the nightly prune and the availability check handle it
+			continue // the files are gone; the nightly prune handles it
 		}
 		if err != nil {
 			return nil, err

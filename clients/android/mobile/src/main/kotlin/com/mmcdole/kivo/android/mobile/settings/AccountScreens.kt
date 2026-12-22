@@ -66,18 +66,20 @@ fun AccountScreen(session: ServerSession, nav: MobileNav) {
         item { SettingRow(stringResource(R.string.mobile_change_server), "changeServer") { session.graph.changeServer() } }
         item { SettingRow(stringResource(R.string.mobile_sign_out), "signOut", danger = true) { confirmSignOut = true } }
     }
-    if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onSignOut = session::signOut)
+    if (confirmSignOut) SignOutDialog(session) { confirmSignOut = false }
 }
 
 @Composable
-private fun SignOutDialog(onDismiss: () -> Unit, onSignOut: () -> Unit) {
+private fun SignOutDialog(session: ServerSession, onDismiss: () -> Unit) {
+    val downloads by session.downloads.collectAsStateWithLifecycle()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.mobile_sign_out_title)) },
+        text = if (downloads.isEmpty()) null else ({ Text(stringResource(R.string.mobile_sign_out_downloads)) }),
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
-                onSignOut()
+                session.signOut()
             }, Modifier.testTag("confirmSignOut")) { Text(stringResource(R.string.mobile_sign_out)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mobile_cancel)) } },
@@ -126,10 +128,14 @@ fun SessionsScreen(session: ServerSession, nav: MobileNav) {
     }
     val sessions = state.sessions.getOrNull().orEmpty()
     sessions.firstOrNull { it.id == confirming }?.let { device ->
+        if (device.current) {
+            SignOutDialog(session) { confirming = null }
+            return@let
+        }
         AlertDialog(
             onDismissRequest = { confirming = null },
-            title = { Text(if (device.current) stringResource(R.string.mobile_sign_out_title) else stringResource(R.string.mobile_sign_out_named, deviceName(device))) },
-            text = if (device.current) null else ({ Text(stringResource(R.string.mobile_sign_in_again, deviceName(device))) }),
+            title = { Text(stringResource(R.string.mobile_sign_out_named, deviceName(device))) },
+            text = { Text(stringResource(R.string.mobile_sign_in_again, deviceName(device))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = null

@@ -5,6 +5,9 @@ import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.result
 import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.Done
+import watch.kivo.player.core.done
+import watch.kivo.player.core.downloads.DownloadStorage
 import watch.kivo.player.core.server.compatibility
 import watch.kivo.player.core.server.ClientId
 import watch.kivo.player.core.server.LinkState
@@ -30,6 +33,7 @@ import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DeviceSettingsStore
 import watch.kivo.player.core.settings.DownloadQuality
 import watch.kivo.player.core.settings.Quality
+import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -113,6 +117,14 @@ class KivoClient internal constructor(
     internal val downloads: Downloads? = device.downloads?.let {
         Downloads(DownloadDatabase(it.driver), it.disk, it.transport, ::settingsNow, scope)
     }
+
+    /** Aggregate storage only, available even when no account can sign in. */
+    @Throws(Exception::class)
+    suspend fun downloadStorage(): DownloadStorage? = downloads?.storage()
+
+    /** Explicit device-wide cleanup. Keep pending progress for each account. */
+    @Throws(CancellationException::class)
+    suspend fun clearDeviceDownloads(): Done<Unit> = done { checkNotNull(downloads).clearDevice() }
 
     /** The servers this app has signed in to, the last signed in to last. */
     val servers: Flow<List<SavedServer>> = serverList.servers.catch { emit(emptyList()) }
@@ -254,12 +266,7 @@ class KivoClient internal constructor(
      * reads ask until it answers.
      */
     private suspend fun enter(server: SavedServer) {
-        // Whether the device keeps downloads of it: then it opens whether it answers or not.
-        var kept = false
-        val session = quietly {
-            kept = downloads?.has(server.id) == true
-            restore(server, retries = if (kept) 0 else REACH_RETRIES)
-        } ?: run {
+        val session = quietly { restore(server, retries = REACH_RETRIES) } ?: run {
             mutableState.value = AppState.SignedOut(server)
             return
         }
@@ -268,7 +275,7 @@ class KivoClient internal constructor(
                 session.close()
                 mutableState.value = AppState.SignedOut(server)
             }
-            session.unreachable.value && !kept -> {
+            session.unreachable.value && downloads?.has(session.connection) != true -> {
                 session.close()
                 mutableState.value = AppState.Unreachable(server)
             }
@@ -336,7 +343,7 @@ class KivoClient internal constructor(
             connection.restore()
             var found = connection.reach()?.let { (at, info) -> FoundServer(at, info) }
             // The network may still be waking as the app starts, so retry before declaring it unreachable.
-            if (connection.signedIn.value) {
+            if (found == null && retries > 0 && connection.signedIn.value && downloads?.has(connection) != true) {
                 repeat(retries) {
                     if (found == null) {
                         delay(REACH_RETRY)
@@ -459,6 +466,9 @@ class KivoClient internal constructor(
     @Throws(Exception::class)
     suspend fun setRemoteQuality(quality: Quality) = updateDeviceSettings { it.copy(remoteQuality = quality) }
 
+    @Throws(Exception::class)
+    suspend fun setAllowDirectPlay(allowed: Boolean) = updateDeviceSettings { it.copy(allowDirectPlay = allowed) }
+
     /** Maximum audio channels: 2, 6 or 8, or 0 for Auto. */
     @Throws(Exception::class)
     suspend fun setMaxAudioChannels(channels: Int) =
@@ -466,6 +476,9 @@ class KivoClient internal constructor(
 
     @Throws(Exception::class)
     suspend fun setDialogueBoost(on: Boolean) = updateDeviceSettings { it.copy(dialogueBoost = on) }
+
+    @Throws(Exception::class)
+    suspend fun setBookVolumeBoost(boost: VolumeBoost) = updateDeviceSettings { it.copy(bookVolumeBoost = boost) }
 
 
     @Throws(Exception::class)

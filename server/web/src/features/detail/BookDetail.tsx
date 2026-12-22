@@ -128,7 +128,7 @@ export function BookDetail({ work }: { work: WorkDetail }) {
               </Fragment>
             ))}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-sm items-center gap-3 [&_[data-part=play]]:grow [&_button]:rounded-full">
             {playable ? (
               <TvFocusable focusKey="play" autoFocus>
                 <Button variant="primary" data-part="play" onPress={() => play(work)}>
@@ -143,6 +143,8 @@ export function BookDetail({ work }: { work: WorkDetail }) {
               </p>
             )}
             {playable && position ? <PlayFromStartButton onPress={() => play(work, 0)} /> : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <WatchToggles work={work} />
             <DetailMenu work={work} />
           </div>

@@ -17,7 +17,11 @@ func (q Query) Saved() (string, error) {
 	if problems := q.Validate(); len(problems) > 0 {
 		return "", &InvalidError{Problems: problems}
 	}
-	q.Version = queryVersion
+	// Older editors must refuse a scope they would silently discard.
+	q.Version = 1
+	if len(q.LibraryIDs) > 0 {
+		q.Version = queryVersion
+	}
 	b, err := json.Marshal(q)
 	return string(b), err
 }

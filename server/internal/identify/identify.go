@@ -227,21 +227,13 @@ func (i *Identifier) identifyFolder(ctx context.Context, file id.ID) error {
 		return nil
 	}
 	return i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
 		for _, r := range rows {
-			if err := q.SetIdentified(ctx, dbq.SetIdentifiedParams{ID: r.ID, Generation: r.Generation}); err != nil {
+			if err := i.deps.Catalog.SetIdentified(ctx, tx, r.ID, r.Generation); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-}
-
-// Reidentify marks files so their folders are identified again. A scan
-// calls it mid-run, when an NFO or artwork changed or a full walk retries
-// what was unmatched, and has them identified as the run ends.
-func (i *Identifier) Reidentify(ctx context.Context, tx *store.Tx, files []id.ID) error {
-	return dbq.New(tx).Reidentify(ctx, id.Set(files...))
 }
 
 // identify identifies every unit in the folder of file f. It holds the

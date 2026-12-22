@@ -304,7 +304,7 @@ func TestContinueWatchingFloorAndPlayedThreshold(t *testing.T) {
 }
 
 // A book ignores the played threshold. It is finished with 5 minutes or
-// less left, and in progress after 2 minutes whatever its length.
+// less left. Otherwise even the first minute can be resumed.
 func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 	f := newFixture(t)
 	_, folder := f.b.Library(catalog.Audiobooks)
@@ -324,11 +324,12 @@ func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 		played, resumable bool
 		position          time.Duration
 	}{
-		{90 * time.Second, false, false, 90 * time.Second}, // under 2 minutes: saved but hidden
-		{3 * time.Minute, false, true, 3 * time.Minute},    // under 5% is in progress for a book
-		{19 * time.Hour, false, true, 19 * time.Hour},      // past the played threshold, still listening
+		{90 * time.Second, false, true, 90 * time.Second},
+		{3 * time.Minute, false, true, 3 * time.Minute}, // under 5% is in progress for a book
+		{19 * time.Hour, false, true, 19 * time.Hour},   // past the played threshold, still listening
 		{21*time.Hour - 6*time.Minute, false, true, 21*time.Hour - 6*time.Minute},
-		{21*time.Hour - 5*time.Minute, true, false, 0}, // 5 minutes left: finished, back to the start
+		{21*time.Hour - 5*time.Minute, true, false, 0},   // 5 minutes left: finished, back to the start
+		{90 * time.Second, true, true, 90 * time.Second}, // replay
 	} {
 		f.play(id.New(), version, c.pos)
 		st := f.state(f.user, work)
@@ -787,9 +788,8 @@ func (f *fixture) checkMerged(play, work id.ID, want mergedEvent) {
 	}
 }
 
-// A work purged with nothing left takes its watch state, plays and track
-// choices with it.
-func TestPurgedWorkTakesItsState(t *testing.T) {
+// Removing the last version keeps the work and its user data.
+func TestUnavailableWorkKeepsItsState(t *testing.T) {
 	f := newFixture(t)
 	a, _ := f.episodes(100 * time.Minute)
 	f.play(id.New(), a.Version, 99*time.Minute)
@@ -797,20 +797,17 @@ func TestPurgedWorkTakesItsState(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id = ?`, a.Version)
-		if err == nil {
-			_, err = tx.ExecContext(ctx, `DELETE FROM media_version WHERE id = ?`, a.Version)
+		if err := f.b.Catalog.DeleteFiles(ctx, tx, []id.ID{a.File}); err != nil {
+			return err
 		}
-		if err == nil {
-			_, err = f.b.Catalog.DeleteEmptyWorks(ctx, tx)
-		}
+		_, err := f.b.Catalog.DeleteEmptyWorks(ctx, tx)
 		return err
 	})
 	var n int
 	err := f.b.DB.Reader().QueryRow(`SELECT (SELECT count(*) FROM user_state WHERE work_id = ?1) + (SELECT count(*) FROM play_event WHERE work_id = ?1)
 		+ (SELECT count(*) FROM track_choice WHERE series_id = ?1)`, a.Work).Scan(&n)
-	if err != nil || n != 0 {
-		t.Fatalf("%d rows of the purged work's state left (%v)", n, err)
+	if err != nil || n != 3 {
+		t.Fatalf("retained %d rows of user data, want 3 (%v)", n, err)
 	}
 }
 

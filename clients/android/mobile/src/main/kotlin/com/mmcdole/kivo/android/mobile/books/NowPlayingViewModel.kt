@@ -11,6 +11,7 @@ import watch.kivo.player.core.books.SleepChoice
 import watch.kivo.player.core.books.SleepState
 import watch.kivo.player.core.player.PlayerFailure
 import watch.kivo.player.core.player.PlayerStatus
+import watch.kivo.player.core.settings.VolumeBoost
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -26,6 +27,8 @@ data class NowPlayingUiState(
     val loading: Boolean = false,
     /** The user's speed for books. */
     val speed: Double = 1.0,
+    /** How much quiet speech is lifted on this device. */
+    val volumeBoost: VolumeBoost = VolumeBoost.Off,
     val sleep: SleepState = SleepState.Off,
     /** The last sleep timer chosen, which the menu offers first. */
     val lastSleep: SleepChoice? = null,
@@ -50,6 +53,7 @@ class NowPlayingViewModel(private val books: BookPlayerModel) : ViewModel() {
         playing = state.playing,
         loading = state.player.status == PlayerStatus.Loading,
         speed = state.speed,
+        volumeBoost = state.volumeBoost,
         sleep = state.sleep,
         lastSleep = books.lastSleep,
         failure = state.failure,
@@ -71,6 +75,8 @@ class NowPlayingViewModel(private val books: BookPlayerModel) : ViewModel() {
     fun playChapter(index: Int) = books.playChapter(index)
 
     fun setSpeed(speed: Double) = books.setSpeed(speed)
+
+    fun setVolumeBoost(boost: VolumeBoost) = books.setVolumeBoost(boost)
 
     fun setSleep(choice: SleepChoice) = books.setSleep(choice)
 

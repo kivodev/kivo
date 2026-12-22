@@ -321,6 +321,7 @@ msgstr "Reorder {0}"
 msgid "Shown on the device you're signing in."
 msgstr "Shown on the device you're signing in."
 
+#: src/features/detail/DetailMenu.tsx
 #: src/features/detail/Overview.tsx
 msgid "More"
 msgstr "More"
@@ -627,6 +628,10 @@ msgstr "{kind} ({codec})"
 #: src/features/user/Sessions.tsx
 msgid "Name"
 msgstr "Name"
+
+#: src/features/detail/PlaybackControls.tsx
+msgid "Restart"
+msgstr "Restart"
 
 #: src/features/lists/smartLabels.ts
 msgid "Show or movie"
@@ -1025,6 +1030,10 @@ msgstr "Add Rule"
 msgid "{name} is signed in as {username}. You can close this page."
 msgstr "{name} is signed in as {username}. You can close this page."
 
+#: src/features/detail/WatchToggles.tsx
+msgid "Watchlist"
+msgstr "Watchlist"
+
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Every 90 days"
 msgstr "Every 90 days"
@@ -1065,10 +1074,6 @@ msgstr "or"
 #: src/features/admin/SaveBar.tsx
 msgid "Discard"
 msgstr "Discard"
-
-#: src/features/lists/SmartListRules.tsx
-msgid "Match <0/> of These"
-msgstr "Match <0/> of These"
 
 #: src/features/admin/ActivityList.tsx
 msgid "Fix"
@@ -1284,7 +1289,6 @@ msgid "Automatic"
 msgstr "Automatic"
 
 #: src/features/browse/LibraryScreen.tsx
-#: src/features/browse/LibrarySwitcher.tsx
 #: src/features/search/SearchScreen.tsx
 msgid "Collections"
 msgstr "Collections"
@@ -1656,7 +1660,7 @@ msgstr "This stops the whole run. On-demand requests will continue."
 msgid "Remember audio and subtitles"
 msgstr "Remember audio and subtitles"
 
-#. placeholder {0}: clauses.join(", ")
+#. placeholder {0}: clauses.join(query.where?.match === "any" ? or : ", ")
 #: src/features/lists/SmartSummary.tsx
 msgid "{noun}. {0}"
 msgstr "{noun}. {0}"
@@ -2014,7 +2018,6 @@ msgstr "Home"
 msgid "Message to the viewer (optional)"
 msgstr "Message to the viewer (optional)"
 
-#: src/features/browse/LibraryScreen.tsx
 #: src/features/detail/PersonScreen.tsx
 #: src/features/libraries/AddLibraryForm.tsx
 #: src/features/lists/smartLabels.ts
@@ -2046,7 +2049,6 @@ msgstr "That code didn't work. Check the other device for a new one."
 msgid "Optimizing"
 msgstr "Optimizing"
 
-#: src/features/browse/LibraryScreen.tsx
 #: src/features/detail/PersonScreen.tsx
 #: src/features/libraries/AddLibraryForm.tsx
 #: src/features/lists/smartLabels.ts
@@ -2125,10 +2127,6 @@ msgstr "Refresh all metadata"
 #: src/features/player/PlayerOverlays.tsx
 msgid "Exit full screen"
 msgstr "Exit full screen"
-
-#: src/features/player/UpNextCard.tsx
-msgid "Playing in {seconds} s"
-msgstr "Playing in {seconds} s"
 
 #: src/features/admin/EditBookForm.tsx
 #: src/features/admin/EditFieldsDialog.tsx
@@ -2246,6 +2244,7 @@ msgstr "Server default"
 
 #: src/features/browse/useBrowseLabels.ts
 #: src/features/detail/SeriesDetail.tsx
+#: src/features/detail/WatchToggles.tsx
 #: src/features/history/HistoryScreen.tsx
 msgid "Watched"
 msgstr "Watched"
@@ -2296,10 +2295,6 @@ msgstr "Every 30 days"
 #: src/features/shell/ConnectionBanner.tsx
 msgid "Can't reach {server}. Reconnecting…"
 msgstr "Can't reach {server}. Reconnecting…"
-
-#: src/features/lists/SmartListRules.tsx
-msgid "Match Any of These"
-msgstr "Match Any of These"
 
 #: src/features/admin/UsersScreen.tsx
 msgid "Expires {expires}"
@@ -2490,10 +2485,6 @@ msgstr "Nightly tasks run {start} to {end}"
 msgid "Credits"
 msgstr "Credits"
 
-#: src/features/lists/SmartListRules.tsx
-msgid "Match All of These"
-msgstr "Match All of These"
-
 #: src/features/detail/WorkRows.tsx
 #: src/features/lists/smartLabels.ts
 msgid "Extras"
@@ -2577,6 +2568,10 @@ msgstr "watched"
 msgid "min"
 msgstr "min"
 
+#: src/features/player/UpNextCard.tsx
+msgid "{seconds, plural, one {Up next in # second} other {Up next in # seconds}}"
+msgstr "{seconds, plural, one {Up next in # second} other {Up next in # seconds}}"
+
 #: src/features/browse/WorkCard.tsx
 #: src/features/detail/PlaybackControls.tsx
 msgid "Play from beginning"
@@ -2585,6 +2580,10 @@ msgstr "Play from beginning"
 #: src/features/admin/TasksScreen.tsx
 msgid "Preview thumbnails at once"
 msgstr "Preview thumbnails at once"
+
+#: src/features/browse/LibrarySwitcher.tsx
+msgid "All Libraries"
+msgstr "All Libraries"
 
 #: src/features/search/SearchScreen.tsx
 msgid "All results"
@@ -3093,6 +3092,7 @@ msgstr "Use a full address starting with http:// or https://."
 #: src/components/Skeleton.tsx
 #: src/features/detail/DetailSkeleton.tsx
 #: src/features/history/HistoryScreen.tsx
+#: src/features/lists/SmartListDialog.tsx
 #: src/features/user/LicensesDialog.tsx
 msgid "Loading…"
 msgstr "Loading…"
@@ -3215,7 +3215,7 @@ msgstr "{0} realtime"
 msgid "Nightly window"
 msgstr "Nightly window"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Add Group"
 msgstr "Add Group"
 
@@ -3253,9 +3253,9 @@ msgstr "Mark as watched"
 msgid "Never"
 msgstr "Never"
 
-#: src/features/admin/ItemAdminMenu.tsx
-msgid "More actions for {title}"
-msgstr "More actions for {title}"
+#: src/features/lists/SmartListRules.tsx
+msgid "Remove group"
+msgstr "Remove group"
 
 #: src/features/admin/CreateInviteButton.tsx
 msgid "Invite link"
@@ -3303,6 +3303,10 @@ msgstr "Auto"
 #: src/features/lists/smartLabels.ts
 msgid "lowest first"
 msgstr "lowest first"
+
+#: src/features/lists/SmartListDialog.tsx
+msgid "Preview"
+msgstr "Preview"
 
 #: src/features/user/CreditsDialog.tsx
 msgid "Transcoding by {jellyfinFfmpeg} (GPL)"
@@ -3832,6 +3836,10 @@ msgstr "Show server address"
 msgid "Local network"
 msgstr "Local network"
 
+#: src/features/browse/FilterPanel.tsx
+msgid "Listening status"
+msgstr "Listening status"
+
 #: src/features/detail/WorkRows.tsx
 msgid "Trailers"
 msgstr "Trailers"
@@ -4083,6 +4091,10 @@ msgstr "General"
 msgid "Can't reach {0}"
 msgstr "Can't reach {0}"
 
+#: src/features/lists/SmartListRules.tsx
+msgid "Match in group"
+msgstr "Match in group"
+
 #: src/features/admin/UserScreen.tsx
 msgid "Setting a password signs {name} out everywhere."
 msgstr "Setting a password signs {name} out everywhere."
@@ -4205,6 +4217,10 @@ msgstr "Continue"
 #: src/features/admin/TranscodingScreen.tsx
 msgid "Update the driver, then restart the server."
 msgstr "Update the driver, then restart the server."
+
+#: src/features/browse/LibraryScreen.tsx
+msgid "Titles"
+msgstr "Titles"
 
 #: src/features/admin/ActivityScreen.tsx
 #: src/features/admin/AdminLayout.tsx
@@ -4337,6 +4353,7 @@ msgstr "Mark {cascadeCount} episodes as watched?"
 msgid "{written, plural, one {# book} other {# books}}"
 msgstr "{written, plural, one {# book} other {# books}}"
 
+#: src/features/lists/SmartListDialog.tsx
 #: src/features/search/SearchScreen.tsx
 msgid "Load more"
 msgstr "Load more"

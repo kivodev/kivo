@@ -17,7 +17,6 @@ struct FilterSheetButton: View {
         } label: {
             Label("Filters", systemImage: "slider.horizontal.3")
         }
-        .tint(palette.text)
         .accessibilityIdentifier("filter")
         .sheet(isPresented: $open, onDismiss: {
             if saving {
@@ -26,6 +25,7 @@ struct FilterSheetButton: View {
             }
         }) {
             FilterSheet(model: model) { saving = true }
+                .tint(palette.accent)
         }
     }
 }
@@ -65,9 +65,9 @@ struct FilterSheet: View {
                 VStack(alignment: .leading, spacing: KivoTokens.spacing * 6) {
                     ForEach(model.state.offer, id: \.kind) { group in
                         if group.kind == .watchStatus {
-                            self.group(GridModel.title(group.kind)) { watchStatus }
+                            self.group(model.title(group.kind)) { watchStatus }
                         } else {
-                            self.group(GridModel.title(group.kind), count: group.values.count, whole: group.isLong ? opened(group.kind) : nil) {
+                            self.group(model.title(group.kind), count: group.values.count, whole: group.isLong ? opened(group.kind) : nil) {
                                 ForEach(group.shown(whole: whole.contains(group.kind), chosen: chosen), id: \.key) { value in
                                     FilterChip(label: model.label(value), selected: chosen.has(filter: value)) {
                                         model.toggle(value, settle: true)
@@ -140,7 +140,7 @@ struct FilterSheet: View {
                 FilterChip(label: model.label(played: status), selected: chosen.played == status) { played.wrappedValue = status }
             }
         } else {
-            Picker(String(localized: "Watch status"), selection: played) {
+            Picker(model.title(.watchStatus), selection: played) {
                 ForEach(Self.statuses, id: \.self) { Text(model.label(played: $0)).tag($0) }
             }
             .pickerStyle(.segmented)

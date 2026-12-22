@@ -72,11 +72,16 @@ fun Display.clock(ms: Long): String {
 }
 
 /** An episode's place: "S3 · E4", or "S1 · E1 to E2" for a file of several. */
-fun Display.episodeCode(episode: EpisodeInfo): String {
+fun Display.episodeCode(episode: EpisodeInfo): String = table.episodeCode.format(episode)
+
+/** The shorter code beside an episode title, such as "S3 E4". */
+fun Display.compactEpisodeCode(episode: EpisodeInfo): String = table.compactEpisodeCode.format(episode)
+
+private fun EpisodeCodeWords.format(episode: EpisodeInfo): String {
     val place = arrayOf("season" to episode.seasonNumber.toString(), "episode" to episode.number.toString())
     val end = episode.endNumber?.takeIf { it != episode.number }
-        ?: return table.episodeCode.one.fill(*place)
-    return table.episodeCode.range.fill(*place, "end" to end.toString())
+        ?: return one.fill(*place)
+    return range.fill(*place, "end" to end.toString())
 }
 
 /** A rung of the quality ladder by its height and bitrate: "1080p · 8 Mb/s". */

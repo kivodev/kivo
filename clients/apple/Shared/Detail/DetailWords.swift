@@ -74,13 +74,13 @@ enum DetailWords {
     }
 
     static func play(nextUp: WorkSummary) -> String {
-        nextUp.progress == nil ? String(localized: "Play") : String(localized: "Resume")
+        nextUp.resumeMs == nil ? String(localized: "Play") : String(localized: "Resume")
     }
 
-    /// The episode the series action will play.
-    static func secondLine(nextUp: WorkSummary) -> String {
-        guard let episode = nextUp.episode else { return nextUp.title }
-        return Display.app.episodeCode(episode: episode) + " · " + nextUp.title
+    static func episodeTarget(_ work: WorkSummary) -> String {
+        guard let episode = work.episode else { return work.title }
+        let code = Display.app.compactEpisodeCode(episode: episode)
+        return "\(code) · \(work.title)"
     }
 
     /// "S1", or Specials for season 0, or the season's title without a number.

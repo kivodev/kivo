@@ -639,7 +639,7 @@ PATCH /api/v1/works/<id1>
   "errors": [
     {
       "code": "invalid",
-      "field": "contentRating"
+      "field": "/contentRating"
     }
   ],
   "requestId": "<request>",

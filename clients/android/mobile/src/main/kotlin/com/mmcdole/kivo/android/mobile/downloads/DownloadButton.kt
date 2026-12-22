@@ -101,7 +101,7 @@ fun DownloadButton(state: DownloadUiState, book: Boolean, actions: DownloadActio
                     estimate != null && !estimate.playable -> refused = estimate.reason?.let { Display.reason(it) } ?: Display.downloadProblem(DownloadStart.Refused(DownloadStatus.NOT_PLAYABLE))
                     book -> {
                         ask()
-                        actions.download(null)
+                        actions.download(DownloadQuality.Original)
                     }
                     else -> sheet = true
                 }

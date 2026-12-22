@@ -78,15 +78,9 @@ struct PlayableDetail: View {
 
     @ViewBuilder private var actions: some View {
         if !work.available {
-            VStack(alignment: .leading, spacing: KivoTokens.spacing * 4) {
-                Text("This file is missing")
-                    .kivoStyle(KivoTokens.TextSize.base, weight: KivoTokens.Weight.semibold)
-                    .foregroundStyle(palette.danger)
-                HStack(spacing: KivoTokens.spacing * 6) {
-                    UserStateButtons(work: work, page: page)
-                    MoreMenu(work: work, fileInfo: fileInfo)
-                }
-            }
+            Text("This file is missing")
+                .kivoStyle(KivoTokens.TextSize.base, weight: KivoTokens.Weight.semibold)
+                .foregroundStyle(palette.danger)
         } else {
             HStack(spacing: KivoTokens.spacing * 6) {
                 let resume = DetailWords.resume(work, read: page.work, versionId: page.choice.versionId)
@@ -100,17 +94,19 @@ struct PlayableDetail: View {
                     Button {
                         play(fromStart: true)
                     } label: {
-                        Image(systemName: Symbols.playFromBeginning)
+                        Label("Restart", systemImage: Symbols.playFromBeginning)
                             .accessibilityLabel(Text("Play from beginning"))
                     }
-                    .buttonBorderShape(.circle)
                 }
-                UserStateButtons(work: work, page: page)
-                if let read = page.work {
-                    TrackChoices(work: read, version: version, choice: page.choice, model: model) { searching = true }
-                }
-                MoreMenu(work: work, fileInfo: fileInfo)
             }
+        }
+        HStack(spacing: KivoTokens.spacing * 6) {
+            UserStateButtons(work: work, page: page)
+            MoreMenu(work: work, fileInfo: fileInfo)
+        }
+        .focusSection()
+        if work.available, let read = page.work {
+            TrackChoices(work: read, version: version, choice: page.choice, model: model) { searching = true }
         }
     }
 
@@ -144,23 +140,29 @@ private struct TrackChoices: View {
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
             search: SubtitleSearch.shared.offered(version: version) ? search : nil
         )
-        if work.versions.count > 1 {
-            Menu {
-                Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
-                    ForEach(work.versions, id: \.id) { version in
-                        Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
+        if work.versions.count > 1 || audio.shows || subtitles.shows {
+            HStack(spacing: KivoTokens.spacing * 4) {
+                if work.versions.count > 1 {
+                    Menu {
+                        Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
+                            ForEach(work.versions, id: \.id) { version in
+                                Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Label(version?.name ?? "", systemImage: Symbols.version)
                     }
                 }
-                .pickerStyle(.inline)
-            } label: {
-                Label(version?.name ?? "", systemImage: Symbols.version)
+                if audio.shows {
+                    Menu { audio } label: { Text("Audio · \(audio.value)") }
+                }
+                if subtitles.shows {
+                    Menu { subtitles } label: { Text("Subtitles · \(subtitles.value)") }
+                }
             }
-        }
-        if audio.shows {
-            Menu { audio } label: { Label(audio.value, systemImage: Symbols.audio) }
-        }
-        if subtitles.shows {
-            Menu { subtitles } label: { Label(subtitles.value, systemImage: Symbols.subtitles) }
+            .lineLimit(1)
+            .focusSection()
         }
     }
 }

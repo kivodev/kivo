@@ -1,7 +1,5 @@
 package query
 
-import "github.com/mmcdole/kivo/internal/catalog"
-
 // similar is the titles like a movie, series or book, for its More like
 // this row: up to 20 titles of its own kind that the Viewer sees and
 // hasn't played, best first. A title scores
@@ -53,10 +51,7 @@ LEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id
 WHERE w.kind = (SELECT k.kind FROM work k WHERE k.id = @work AND k.kind IN ('movie', 'series', 'book'))
   AND NOT w.provisional
   AND `+visible+`
-  AND CASE WHEN w.kind = 'series' THEN EXISTS (
-      SELECT 1 FROM work e WHERE e.root_id = w.id AND e.kind = 'episode'
-        AND EXISTS (SELECT 1 FROM work_library el WHERE el.work_id = e.id AND `+catalog.Granted("el.library_id")+`)
-        AND NOT EXISTS (SELECT 1 FROM user_state eu WHERE eu.user_id = @user AND eu.work_id = e.id AND eu.played))
+  AND CASE WHEN w.kind = 'series' THEN EXISTS (SELECT 1 FROM `+unplayedEpisodes("e.root_id")+`)
     ELSE NOT coalesce(us.played, 0) END
   AND NOT EXISTS (SELECT 1 FROM collection_work mc JOIN collection_work oc ON oc.collection_id = mc.collection_id
     WHERE mc.work_id = @work AND oc.work_id = w.id)

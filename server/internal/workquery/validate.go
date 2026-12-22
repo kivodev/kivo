@@ -32,6 +32,9 @@ func (q Query) Validate() []Problem {
 	if q.Version < 0 || q.Version > queryVersion {
 		v.add("/version", "invalid")
 	}
+	if len(q.LibraryIDs) > maxValues {
+		v.add("/libraryIds", "tooLarge")
+	}
 	if len(q.Kinds) == 0 {
 		v.add("/kinds", "required")
 	}

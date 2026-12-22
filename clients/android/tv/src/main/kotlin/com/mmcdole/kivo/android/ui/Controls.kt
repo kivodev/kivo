@@ -2,10 +2,11 @@ package com.mmcdole.kivo.android.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,24 @@ fun KivoButton(
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = Kivo.space(4), vertical = Kivo.space(2)),
 ) {
+    KivoButton(onClick, modifier, primary, enabled, contentPadding) {
+        if (icon != null) {
+            KivoIconView(icon, size = 20.dp)
+            if (text.isNotEmpty()) Spacer(Modifier.width(Kivo.space(2)))
+        }
+        if (text.isNotEmpty()) Text(text, style = ControlLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun KivoButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues,
+    content: @Composable RowScope.() -> Unit,
+) {
     val colors = Kivo.colors
     Button(
         onClick = onClick,
@@ -70,13 +90,8 @@ fun KivoButton(
         ),
         scale = ButtonDefaults.scale(focusedScale = KivoTokens.Tv.focusScale),
         contentPadding = contentPadding,
-    ) {
-        if (icon != null) {
-            KivoIconView(icon, size = 20.dp)
-            if (text.isNotEmpty()) Spacer(Modifier.width(Kivo.space(2)))
-        }
-        if (text.isNotEmpty()) Text(text, style = ControlLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+        content = content,
+    )
 }
 
 /**
@@ -96,6 +111,7 @@ fun IconButton(
     size: Dp = 44.dp,
     corners: Dp = KivoTokens.Radius.full,
     container: Color = Kivo.colors.surfaceRaised,
+    caption: String? = null,
 ) {
     val colors = Kivo.colors
     Surface(
@@ -114,7 +130,12 @@ fun IconButton(
         scale = ClickableSurfaceDefaults.scale(focusedScale = KivoTokens.Tv.focusScale, focusedDisabledScale = KivoTokens.Tv.focusScale),
         border = ClickableSurfaceDefaults.border(focusedDisabledBorder = focusRing(RoundedCornerShape(KivoTokens.Radius.full))),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { KivoIconView(icon, size = size / 2, contentDescription = label) }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            KivoIconView(icon, size = size / 2, contentDescription = label)
+            if (caption != null) {
+                Text(caption, style = TvType.smallStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+            }
+        }
     }
 }
 

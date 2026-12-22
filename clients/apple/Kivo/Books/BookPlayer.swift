@@ -37,11 +37,11 @@ final class BookPlayer {
     private(set) var hasNext = false
     /// The user's speed for books.
     private(set) var speed: Double = 1
+    /// How much the player lifts quiet speech on this device.
+    private(set) var volumeBoost: VolumeBoost = .off
     /// The sleep timer while it runs, its time left to the second.
     private(set) var sleep: SleepShown?
 
-    @ObservationIgnored private let engine: AVPlayerEngine
-    @ObservationIgnored private let audio: BookAudioOutput
     /// Artwork at the server's address in use.
     @ObservationIgnored private let artwork: () -> ArtworkSource
     @ObservationIgnored private var stateTask: Task<Void, Never>?
@@ -59,11 +59,10 @@ final class BookPlayer {
 
     init(session: KivoSession, artwork: @escaping () -> ArtworkSource) {
         self.artwork = artwork
-        engine = AVPlayerEngine(mediaUrl: { session.mediaUrl(relative: $0) }, subtitleStyle: SubtitleStyle(size: .medium, background: .none))
+        let engine = AVPlayerEngine(mediaUrl: { session.mediaUrl(relative: $0) }, subtitleStyle: SubtitleStyle(size: .medium, background: .none))
         engine.pitchAlgorithm = .spectral
-        audio = BookAudioOutput(player: engine.player)
         nowPlaying = MPNowPlayingSession(players: [engine.player])
-        model = session.playback.bookPlayer(engine: engine, audio: audio)
+        model = session.playback.bookPlayer(engine: engine, audio: BookAudioOutput(engine: engine))
         state = model.state.value
         stateTask = Task { [weak self, model] in
             for await state in model.state {
@@ -100,6 +99,8 @@ final class BookPlayer {
     func seek(chapter index: Int32, offsetMs: Int64) { model.seekInChapter(index: index, offsetMs: offsetMs) }
 
     func setSpeed(_ speed: Double) { model.setSpeed(speed: speed) }
+
+    func setVolumeBoost(_ boost: VolumeBoost) { model.setVolumeBoost(boost: boost) }
 
     func setSleep(_ choice: SleepChoice) { model.setSleep(choice: choice) }
 
@@ -139,6 +140,7 @@ final class BookPlayer {
         update(\.fraction, ((next.progress?.fraction ?? 0) * 1000).rounded() / 1000)
         update(\.hasNext, next.progress?.hasNext == true)
         update(\.speed, next.speed)
+        update(\.volumeBoost, next.volumeBoost)
         update(\.sleep, (next.sleep as? SleepState.Running).map { SleepShown(choice: $0.choice, seconds: ($0.remainingMs + 999) / 1000) })
         if next.workId == nil {
             if wasLoaded { unloaded() }

@@ -18,12 +18,21 @@ describe("Libraries", () => {
     expect(locationOf(router)).toBe(`/libraries/${mockIds.videos}`);
   });
 
-  it("titles a library in the phone layout with its name alone, after Back to the list", async () => {
+  it("keeps sections separate from library switching on phones", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     serveMockApi();
     const { user, router } = renderApp(`/libraries/${mockIds.movies}`);
     const title = await screen.findByRole("heading", { name: "Movies", level: 1 });
-    expect(within(title).queryByRole("button")).not.toBeInTheDocument();
+    const sections = await screen.findByRole("navigation", { name: "Library sections" });
+    await user.click(within(sections).getByRole("button", { name: "Collections" }));
+    expect(await screen.findByText("1 collection")).toBeInTheDocument();
+    await user.click(within(title).getByRole("button", { name: "Movies" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Collections" })).not.toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "All Libraries" })).toHaveAttribute("href", "/libraries");
+    await user.click(within(menu).getByRole("menuitem", { name: "TV Shows" }));
+    expect(await screen.findByRole("heading", { name: "TV Shows", level: 1 })).toBeInTheDocument();
+    expect(locationOf(router)).toBe(`/libraries/${mockIds.shows}`);
     await user.click(within(screen.getByRole("main")).getByRole("link", { name: "Libraries" }));
     expect(await screen.findByRole("heading", { name: "Libraries", level: 1 })).toBeInTheDocument();
     expect(locationOf(router)).toBe("/libraries");

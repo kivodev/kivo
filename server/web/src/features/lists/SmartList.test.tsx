@@ -141,6 +141,16 @@ describe("The smart list builder", () => {
     });
   });
 
+  it("previews the draft without saving it", async () => {
+    serveMockApi();
+    const { user } = renderApp("/lists");
+    const dialog = await openBuilder(user);
+    await user.click(await within(dialog).findByRole("button", { name: "Preview" }));
+    const preview = await screen.findByRole("dialog", { name: "Preview" });
+    await waitFor(() => expect(preview.querySelectorAll("p").length).toBeGreaterThan(0));
+    expect(sent("POST", "/lists")).toHaveLength(0);
+  });
+
   it("searches a person field's values and picks one by name", async () => {
     serveMockApi();
     const { user } = renderApp("/lists");
@@ -150,7 +160,11 @@ describe("The smart list builder", () => {
     await choose(user, within(row).getByRole("button", { name: /Field/ }), "Director");
     await user.click(within(row).getByRole("button", { name: /Director:/ }));
     await user.type(await screen.findByRole("searchbox", { name: "Search" }), "denis");
-    await waitFor(() => expect(sent("GET", "/work-fields/{field}/values").at(-1)?.url.search).toBe("?q=denis"));
+    await waitFor(() => {
+      const params = sent("GET", "/work-fields/{field}/values").at(-1)?.url.searchParams;
+      expect(params?.get("q")).toBe("denis");
+      expect(params?.getAll("kinds")).toEqual(["movie"]);
+    });
     await user.click(await screen.findByRole("checkbox", { name: "Denis Villeneuve" }));
     await user.keyboard("{Escape}");
     expect(await within(row).findByRole("button", { name: "Director: Denis Villeneuve" })).toBeInTheDocument();
@@ -165,7 +179,9 @@ describe("The smart list builder", () => {
     const row = () => dialog.querySelector("[data-part=rule]") as HTMLElement;
     await choose(user, within(row()).getByRole("button", { name: /Field/ }), "Title");
     await user.type(within(row()).getByRole("textbox", { name: "Title" }), "dune");
-    await choose(user, within(dialog).getByRole("button", { name: /Match/ }), "All");
+    await user.click(
+      within(within(dialog).getByRole("group", { name: "Match in group" })).getByRole("button", { name: "All" }),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent("POST", "/lists")).toHaveLength(1));
     expect(sent("POST", "/lists")[0]?.body).toEqual({
@@ -187,20 +203,25 @@ describe("The smart list builder", () => {
     const { user } = renderApp("/lists");
     const dialog = await openBuilder(user);
     await user.click(await within(dialog).findByRole("button", { name: "Add Group" }));
-    expect(within(dialog).getAllByRole("button", { name: /Match/ })).toHaveLength(1);
+    expect(within(dialog).getAllByRole("group", { name: "Match in group" })).toHaveLength(1);
     await user.click(within(dialog).getByRole("button", { name: "Remove rule" }));
-    expect(within(dialog).queryAllByRole("button", { name: /Match/ })).toHaveLength(0);
+    expect(within(dialog).queryAllByRole("group", { name: "Match in group" })).toHaveLength(0);
   });
 
-  it("starts a new group at Match Any, and doesn't let the root's match be picked", async () => {
+  it("changes the root independently of a new group", async () => {
     serveMockApi();
     const { user } = renderApp("/lists");
     const dialog = await openBuilder(user);
-    expect(await within(dialog).findByText("Match All of These")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Match/ })).toBeNull();
+    const root = within(await within(dialog).findByRole("group", { name: "Match" }));
+    expect(root.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(root.getByRole("button", { name: "Any" }));
+    expect(root.getByRole("button", { name: "Any" })).toHaveAttribute("aria-pressed", "true");
     await user.click(within(dialog).getByRole("button", { name: "Add Group" }));
-    expect(within(dialog).getByRole("button", { name: /Match/ })).toHaveTextContent("Any");
-    expect(dialog.querySelectorAll("[data-part=rule]")).toHaveLength(1);
+    const group = within(within(dialog).getByRole("group", { name: "Match in group" }));
+    await user.click(group.getByRole("button", { name: "All" }));
+    expect(root.getByRole("button", { name: "Any" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(dialog).getByRole("button", { name: "Remove group" }));
+    expect(dialog.querySelectorAll("[data-part=rule]")).toHaveLength(0);
   });
 
   it("shows a saved root matching any as it is, its library rule among the rules", async () => {
@@ -218,8 +239,8 @@ describe("The smart list builder", () => {
     const { user } = renderApp(`/lists/${mockIds.sciFi}`);
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Match Any of These")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /^Libraries:/ })).toBeNull();
+    expect(await within(dialog).findByRole("button", { name: "Any", pressed: true })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Libraries:/ })).toBeInTheDocument();
     expect(dialog.querySelectorAll("[data-part=rule]")).toHaveLength(2);
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent("PATCH", `/lists/${mockIds.sciFi}`)).toHaveLength(1));
@@ -310,7 +331,7 @@ describe("The smart list builder", () => {
   });
 
   it("refuses a query of a newer version, saying so", async () => {
-    serveMockApi((api) => savedQuery(api, (q) => Object.assign(q, { version: 2 })));
+    serveMockApi((api) => savedQuery(api, (q) => Object.assign(q, { version: 3 })));
     const { user } = renderApp(`/lists/${mockIds.sciFi}`);
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");

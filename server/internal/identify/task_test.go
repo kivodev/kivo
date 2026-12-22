@@ -50,7 +50,7 @@ func TestTaskDoesEachFolderOnce(t *testing.T) {
 	}
 
 	// A file sent back is found through any file of its folder.
-	e.b.Write(func(ctx context.Context, tx *store.Tx) error { return e.id.Reidentify(ctx, tx, files[1:2]) })
+	e.b.Write(func(ctx context.Context, tx *store.Tx) error { return e.b.Catalog.Reidentify(ctx, tx, files[1:2]) })
 	if err := w.Do(ctx, files[0]); err != nil {
 		t.Fatal(err)
 	}

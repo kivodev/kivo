@@ -586,8 +586,8 @@ func TestBrowseAndDetail(t *testing.T) {
 	if items := ratings["items"].([]any); len(items) != 11 || items[2].(map[string]any)["name"] != "PG-13" || items[2].(map[string]any)["age"] != float64(13) {
 		t.Errorf("content ratings %v", ratings)
 	}
-	if w := e.do("PATCH", "/api/v1/works/"+e.heat.Work.String(), e.adminToken, map[string]any{"contentRating": "PG-14"}); w.Code != http.StatusBadRequest {
-		t.Errorf("an unknown content rating: %d", w.Code)
+	if w := e.do("PATCH", "/api/v1/works/"+e.heat.Work.String(), e.adminToken, map[string]any{"contentRating": "PG-14"}); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"field":"/contentRating"`) {
+		t.Errorf("an unknown content rating: %d %s", w.Code, w.Body)
 	}
 	w = e.do("PATCH", "/api/v1/works/"+e.heat.Work.String(), e.adminToken, map[string]any{"title": "Heat", "contentRating": "R", "genres": []string{"Crime"}})
 	d = decode[map[string]any](t, w)

@@ -130,7 +130,7 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
                 // If an earlier stop is still producing resume data, its callback starts this transfer.
                 return cancelling[request.id] == nil ? .begin : .none
             }
-            if current.request.cellular == request.cellular, current.request.url == request.url { return .none }
+            if current.request.cellular == request.cellular, current.request.url == request.url, current.request.authorization == request.authorization { return .none }
             underway[request.id] = Transfer(task: nil, request: request)
             // A move already on its way begins under this request instead.
             if let task = current.task {
@@ -211,7 +211,7 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             let request = transfer.request
             let session = request.cellular ? cellular : wifi
             let task: URLSessionDownloadTask
-            if let data, let url = URL(string: request.url), let resuming = ResumeData.pointing(data, to: url) {
+            if let data, let url = URL(string: request.url), let resuming = ResumeData.pointing(data, to: url, authorization: request.authorization) {
                 task = session.downloadTask(withResumeData: resuming)
             } else {
                 guard let url = URL(string: request.url) else {

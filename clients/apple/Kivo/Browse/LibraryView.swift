@@ -2,8 +2,6 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Video libraries switch to Collections from the title. Books keep their
-/// section bar for browsing by title, author or series.
 struct LibraryView: View {
     @StateObject private var model: GridModel
     @Environment(ServerModel.self) private var server
@@ -39,33 +37,37 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        if model.library.kind == .audiobooks {
-            content.libraryTitle(model.library.name)
-        } else {
-            content
-                .navigationTitle(title)
-                .toolbarTitleDisplayMode(.inline)
-                .toolbar(removing: .title)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { libraryMenu }
-                        .bareToolbarItem()
-                }
-                .onAppear { SwitchSignposts.titleShown() }
-        }
-    }
-
-    private var title: String {
-        model.state.tab == .collections ? String(localized: "Collections") : model.library.name
+        content
+            .navigationTitle(model.library.name)
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { libraryMenu }
+                    .bareToolbarItem()
+            }
+            .onAppear { SwitchSignposts.titleShown() }
     }
 
     @ViewBuilder private var libraryMenu: some View {
-        let label = Text(title).font(.title2.bold()).lineLimit(1)
-        if model.state.tabsKnown, model.state.tabs.contains(.collections) {
+        let choices = server.libraries.filter { $0.pinned || $0.id == model.library.id }
+        let label = Text(model.library.name).font(.title2.bold()).lineLimit(1)
+        if server.navigation.sidebar || choices.isEmpty {
+            label
+        } else {
             Menu {
-                Picker(model.library.name, selection: Binding(get: { model.state.tab }, set: { model.choose(tab: $0) })) {
-                    ForEach(model.sections) { section in
-                        Text(section.label).tag(section.tab)
+                Picker("Libraries", selection: Binding(get: { model.library.id }, set: { id in
+                    if id != model.library.id, let library = choices.first(where: { $0.id == id }) {
+                        server.navigation.show(library)
                     }
+                })) {
+                    ForEach(choices, id: \.id) { library in
+                        Text(library.name).tag(library.id)
+                    }
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Button("All Libraries", systemImage: "square.grid.2x2") {
+                    server.navigation.showAllLibraries()
                 }
             } label: {
                 HStack(spacing: KivoTokens.spacing) {
@@ -75,8 +77,7 @@ struct LibraryView: View {
                 .foregroundStyle(palette.text)
                 .tapTarget()
             }
-        } else {
-            label
+            .accessibilityIdentifier("library-switch")
         }
     }
 
@@ -160,39 +161,45 @@ struct LibraryView: View {
 
     // MARK: Header
 
-    /// The section chips and the filters that are on, under the title. They
+    /// The sections and the filters that are on, under the title. They
     /// come from what the device knows of the library, so they're there
     /// from the first frame, before the grid.
     @ViewBuilder private var header: some View {
-        if model.library.kind == .audiobooks, model.state.tabsKnown, model.sections.count > 1 {
-            ChipBar(model.sections.map { Chip(id: $0.id, label: $0.label, selected: $0.tab == model.state.tab) }) { chip in
-                model.choose(tab: model.sections.first { $0.id == chip.id }?.tab ?? .titles)
+        if model.state.tabsKnown, model.sections.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 22) {
+                    ForEach(model.sections) { section in
+                        let selected = section.tab == model.state.tab
+                        Button {
+                            model.choose(tab: section.tab)
+                        } label: {
+                            Text(section.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(selected ? palette.text : palette.textMuted)
+                                .frame(minHeight: 44)
+                                .overlay(alignment: .bottom) {
+                                    if selected { Capsule().fill(palette.accent).frame(height: 3) }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 16)
             }
         }
-        let unwatched = model.state.filters.played == .unplayed
         if model.state.tab == .titles {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
                     SortMenu(sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
-                    if model.state.offer.contains(where: { $0.kind == .watchStatus }) {
-                        Button(model.label(played: .unplayed)) {
-                            let current = model.state.filters
-                            model.choose(unwatched ? current.clearing(group: .watchStatus) : current.choosing(filter: GridFilter.Played(state: .unplayed)))
-                        }
-                        .tint(unwatched ? palette.accent : palette.text)
-                        .accessibilityAddTraits(unwatched ? .isSelected : [])
-                    }
                 }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(palette.text)
+                .browseControls(tint: palette.text)
                 .padding(.horizontal, 16)
-                .frame(minHeight: 44)
             }
         }
-        let filters = model.state.activeFilters.filter { !(unwatched && $0 is GridFilter.Played) }
+        let filters = model.state.activeFilters
         if !filters.isEmpty {
             ActiveFilterBar(filters: filters, label: model.chipLabel) { model.toggle($0) }
         }
@@ -252,22 +259,17 @@ struct LibraryView: View {
         }
     }
 
-    /// The grid's skeleton, in its layout: the chips while it isn't known
-    /// whether the library has collections, the count line, and a screenful
-    /// of cards in the grid's columns.
     private func skeleton(_ layout: GridLayout, height: CGFloat) -> some View {
         let rows = Int((height / (layout.cardWidth / model.style.aspect + layout.rowSpacing)).rounded(.up))
         return VStack(alignment: .leading, spacing: 0) {
-            if model.library.kind == .audiobooks, !model.state.tabsKnown {
-                SkeletonChipBar(labels: model.sections.map(\.label) + [String(localized: "Collections")])
-                    .padding(.bottom, KivoTokens.spacing * 2.5)
-            }
-            ZStack(alignment: .leading) {
-                countLine
-                Text(verbatim: " ").font(.footnote).skeletonLine(width: 110)
-            }
-            .padding(.horizontal, KivoTokens.spacing * 4)
+            if wide || model.state.tab != .titles {
+                ZStack(alignment: .leading) {
+                    countLine
+                    Text(verbatim: " ").font(.footnote).skeletonLine(width: 110)
+                }
+                .padding(.horizontal, KivoTokens.spacing * 4)
                 .padding(.bottom, KivoTokens.spacing)
+            }
             LazyVGrid(columns: layout.columns, alignment: .leading, spacing: layout.rowSpacing) {
                 ForEach(0..<(layout.columns.count * max(rows, 1)), id: \.self) { _ in
                     SkeletonCard(style: model.style, width: layout.cardWidth, caption: layout.caption, person: model.state.tab == .authors)

@@ -3,7 +3,6 @@ package mediaplan
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -287,7 +286,7 @@ func (s *Planner) buildSource(ctx context.Context, first catalog.File, req Reque
 	src := delivery.Source{Container: first.Probe.Container, Ext: strings.ToLower(filepath.Ext(first.RelPath)), Bitrate: first.Probe.Bitrate}
 
 	for _, t := range first.Tracks {
-		mt := probed(t)
+		mt := t.Media()
 		if mt.Kind == media.Video && !mt.AttachedPicture || mt.Kind == media.Audio {
 			src.Tracks = append(src.Tracks, delivery.SourceTrack{ID: t.ID, Track: mt})
 		}
@@ -429,14 +428,4 @@ func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
 	}
 	spec.MuxedAudio = c.input.Caps.Stream.MuxedAudio
 	return spec, nil
-}
-
-// probed returns a stored track as the probe described it.
-func probed(t catalog.Track) media.Track {
-	var mt media.Track
-	if err := json.Unmarshal(t.Info, &mt); err != nil {
-		mt = media.Track{Kind: media.TrackKind(t.Type), Codec: media.Codec(t.Codec)}
-	}
-	mt.Index = t.Index
-	return mt
 }

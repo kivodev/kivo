@@ -62,6 +62,7 @@ import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
 import watch.kivo.player.core.kivoJson
+import watch.kivo.player.core.server.SignedInUser
 import watch.kivo.player.core.player.FakeEngine
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.Autoplay
@@ -69,6 +70,7 @@ import watch.kivo.player.core.player.UpNextPhase
 import watch.kivo.player.core.problem
 import watch.kivo.player.core.proofOf
 import watch.kivo.player.core.settings.Quality
+import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
@@ -211,7 +213,12 @@ internal class TestDevice(withDownloads: Boolean, appVersion: String = "1.0") : 
     /** Holds a session token for [serverId] and the server's key, as an app signed in before does. */
     fun signedInTo(serverId: String, token: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("token-$serverId".toByteArray())) {
         secureStore.values["kivo.token.$serverId"] = token
-        runBlocking { preferences.edit { it[stringPreferencesKey("kivo.serverKey.$serverId")] = SERVER_KEY.encoded } }
+        runBlocking {
+            preferences.edit {
+                it[stringPreferencesKey("kivo.serverKey.$serverId")] = SERVER_KEY.encoded
+                if (downloads != null) it[stringPreferencesKey("kivo.user.$serverId")] = kivoJson.encodeToString(SignedInUser.serializer(), SignedInUser(anna))
+            }
+        }
     }
 }
 
@@ -641,15 +648,15 @@ class KivoSessionTest {
     }
 
     @Test
-    fun aSessionClosedAsItSignsOutStillDeletesItsDownloadsAndOneLeftSignedInKeepsThem() = runTest {
+    fun signingOutKeepsPendingOfflineProgress() = runTest {
         val h = Harness(this, withDownloads = true)
         h.servers.server("a.test", info("a"))
         h.servers.server("b.test", info("b"))
         h.device.signedInTo("a")
         h.device.signedInTo("b")
         val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
-        store.checked("a", 1, 2)
-        store.checked("b", 1, 3)
+        store.record("a", "u", "w", "v", 1, 2)
+        store.record("b", "u", "w", "v", 1, 2)
         val a = h.core.restore(SavedServer("a", "a", listOf("http://a.test")))
 
         a.close()
@@ -658,8 +665,8 @@ class KivoSessionTest {
         b.close()
         testScheduler.runCurrent()
 
-        assertNotNull(store.serverCheck("a").executeAsOneOrNull(), "leaving a server signed in keeps its downloads")
-        assertNull(store.serverCheck("b").executeAsOneOrNull())
+        assertEquals(1, store.outbox("a", "u").executeAsList().size)
+        assertEquals(1, store.outbox("b", "u").executeAsList().size)
     }
 
     @Test
@@ -741,6 +748,22 @@ class KivoSessionTest {
     }
 
     @Test
+    fun onlyTurningOffDirectPlayAsksTheServerToSkipTheOriginalFile() = runTest {
+        val h = Harness(this)
+        h.device.signedInTo("server-1")
+        val session = h.core.restore(home)
+        val choice = PlayChoice("w1")
+        val player = session.playback.videoPlayer(FakeEngine(), choice, hideControlsAfterMs = 3_000)
+
+        assertNull(player.request(choice).settings()?.directPlay)
+        h.core.setAllowDirectPlay(false)
+        assertEquals(false, player.request(choice).settings()?.directPlay)
+        h.core.setAllowDirectPlay(true)
+        assertNull(player.request(choice).settings()?.directPlay)
+        player.dispose()
+    }
+
+    @Test
     fun aPlayWithoutTheLadderGoesBySettingsAsTheyAre() = runTest {
         val h = Harness(this)
         h.device.signedInTo("server-1")
@@ -757,6 +780,34 @@ class KivoSessionTest {
         assertEquals(QualityRequest("limit", maxBitrateBps = 3_000_000), request.remoteQuality)
         assertFalse(request.dialogueBoost)
         player.dispose()
+    }
+
+    @Test
+    fun bookVolumeBoostFollowsThisDeviceUntilTheSessionCloses() = runTest {
+        val h = Harness(this)
+        h.device.signedInTo("server-1")
+        h.core.setBookVolumeBoost(VolumeBoost.Medium)
+        val session = h.core.restore(home)
+        val audio = FakeAudio()
+        val player = session.playback.bookPlayer(FakeEngine(), audio)
+        testScheduler.runCurrent()
+        assertEquals(VolumeBoost.Medium, audio.boosts.last())
+
+        player.setVolumeBoost(VolumeBoost.High)
+        testScheduler.runCurrent()
+        assertEquals(VolumeBoost.High, h.core.settings.first().bookVolumeBoost)
+        assertEquals(VolumeBoost.High, audio.boosts.last())
+
+        h.core.setBookVolumeBoost(VolumeBoost.Low)
+        testScheduler.runCurrent()
+        player.stop()
+        assertEquals(VolumeBoost.Low, player.state.value.volumeBoost)
+        assertEquals(VolumeBoost.Low, audio.boosts.last())
+
+        session.close()
+        h.core.setBookVolumeBoost(VolumeBoost.Off)
+        testScheduler.runCurrent()
+        assertEquals(VolumeBoost.Low, audio.boosts.last())
     }
 
     @Test

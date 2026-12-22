@@ -561,6 +561,61 @@ func TestQueryKindsAreTheEnginesOwn(t *testing.T) {
 	}
 }
 
+func TestSmartListLibraryScope(t *testing.T) {
+	h := newHousehold(t)
+	choices, err := h.q.FieldValues(t.Context(), h.admin, "library", id.ID{}, "", nil, catalog.KindMovie)
+	if err != nil || len(choices) != 3 || choices[0].Value != h.movies.String() || choices[1].Value != h.uhd.String() || choices[2].Value != h.private.String() {
+		t.Fatalf("expected Movies, Movies 4K and Private, got %v, %v", choices, err)
+	}
+	q := workquery.Query{Kinds: []catalog.WorkKind{catalog.KindMovie}, Where: &workquery.RuleGroup{
+		Match: "any", Rules: []workquery.Rule{
+			{Field: "title", Op: "contains", Values: []string{"Dune"}},
+			{Field: "title", Op: "contains", Values: []string{"Blade Runner"}},
+		},
+	}}
+	if got := h.runQuery(h.admin, q).Total; got < 2 {
+		t.Fatalf("expected both titles, got %d", got)
+	}
+	q.LibraryIDs = []id.ID{h.uhd}
+	if got := h.runQuery(h.admin, q).Total; got != 1 {
+		t.Errorf("expected only Blade Runner in Movies 4K, got %d", got)
+	}
+	if got := h.runQuery(h.friend, q).Total; got != 0 {
+		t.Errorf("inaccessible library returned %d works", got)
+	}
+}
+
+func TestSmartListTags(t *testing.T) {
+	h := newHousehold(t)
+	h.metadata(h.dune.Work, catalog.WorkMetadata{Tags: []string{"christmas", "Été"}})
+	h.metadata(h.leviathan, catalog.WorkMetadata{Tags: []string{"Christmas", "Book only"}})
+	for _, kind := range []catalog.WorkKind{catalog.KindMovie, catalog.KindBook} {
+		got, err := h.q.FieldValues(t.Context(), h.admin, "tag", id.ID{}, "christ", nil, kind)
+		want := "christmas"
+		if kind == catalog.KindBook {
+			want = "Christmas"
+		}
+		if err != nil || len(got) != 1 || got[0].Name != want || got[0].Value != "christmas" {
+			t.Errorf("%s: %v %v", kind, got, err)
+		}
+	}
+	got, err := h.q.FieldValues(t.Context(), h.admin, "tag", id.ID{}, "christ", nil)
+	if err != nil || len(got) != 1 {
+		t.Errorf("expected one suggestion, got %v %v", got, err)
+	}
+	for _, rule := range []workquery.Rule{
+		{Field: "tag", Op: "anyOf", Values: []string{"Christmas"}},
+		{Field: "tag", Op: "allOf", Values: []string{"CHRISTMAS", "christmas", "été"}},
+	} {
+		if got := ids(h.runQuery(h.admin, movies(rule)).Items); !slices.Equal(got, []id.ID{h.dune.Work}) {
+			t.Errorf("%v matched %v", rule, got)
+		}
+	}
+	if slices.Contains(ids(h.runQuery(h.admin, movies(workquery.Rule{Field: "tag", Op: "noneOf", Values: []string{"Christmas"}})).Items), h.dune.Work) {
+		t.Error("negative tag missed case variant")
+	}
+}
+
 func TestQuerySemantics(t *testing.T) {
 	h := newHousehold(t)
 	h.watch()

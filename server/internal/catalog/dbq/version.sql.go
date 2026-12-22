@@ -47,12 +47,20 @@ func (q *Queries) Ancestors(ctx context.Context, ids string) ([]id.ID, error) {
 }
 
 const clearParts = `-- name: ClearParts :exec
-UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+UPDATE media_file SET version_id = NULL, part = NULL,
+  identified = CASE WHEN id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+    THEN identified ELSE NULL END
+WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(?2 AS TEXT) AS ids), json_each(ids))
 `
 
-// Files leave their versions before the versions are deleted.
-func (q *Queries) ClearParts(ctx context.Context, ids string) error {
-	_, err := q.db.ExecContext(ctx, clearParts, ids)
+type ClearPartsParams struct {
+	Retained string
+	Versions string
+}
+
+// Only files going directly into the replacement version stay identified.
+func (q *Queries) ClearParts(ctx context.Context, arg ClearPartsParams) error {
+	_, err := q.db.ExecContext(ctx, clearParts, arg.Retained, arg.Versions)
 	return err
 }
 

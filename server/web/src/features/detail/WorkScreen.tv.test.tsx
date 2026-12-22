@@ -11,15 +11,15 @@ const press = (key: string) => {
   fireEvent.keyUp(document.activeElement ?? window, { key });
 };
 
-// jsdom lays nothing out, so the hero's buttons sit in a row and the
+// jsdom lays nothing out, so the hero's buttons sit in two rows and the
 // season strip and episodes below, by focus key.
 function layOut() {
   const places: Record<string, [number, number, number, number]> = {
-    play: [250, 400, 250, 70],
-    restart: [520, 400, 70, 70],
-    "my-list": [600, 400, 70, 70],
-    played: [680, 400, 70, 70],
-    more: [760, 400, 70, 70],
+    play: [250, 400, 180, 70],
+    restart: [450, 400, 70, 70],
+    "my-list": [250, 490, 110, 70],
+    played: [370, 490, 80, 70],
+    more: [460, 490, 80, 70],
   };
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const el = this as HTMLElement;
@@ -36,14 +36,15 @@ describe("Detail page on TV", () => {
     stopTv();
   });
 
-  it("focuses Play first, and Right reaches the My List and watched buttons and the menu", async () => {
+  it("focuses Play first, and Down reaches the My List and watched buttons and the menu", async () => {
     serveMockApi();
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
-    press("ArrowRight");
+    press("ArrowDown");
     await waitFor(() => expect(focused()).toBe("my-list"));
     press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("played"));
+    expect(screen.getByRole("button", { name: "Mark as unwatched" })).toHaveTextContent(/^Watched$/);
     press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("more"));
   });
@@ -53,7 +54,7 @@ describe("Detail page on TV", () => {
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
     for (const key of ["my-list", "played", "more"]) {
-      press("ArrowRight");
+      press(key === "my-list" ? "ArrowDown" : "ArrowRight");
       await waitFor(() => expect(focused()).toBe(key));
     }
     press("Enter");
@@ -77,9 +78,10 @@ describe("Detail page on TV", () => {
     expect(screen.queryByText("YouTube ↗")).not.toBeInTheDocument();
     press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("restart"));
-    press("ArrowRight");
+    expect(document.activeElement).toHaveTextContent("Restart");
+    press("ArrowDown");
     await waitFor(() => expect(focused()).toBe("my-list"));
-    press("ArrowLeft");
+    press("ArrowUp");
     await waitFor(() => expect(focused()).toBe("restart"));
     press("Enter");
     await waitFor(() => expect(router.state.location.pathname).toBe(`/watch/${mockIds.dunePartTwo}`));

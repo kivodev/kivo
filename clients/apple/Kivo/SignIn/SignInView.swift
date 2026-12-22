@@ -13,6 +13,8 @@ struct SignInView: View {
     @Environment(\.kivoPalette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: SignInModel?
+    @State private var storage: DownloadStorage?
+    @State private var clearDevice = false
     let saved: SavedServer?
 
     var body: some View {
@@ -35,9 +37,20 @@ struct SignInView: View {
                     .frame(maxWidth: .infinity)
                     .background(palette.bg)
                     .navigationTitle(String(localized: "Sign in"))
+                    .toolbar {
+                        if let storage, storage.hasDownloads || storage.hasOtherDownloads {
+                            Menu {
+                                Button("Clear all downloads on this device", role: .destructive) { clearDevice = true }
+                            } label: {
+                                Label("More", systemImage: "ellipsis")
+                            }
+                            .modifier(ClearDownloadsDialog(presented: $clearDevice, storage: storage, refresh: refreshStorage))
+                        }
+                    }
                 }
             }
         }
+        .task { await refreshStorage() }
         .task {
             if model == nil { model = SignInModel(app: app, saved: saved) }
             await model?.discover()
@@ -47,6 +60,10 @@ struct SignInView: View {
             Task { await model.refreshDiscovery() }
         }
         .onDisappear { model?.stopDiscovering() }
+    }
+
+    private func refreshStorage() async {
+        storage = try? await app.core.downloadStorage()
     }
 }
 

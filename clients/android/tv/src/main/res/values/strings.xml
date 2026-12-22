@@ -51,6 +51,7 @@
     <string name="list_nothing_matches">Nothing matches these rules.</string>
     <string name="list_rules_broken">These rules no longer work.</string>
     <string name="lists_empty_sentence">Add something to Watchlist from its page.</string>
+    <string name="watchlist">Watchlist</string>
     <string name="add_to_my_list">Add to Watchlist</string>
     <string name="remove_from_my_list">Remove from Watchlist</string>
     <string name="remove_from_list">Remove from %1$s</string>
@@ -104,7 +105,7 @@
     <string name="sort_short_rating">Top rated</string>
     <string name="sort_short_runtime">Shortest</string>
     <string name="sort_short_last_played">Recently played</string>
-    <string name="section_videos">Videos</string>
+    <string name="section_titles">Titles</string>
     <plurals name="count_movies">
         <item quantity="one">%1$s movie</item>
         <item quantity="other">%1$s movies</item>
@@ -125,7 +126,7 @@
     <string name="played_state">Watch status</string>
     <string name="any">Any</string>
     <string name="unplayed">Unwatched</string>
-    <string name="filter_in_progress">In progress</string>
+    <string name="in_progress">In progress</string>
     <string name="played">Watched</string>
     <string name="lists">Lists</string>
     <string name="decade">Decade</string>
@@ -150,6 +151,8 @@
     <string name="play">Play</string>
     <string name="resume">Resume</string>
     <string name="ends_at">Ends at %1$s</string>
+    <string name="restart">Restart</string>
+    <string name="watched">Watched</string>
     <string name="play_from_beginning">Play from beginning</string>
     <string name="file_missing">This file is missing</string>
     <string name="remove_from_continue_watching">Remove from Continue Watching</string>
@@ -172,7 +175,6 @@
     <!-- At the end of a description that doesn't fit: OK opens the full text. -->
     <string name="more">More</string>
     <!-- A picker among the episode page's buttons: "Audio: English 5.1". -->
-    <string name="picker_value">%1$s: %2$s</string>
     <string name="off">Off</string>
     <!-- Subtitle search: the row under Subtitles that opens it, the panel's title, its rows' flag and its states. -->
     <string name="search_subtitles">Search subtitles…</string>

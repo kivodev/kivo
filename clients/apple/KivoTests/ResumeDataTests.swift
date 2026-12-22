@@ -35,16 +35,17 @@ final class ResumeDataTests: XCTestCase {
         let data = try XCTUnwrap(stopped, "the home server's answer can be resumed")
         XCTAssertEqual(ResumeData.url(of: data), homeFile)
 
-        let pointed = try XCTUnwrap(ResumeData.pointing(data, to: awayFile))
+        let pointed = try XCTUnwrap(ResumeData.pointing(data, to: awayFile, authorization: "Bearer tok"))
 
         XCTAssertEqual(ResumeData.url(of: pointed), awayFile)
         let requests = ResumeData.requests(of: pointed)
         XCTAssertEqual(requests.count, 2, "the original and current requests")
         XCTAssertEqual(requests.map(\.url), [awayFile, awayFile])
         XCTAssertEqual(requests.map { $0.value(forHTTPHeaderField: "Authorization") }, ["Bearer tok", "Bearer tok"])
-        XCTAssertEqual(ResumeData.pointing(pointed, to: awayFile), pointed, "already there, it's as it was")
+        let renewed = try XCTUnwrap(ResumeData.pointing(pointed, to: awayFile, authorization: "Bearer fresh"))
+        XCTAssertEqual(ResumeData.requests(of: renewed).map { $0.value(forHTTPHeaderField: "Authorization") }, ["Bearer fresh", "Bearer fresh"])
 
-        let (location, response) = try await session.download(resumeFrom: pointed)
+        let (location, response) = try await session.download(resumeFrom: renewed)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 206)
         XCTAssertEqual(try Data(contentsOf: location), body)
         XCTAssertEqual(away.ranges, ["bytes=1000000-"], "the rest only, from the new address")
@@ -53,9 +54,9 @@ final class ResumeDataTests: XCTestCase {
 
     func testResumeDataItCantReadStartsOver() throws {
         let url = try XCTUnwrap(URL(string: "http://192.168.1.20:8484/api/v1/downloads/d1/files/0"))
-        XCTAssertNil(ResumeData.pointing(Data("not resume data".utf8), to: url))
+        XCTAssertNil(ResumeData.pointing(Data("not resume data".utf8), to: url, authorization: nil))
         let plist = try PropertyListSerialization.data(fromPropertyList: ["NSURLSessionDownloadURL": "http://elsewhere/x"], format: .binary, options: 0)
-        XCTAssertNil(ResumeData.pointing(plist, to: url), "without its requests")
+        XCTAssertNil(ResumeData.pointing(plist, to: url, authorization: nil), "without its requests")
     }
 }
 

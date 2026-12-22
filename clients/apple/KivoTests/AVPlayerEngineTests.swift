@@ -198,6 +198,27 @@ final class AVPlayerEngineTests: XCTestCase {
         try await until("new play retries") { attempts == 2 }
     }
 
+    func testAudioMixAppliesAndRefreshesLive() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        defer { engine.unload() }
+        let audio = BookAudioOutput(engine: engine)
+
+        let events = Events()
+        engine.load(play: Self.play("p1", url: url.absoluteString), events: events)
+        try await until("file ready", seconds: 60) { events.readyCount == 1 }
+        XCTAssertNil(engine.player.currentItem?.audioMix)
+
+        audio.setVolumeBoost(boost: .high)
+        try await until("audio mix attached") { engine.player.currentItem?.audioMix != nil }
+
+        let mix = engine.player.currentItem?.audioMix
+        audio.setVolumeBoost(boost: .low)
+        XCTAssertTrue(engine.player.currentItem?.audioMix === mix)
+        audio.setVolumeBoost(boost: .off)
+        try await until("audio mix detached") { engine.player.currentItem?.audioMix == nil }
+    }
+
     private func selected(_ characteristic: AVMediaCharacteristic, in engine: AVPlayerEngine) async -> AVMediaSelectionOption? {
         guard let item = engine.player.currentItem,
               let group = try? await item.asset.loadMediaSelectionGroup(for: characteristic)

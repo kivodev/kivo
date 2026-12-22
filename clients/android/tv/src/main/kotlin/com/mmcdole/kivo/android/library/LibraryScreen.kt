@@ -329,13 +329,7 @@ private fun Header(
             Text(library?.name.orEmpty(), style = TvType.title, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sections) {
                 Row(Modifier.padding(top = 13.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val titles = stringResource(
-                        when (library?.kind) {
-                            LibraryKind.Movies -> R.string.results_movies
-                            LibraryKind.Shows -> R.string.results_shows
-                            else -> R.string.section_videos
-                        },
-                    )
+                    val titles = stringResource(R.string.section_titles)
                     SectionTab(titles, state.tab == LibraryTab.Titles, { model.choose { choose(LibraryTab.Titles) } }, tabs.testTag("section:titles"))
                     SectionTab(
                         stringResource(R.string.collections),
@@ -547,7 +541,7 @@ private fun filterLabel(filter: GridFilter): String = when (filter) {
     is GridFilter.Played -> stringResource(
         when (filter.state) {
             WorkPlayState.Unplayed -> R.string.unplayed
-            WorkPlayState.InProgress -> R.string.filter_in_progress
+            WorkPlayState.InProgress -> R.string.in_progress
             WorkPlayState.Played -> R.string.played
         },
     )

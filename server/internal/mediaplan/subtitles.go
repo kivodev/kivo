@@ -103,7 +103,7 @@ func (s *Planner) styledOf(ctx context.Context, f catalog.File) styled {
 	}
 	ex, ok, err := s.deps.Subtitles.ExtractedAt(f.ID, f.Generation)
 	if err != nil {
-		slog.WarnContext(ctx, "playback: styled subtitles", "file", f.ID, "err", err)
+		slog.WarnContext(ctx, "mediaplan: styled subtitles", "file", f.ID, "err", err)
 		return styled{}
 	}
 	return styled{Extracted: ex, ok: ok}
@@ -147,7 +147,7 @@ func (s *Planner) burnIn(ctx context.Context, c *Plan, t delivery.TrackDecision)
 	if !formatOf(src.Codec).Text() {
 		ref := &media.SubtitleRef{Track: t.Index}
 		if st, ok := embeddedSubtitle(f, t.Track); ok {
-			mt := probed(st)
+			mt := st.Media()
 			ref.Width, ref.Height = mt.Width, mt.Height
 		}
 		return ref, nil, nil
@@ -172,7 +172,7 @@ func (s *Planner) burnIn(ctx context.Context, c *Plan, t delivery.TrackDecision)
 func (s *Planner) extracted(ctx context.Context, f catalog.File, track int, format media.SubtitleFormat) (string, bool) {
 	p, ok, err := s.deps.Subtitles.SubtitleAt(f.ID, f.Generation, track, format)
 	if err != nil {
-		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "track", track, "err", err)
+		slog.WarnContext(ctx, "mediaplan: subtitle extraction", "file", f.ID, "track", track, "err", err)
 		return "", false
 	}
 	return p, ok
@@ -308,7 +308,7 @@ func (s *Planner) SubtitleFile(ctx context.Context, f catalog.File, name string)
 	// A request can arrive long after planning. Check the current generation.
 	p, ok, err := s.deps.Subtitles.Subtitle(ctx, f.ID, t.Index, format)
 	if err != nil {
-		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "track", t.Index, "err", err)
+		slog.WarnContext(ctx, "mediaplan: subtitle extraction", "file", f.ID, "track", t.Index, "err", err)
 	}
 	if !ok {
 		return Media{}, ErrNotReady
@@ -383,7 +383,7 @@ func (s *Planner) PrepareSubtitles(ctx context.Context, c *Plan) error {
 func (s *Planner) extractedAll(ctx context.Context, f catalog.File) bool {
 	_, ok, err := s.deps.Subtitles.ExtractedAt(f.ID, f.Generation)
 	if err != nil {
-		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "err", err)
+		slog.WarnContext(ctx, "mediaplan: subtitle extraction", "file", f.ID, "err", err)
 	}
 	return ok
 }

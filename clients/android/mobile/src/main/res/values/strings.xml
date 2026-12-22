@@ -76,6 +76,8 @@
     <string name="mobile_more_libraries">More libraries</string>
     <string name="mobile_no_libraries">No libraries</string>
     <string name="mobile_no_libraries_sentence">Libraries you can see appear here.</string>
+    <string name="mobile_tab_titles">Titles</string>
+    <string name="mobile_all_libraries">All Libraries</string>
     <string name="mobile_tab_movies">Movies</string>
     <string name="mobile_tab_shows">Shows</string>
     <string name="mobile_tab_videos">Videos</string>
@@ -91,6 +93,7 @@
     <string name="mobile_show">Show</string>
     <string name="mobile_filters">Filters</string>
     <string name="mobile_clear">Clear</string>
+    <string name="mobile_listening_status">Listening status</string>
     <string name="mobile_watch_status">Watch status</string>
     <string name="mobile_decade">Decade</string>
     <string name="mobile_decade_label">%1$ds</string>
@@ -287,6 +290,10 @@
     <string name="mobile_stop_listening">Stop listening</string>
     <string name="mobile_go_to_book">Go to book</string>
     <string name="mobile_read_by">read by %1$s</string>
+    <string name="mobile_volume_boost">Volume boost</string>
+    <string name="mobile_volume_boost_low">Low</string>
+    <string name="mobile_volume_boost_medium">Medium</string>
+    <string name="mobile_volume_boost_high">High</string>
 
     <!-- Search -->
     <string name="mobile_search_hint">Movies, shows, episodes, people</string>
@@ -328,8 +335,11 @@
     <string name="mobile_smart_nothing_matches">Nothing matches these rules yet.</string>
     <string name="mobile_smart_count_rules">%1$s. %2$s</string>
     <string name="mobile_smart_libraries">Libraries</string>
-    <string name="mobile_smart_match_all">Match All of These</string>
-    <string name="mobile_smart_match_any">Match Any of These</string>
+    <string name="mobile_smart_match_all">All</string>
+    <string name="mobile_smart_match_any">Any</string>
+    <string name="mobile_smart_mode">Match</string>
+    <string name="mobile_smart_preview">Preview</string>
+    <string name="mobile_smart_remove_rule">Remove rule</string>
     <string name="mobile_smart_add_rule">Add Rule</string>
     <string name="mobile_smart_add_group">Add Group</string>
     <string name="mobile_smart_remove_group">Remove Group</string>
@@ -451,10 +461,6 @@
         <item quantity="one">%1$,d episode · %2$s</item>
         <item quantity="other">%1$,d episodes · %2$s</item>
     </plurals>
-    <plurals name="mobile_downloads_removed">
-        <item quantity="one">%1$,d download removed: no longer available.</item>
-        <item quantity="other">%1$,d downloads removed: no longer available.</item>
-    </plurals>
     <plurals name="mobile_delete_episodes">
         <item quantity="one">Delete %1$,d episode (%2$s)?</item>
         <item quantity="other">Delete %1$,d episodes (%2$s)?</item>
@@ -508,6 +514,7 @@
     <string name="mobile_settings">Settings</string>
     <string name="mobile_change_server">Change server</string>
     <string name="mobile_sign_out">Sign out</string>
+    <string name="mobile_sign_out_downloads">Downloads stay on this device. Sign back in with this account to use them.</string>
     <string name="mobile_sign_out_title">Sign out of this device?</string>
     <string name="mobile_cancel">Cancel</string>
     <string name="mobile_about">About</string>
@@ -548,7 +555,10 @@
     <string name="mobile_max_channels_note">Audio with more channels is mixed down on the server.</string>
     <string name="mobile_auto">Auto</string>
     <string name="mobile_stereo">Stereo</string>
-    <string name="mobile_dialogue_boost_note">Makes speech clearer and evens out loud scenes, playing some audio as AAC.</string>
+    <string name="mobile_dialogue_boost_note">Makes speech clearer and evens out loud scenes in movies and shows. Some audio plays as AAC.</string>
+    <string name="mobile_audio_output">Output</string>
+    <string name="mobile_audiobooks">Audiobooks</string>
+    <string name="mobile_book_volume_boost_note">Makes quiet passages louder and evens out audiobook volume on this device.</string>
     <string name="mobile_show_subtitles">Show subtitles</string>
     <string name="mobile_subtitles_forced">Only forced</string>
     <string name="mobile_subtitles_smart">Foreign audio only</string>
@@ -570,9 +580,17 @@
     <string name="mobile_download_quality">Quality</string>
     <string name="mobile_cellular_downloads">Allow mobile data downloads</string>
     <string name="mobile_cellular_downloads_note">Otherwise downloads wait for Wi-Fi.</string>
-    <string name="mobile_storage_used">Storage used</string>
-    <string name="mobile_delete_all_downloads">Delete all downloads</string>
-    <string name="mobile_delete_all_downloads_title">Delete all downloads on this phone?</string>
+    <string name="mobile_download_storage">Storage</string>
+    <string name="mobile_your_downloads">Your downloads</string>
+    <string name="mobile_other_accounts">Other accounts</string>
+    <string name="mobile_available_space">Available space</string>
+    <string name="mobile_remove_mine">Remove my downloads</string>
+    <string name="mobile_remove_mine_title">Remove my downloads?</string>
+    <string name="mobile_remove_mine_detail">This removes only your downloads from this device and frees %1$s.</string>
+    <string name="mobile_clear_device">Clear all downloads on this device</string>
+    <string name="mobile_clear_all">Clear all downloads</string>
+    <string name="mobile_clear_all_title">Clear all downloads?</string>
+    <string name="mobile_clear_all_detail">This removes downloads for every account on this device and frees %1$s.</string>
     <string name="mobile_settings_home_section">Home</string>
     <string name="mobile_reset_home">Reset Home</string>
     <string name="mobile_move_up">Move up</string>

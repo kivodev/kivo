@@ -637,7 +637,7 @@ namespace KivoApi
     end function
 
     ' List a field's values: GET /api/v1/work-fields/{field}/values.
-    ' Query: q, libraryId, ids.
+    ' Query: q, kinds, libraryId, ids.
     function listWorkFieldValues(field as string, query = invalid as KivoApi.ListWorkFieldValuesQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/work-fields/" + KivoApi.pathEscape(field) + "/values", query: query, body: invalid, contentType: invalid, auth: true }
     end function

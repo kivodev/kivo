@@ -128,9 +128,12 @@ export function formatBitrate(bps: number): string {
 }
 
 /** An episode's place, such as "S3 · E4", or "S1 · E1 to E2" for a file holding several. */
-export function formatEpisodeCode(episode: { seasonNumber: number; number: number; endNumber?: number }): string {
+export function formatEpisodeCode(
+  episode: { seasonNumber: number; number: number; endNumber?: number },
+  style: "normal" | "compact" = "normal",
+): string {
   const { seasonNumber, number, endNumber } = episode;
-  const words = display.episodeCode;
+  const words = style === "compact" ? display.compactEpisodeCode : display.episodeCode;
   const place = { season: String(seasonNumber), episode: String(number) };
   return endNumber !== undefined && endNumber !== number
     ? fill(words.range, { ...place, end: String(endNumber) })

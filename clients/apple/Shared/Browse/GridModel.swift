@@ -70,12 +70,7 @@ final class GridModel: ObservableObject {
         state.tabs.map { tab in
             let label = switch tab {
             case .titles:
-                switch library.kind {
-                case .movies: String(localized: "Movies")
-                case .shows: String(localized: "Shows")
-                case .audiobooks: String(localized: "Books")
-                case .videos, .unknown: String(localized: "Videos")
-                }
+                isBooks ? String(localized: "Books") : String(localized: "Titles")
             case .collections: String(localized: "Collections")
             case .authors: String(localized: "Authors")
             case .bookSeries: String(localized: "Series")
@@ -216,9 +211,9 @@ final class GridModel: ObservableObject {
     }
 
     /// A group of filters as its heading names it.
-    static func title(_ group: FilterGroupKind) -> String {
+    func title(_ group: FilterGroupKind) -> String {
         switch group {
-        case .watchStatus: String(localized: "Watch status")
+        case .watchStatus: isBooks ? String(localized: "Listening status") : String(localized: "Watch status")
         case .decade: String(localized: "Decade")
         case .genre: String(localized: "Genre")
         case .contentRating: String(localized: "Content rating")

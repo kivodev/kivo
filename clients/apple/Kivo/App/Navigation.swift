@@ -86,6 +86,11 @@ final class Navigation {
         sidebar ? .library(library.id) : .libraries
     }
 
+    func showAllLibraries() {
+        paths[.libraries] = []
+        choose(.libraries)
+    }
+
     /// Goes to the top of [library]'s grid, and remembers it on this device.
     func show(_ library: Library) {
         open(library)

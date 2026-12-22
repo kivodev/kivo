@@ -36,11 +36,12 @@ type flow struct {
 	prob *fakeProber
 	find *noMatches
 
-	r    *tasks.Runner
-	s    *Scanner
-	id   *identify.Identifier
-	asks *fakeTasks // what was asked of the runner
-	stop func()
+	r     *tasks.Runner
+	s     *Scanner
+	id    *identify.Identifier
+	state *userstate.Service
+	asks  *fakeTasks // what was asked of the runner
+	stop  func()
 
 	settings *config.Store // the runner's and the scanner's
 }
@@ -73,9 +74,9 @@ func (f *flow) wire(lost bool) {
 	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, Cache: cachedir.New(f.t.TempDir()), ImageDir: f.t.TempDir()}, metadata.Options{})
 	f.find.Service = meta
 	act := activity.New(db, events.NewBus())
-	state := userstate.New(db, userstate.Deps{Catalog: f.b.Catalog, Settings: settings, Activity: act, Events: events.NewBus()})
+	f.state = userstate.New(db, userstate.Deps{Catalog: f.b.Catalog, Settings: settings, Activity: act, Events: events.NewBus()})
 	f.id = identify.New(db, identify.Deps{
-		Catalog: f.b.Catalog, Metadata: f.find, Userstate: state, Activity: act, Tasks: ask, Markers: noMarkers{},
+		Catalog: f.b.Catalog, Metadata: f.find, Userstate: f.state, Activity: act, Tasks: ask, Markers: noMarkers{},
 	})
 	f.s = New(db, Deps{
 		Catalog: f.b.Catalog, Tasks: ask, Prober: f.prob, Settings: settings, Identifier: f.id, Previews: noPreviews{}, Subtitles: noSubtitles{},

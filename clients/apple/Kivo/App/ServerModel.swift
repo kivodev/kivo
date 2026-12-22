@@ -43,14 +43,12 @@ final class ServerModel {
     var downloads: [DownloadItem] { onDevice?.items.value ?? [] }
     /// The works whose downloads are being asked of the server, before they're listed.
     var asking: Set<String> { onDevice?.asking.value ?? [] }
-    /// How many downloads the availability check deleted, until Downloads says so.
-    var deletedDownloads: Int32 { onDevice?.deleted.value ?? 0 }
     /// Why a download asked for from a long press couldn't start, or a
     /// mark on a work failed, until it's said.
     var problem: String?
 
     /// The downloads the device keeps of this server, as the core lists them.
-    @ObservationIgnored private let onDevice: (items: Observed<[DownloadItem]>, asking: Observed<Set<String>>, deleted: Observed<Int32>)?
+    @ObservationIgnored private let onDevice: (items: Observed<[DownloadItem]>, asking: Observed<Set<String>>)?
     @ObservationIgnored private var listsTask: Task<Void, Never>?
     @ObservationIgnored private var librariesTask: Task<Void, Never>?
     @ObservationIgnored private var marksTask: Task<Void, Never>?
@@ -63,7 +61,7 @@ final class ServerModel {
         cast = CastModel(session: session)
         navigation = Navigation(serverId: session.savedServer.value.id)
         if let downloads = session.downloads {
-            onDevice = (Observed([], downloads.items), Observed([], downloads.asking), Observed(0, downloads.deleted.map { $0.int32Value }))
+            onDevice = (Observed([], downloads.items), Observed([], downloads.asking))
         } else {
             onDevice = nil
         }
@@ -172,7 +170,6 @@ final class ServerModel {
         state.stop()
         onDevice?.items.stop()
         onDevice?.asking.stop()
-        onDevice?.deleted.stop()
         listsTask?.cancel()
         librariesTask?.cancel()
         marksTask?.cancel()

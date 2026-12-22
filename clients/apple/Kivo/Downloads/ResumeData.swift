@@ -23,18 +23,17 @@ enum ResumeData {
         NSDictionary.self, NSArray.self, NSString.self, NSNumber.self, NSData.self, NSDate.self, NSURL.self, NSURLRequest.self,
     ]
 
-    /// [data] resuming from [url]: as it is when it already does, rewritten
-    /// when it can be, else nil.
-    static func pointing(_ data: Data, to url: URL) -> Data? {
+    /// Refresh the archived credentials even when a new session uses the same URL.
+    static func pointing(_ data: Data, to url: URL, authorization: String?) -> Data? {
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
         let keyed = plist["$archiver"] != nil
         guard var info = keyed ? unarchived(data) as? [String: Any] : plist else { return nil }
-        if info[urlKey] as? String == url.absoluteString { return data }
         var rewritten = 0
         for key in requestKeys {
             guard let blob = info[key] as? Data else { continue }
             guard let request = unarchived(blob) as? NSURLRequest, let changed = request.mutableCopy() as? NSMutableURLRequest else { return nil }
             changed.url = url
+            changed.setValue(authorization, forHTTPHeaderField: "Authorization")
             info[key] = archived(changed.copy() as? NSURLRequest ?? changed)
             rewritten += 1
         }

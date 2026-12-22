@@ -54,9 +54,9 @@
   min-height: 2lh;
 }
 
-@utility min-h-7lh {
-  min-height: calc(7 * var(--text-base--line-height));
-  min-height: 7lh;
+@utility min-h-4lh {
+  min-height: calc(4 * var(--text-base--line-height));
+  min-height: 4lh;
 }
 
 /* A person's initials, sized to the round tile they fill. */

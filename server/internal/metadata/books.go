@@ -185,8 +185,8 @@ type bookDescription struct {
 // describeBook describes a book from its files, then fills the gaps from
 // the book provider. The provider's book is the one the book's ASIN names,
 // using a locked ASIN first and then the files' ASIN. Without an ASIN, it is
-// the search result acceptBook picks, and that result's ASIN becomes the
-// book's.
+// the search result acceptBook picks, or else the current match if
+// acceptBook still takes it, and that ASIN becomes the book's.
 func (s *Service) describeBook(ctx context.Context, w catalog.Work, country string, fr freshness) (bookDescription, error) {
 	m, cover, d, err := s.fromBook(ctx, w)
 	out := bookDescription{meta: m, cover: cover}
@@ -225,16 +225,9 @@ func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catal
 	if slices.Contains(w.LockedFields, catalog.FieldASIN) {
 		asin = currentASIN(w)
 	} else if asin == "" {
-		author := ""
-		if len(m.Book.Authors) > 0 {
-			author = m.Book.Authors[0]
-		}
-		results, err := s.books.search(ctx, country, BookQuery{Title: searchTitle(m.Title), Author: author}, fr)
-		if err != nil && !errors.Is(err, ErrNotFound) {
+		var err error
+		if asin, err = s.matchBook(ctx, w, m, country, d, fr); err != nil {
 			return nil, nil, err
-		}
-		if r, ok := acceptBook(m.Title, m.Book.Authors, d, results); ok {
-			asin = r.ID
 		}
 		m.Book.ASIN = asin
 	}
@@ -264,6 +257,39 @@ func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catal
 		authors = append(authors, au)
 	}
 	return b, authors, nil
+}
+
+// matchBook returns the ASIN of the search result acceptBook picks for the
+// book m describes. Search results vary, so when none is accepted, the
+// book's current ASIN stays while acceptBook still takes it. It returns ""
+// for no match.
+func (s *Service) matchBook(ctx context.Context, w catalog.Work, m *catalog.WorkMetadata, country string, d time.Duration, fr freshness) (string, error) {
+	author := ""
+	if len(m.Book.Authors) > 0 {
+		author = m.Book.Authors[0]
+	}
+	results, err := s.books.search(ctx, country, BookQuery{Title: searchTitle(m.Title), Author: author}, fr)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return "", err
+	}
+	if r, ok := acceptBook(m.Title, m.Book.Authors, d, results); ok {
+		return r.ID, nil
+	}
+	current := currentASIN(w)
+	if current == "" {
+		return "", nil
+	}
+	b, err := s.books.book(ctx, country, current, fr)
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, ok := acceptBook(m.Title, m.Book.Authors, d, []providerBook{*b}); !ok {
+		return "", nil
+	}
+	return current, nil
 }
 
 // searchTitle returns title without its bracketed asides, for searching.

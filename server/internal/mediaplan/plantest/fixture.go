@@ -381,7 +381,7 @@ func (f *Fixture) ProbeWith(file id.ID, container string, dur time.Duration, bit
 	var stored []catalog.Track
 	for _, t := range tracks {
 		info, _ := json.Marshal(t)
-		stored = append(stored, catalog.Track{Index: t.Index, Type: string(t.Kind), Codec: string(t.Codec), Language: t.Language, Default: t.Default, Forced: t.Forced, HearingImpaired: t.HearingImpaired, Info: info})
+		stored = append(stored, catalog.Track{Index: t.Index, Type: string(t.Kind), Codec: string(t.Codec), Language: t.Language, Title: t.Title, Default: t.Default, Forced: t.Forced, HearingImpaired: t.HearingImpaired, Info: info})
 	}
 	cur, err := f.Builder.Catalog.File(ctx, file)
 	if err != nil {

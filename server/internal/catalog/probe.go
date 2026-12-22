@@ -51,20 +51,25 @@ type Track struct {
 	Info            json.RawMessage // everything else the probe found, as media.Track's JSON
 }
 
+// Media returns the track as media describes it. The columns win over Info,
+// which holds no flags worked out from the title, and are all there is when
+// Info doesn't parse.
+func (t Track) Media() media.Track {
+	var m media.Track
+	if json.Unmarshal(t.Info, &m) != nil {
+		m = media.Track{}
+	}
+	m.Kind, m.Index, m.Codec, m.Language, m.Title = media.TrackKind(t.Type), t.Index, media.Codec(t.Codec), t.Language, t.Title
+	m.Default, m.Forced, m.HearingImpaired = t.Default, t.Forced, t.HearingImpaired
+	return m
+}
+
 // VideoTrack returns the file's video track as probing described it. It is
 // the first video track that isn't cover art.
 func (f File) VideoTrack() (media.Track, bool) {
 	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) != media.Video {
-			continue
-		}
-		var mt media.Track
-		if err := json.Unmarshal(t.Info, &mt); err != nil {
-			mt = media.Track{Kind: media.Video, Codec: media.Codec(t.Codec)}
-		}
-		mt.Index = t.Index
-		if !mt.AttachedPicture {
-			return mt, true
+		if m := t.Media(); m.Kind == media.Video && !m.AttachedPicture {
+			return m, true
 		}
 	}
 	return media.Track{}, false

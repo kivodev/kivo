@@ -18,9 +18,9 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -52,8 +51,7 @@ import kotlin.time.Duration.Companion.seconds
  * [downloads]. Its reads are Flows of [Load] that read again as the live
  * events say and ask again while the server can't be reached.
  *
- * A signed-out session stays as it was made, for the app to sign in again;
- * one that was signed in deletes this server's downloads as it signs out.
+ * Signing out detaches this account's downloads. Its local copies stay on the device.
  *
  * [opened] is what the server said of itself as the session opened; null
  * when it didn't answer.
@@ -138,16 +136,14 @@ class KivoSession internal constructor(
     /** This server's downloads on the device; null on a device that keeps none. */
     val downloads: SessionDownloads? = core.downloads?.let { SessionDownloads(it, this) }
 
-    /**
-     * Deletes this server's downloads once the session signs out, however it
-     * does. It runs for the app's life rather than the session's, so a
-     * session closed as it signs out still deletes them.
-     */
-    private val forgetOnSignOut: Job? = core.downloads?.takeIf { connection.signedIn.value }?.let { downloads ->
-        downloads.attach(DownloadServer(connection, { core.report.report() }, unreachable, { awaitReachable() }))
-        core.scope.launch {
-            connection.signedIn.first { !it }
-            downloads.forget(saved.id)
+    init {
+        core.downloads?.takeIf { connection.signedIn.value }?.let { downloads ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                val owner = connection.user.first { it != null } ?: return@launch
+                downloads.attach(DownloadServer(connection, owner.id, { core.report.report() }, unreachable, { awaitReachable() }))
+                connection.signedIn.first { !it }
+                downloads.detach(connection)
+            }
         }
     }
 
@@ -272,21 +268,13 @@ class KivoSession internal constructor(
         }
     }
 
-    /** Ends this app's session on the server where it can, forgets the token, and deletes this server's downloads. */
+    /** Ends this app's session on the server where it can, forgets the token and keeps local downloads. */
     @Throws(Exception::class)
-    suspend fun signOut() {
-        try {
-            quietly { core.downloads?.forget(savedServer.value.id) }
-            connection.endSession()
-        } finally {
-            if (connection.signedIn.value) withContext(NonCancellable) { connection.signOut() }
-        }
-    }
+    suspend fun signOut() = connection.endSession()
 
     /** Leaves the server, signed in or not, as the app signs out or opens another: what the session runs stops. */
     fun close() {
         playback.stopBook()
-        if (isSignedIn) forgetOnSignOut?.cancel()
         scope.cancel()
         core.downloads?.detach(connection)
         connection.close()

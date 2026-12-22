@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"net/url"
+	"strings"
 
 	"github.com/ncruces/go-sqlite3"
 	_ "github.com/ncruces/go-sqlite3/driver" // registers "sqlite3"
@@ -22,6 +23,12 @@ func init() {
 		}
 		err = c.CreateFunction("fold", 1, sqlite3.DETERMINISTIC|sqlite3.INNOCUOUS, foldFunc)
 		if err != nil {
+			return err
+		}
+		// Tag identity ignores case but preserves punctuation and accents.
+		if err := c.CreateFunction("tag_key", 1, sqlite3.DETERMINISTIC|sqlite3.INNOCUOUS, func(ctx sqlite3.Context, arg ...sqlite3.Value) {
+			ctx.ResultText(strings.ToLower(arg[0].Text()))
+		}); err != nil {
 			return err
 		}
 		return fts5.RegisterCustom(c, func(api *fts5.API) error {

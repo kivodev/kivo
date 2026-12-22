@@ -199,7 +199,7 @@ test("a focused button turns white with dark text on itself, not on its wrapper"
   await expect.poll(async () => (await styleOf(play, "background-color"))["background-color"]).toBe(white);
   expect((await styleOf(wrapper, "box-shadow"))["box-shadow"]).toBe("none");
   // Play is the accent colour while something else has focus.
-  await press(page, "ArrowRight");
+  await press(page, "ArrowDown");
   await expectFocus(page, { key: "my-list" });
   await expect.poll(async () => (await styleOf(play, "background-color"))["background-color"]).not.toBe(white);
 });
@@ -247,7 +247,7 @@ test("the focused tab looks different from the selected one", async ({ page }) =
   await expectFocus(page, { key: /^card:grid:/ });
   await press(page, "ArrowUp", "ArrowUp");
   await expectFocus(page, { key: "section:library" });
-  const selected = page.getByRole("button", { name: "Movies", exact: true });
+  const selected = page.getByRole("button", { name: "Titles", exact: true });
   const whenFocused = (await styleOf(selected, "background-color"))["background-color"];
   await press(page, "ArrowRight");
   await expectFocus(page, { key: "section:collections" });
@@ -316,8 +316,10 @@ test("a detail page's version, audio and subtitle pickers light up when focused"
   // Dune: Part Two, which has more than one version and track to choose.
   await page.goto("/works/0190a000-0000-7000-8000-000000000065");
   await expectFocus(page, { key: "play" });
-  for (const key of ["version", "subtitle"]) {
-    await pressUntil(page, "ArrowDown", (f) => f.key === key);
+  await press(page, "ArrowDown", "ArrowDown");
+  for (const key of ["version", "audio", "subtitle"]) {
+    if (key !== "version") await press(page, "ArrowRight");
+    await expectFocus(page, { key });
     // The chosen value's button, what a remote sees, not a hidden part of the select.
     const face = page.locator(`[data-tv-focus-key="${key}"] button`).first();
     await expect.poll(async () => (await styleOf(face, "background-color"))["background-color"]).toBe(white);

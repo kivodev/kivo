@@ -178,17 +178,12 @@ struct ListGrid: View {
         }
     }
 
-    /// "12 titles · Custom order", the sort opening the sort menu.
     private func countLine(_ total: Int, sort: SortOption<ListSort>) -> some View {
         CountAndSort(
             count: total == 1 ? String(localized: "1 title") : String(localized: "\(total.formatted()) titles"),
             sorts: Self.sorts,
             selection: Binding(get: { sort }, set: choose)
         )
-        .frame(minHeight: 32)
-        .font(.footnote)
-        .foregroundStyle(palette.textMuted)
-        .tint(palette.textMuted)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, KivoTokens.spacing * 4)
     }
@@ -337,14 +332,51 @@ private struct ListCell: View {
     let index: Int
     let width: CGFloat
     let caption: CardCaption
+    var preview = false
 
     var body: some View {
         if case .work(let card) = onEnum(of: page.item(at: index)) {
-            WorkLink(work: card.work) {
-                WorkCard(card.work, style: CardStyle.listed(card.work), width: width, caption: caption)
-            }
+            let tile = WorkCard(card.work, style: CardStyle.listed(card.work), width: width, caption: caption)
+            if preview { tile } else { WorkLink(work: card.work) { tile } }
         } else {
             SkeletonCard(style: .poster, width: width)
         }
+    }
+}
+
+/// A read-only view of the draft. Going back keeps the editor's unsaved changes.
+struct SmartListPreview: View {
+    @StateObject private var model: PagedGrid
+    @Environment(\.wide) private var wide
+
+    init(query: WorkQuery, session: KivoSession) {
+        _model = StateObject(wrappedValue: PagedGrid(session.lists.preview(query: query, settleMs: PagedGrid.settleMs)))
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let layout = GridLayout(width: geometry.size.width, style: .poster, scrubber: false, wide: wide)
+            if let total = model.total {
+                ScrollView {
+                    LazyVGrid(columns: layout.columns, alignment: .leading, spacing: layout.rowSpacing) {
+                        ForEach(0..<total, id: \.self) { index in
+                            ListCell(page: model.page(containing: index), index: index, width: layout.cardWidth, caption: layout.caption, preview: true)
+                                .id(index)
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .padding(layout.insets)
+                }
+                .onScrollTargetVisibilityChange(idType: Int.self) { indices in
+                    if let first = indices.min(), let last = indices.max() { model.show(first...last) }
+                }
+            } else if let failure = model.failed {
+                MessageView(String(localized: "Couldn’t load preview"), sentence: failure.sentence)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task { await model.run() }
+        .navigationTitle(String(localized: "Preview"))
     }
 }

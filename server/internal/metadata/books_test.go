@@ -153,6 +153,32 @@ func TestBookByTitleAuthorAndDuration(t *testing.T) {
 	}
 }
 
+// A match that a later search leaves out is kept while it fits the book,
+// and dropped once the files' running time says it's another recording.
+func TestBookMatchOutlastsSearch(t *testing.T) {
+	e := newEnv(t)
+	const rel = "Andy Weir/The Martian/The Martian.m4b"
+	w := e.book(rel, nil, 653*time.Minute)
+	e.mustRefresh(w)
+	overview, genres := e.column(w, "overview"), e.genres(w)
+	if e.asin(w) != "B00B5HZGUG" || overview == "" || len(genres) == 0 {
+		t.Fatalf("matched %q: %q %q", e.asin(w), overview, genres)
+	}
+
+	e.exec(`DELETE FROM provider_cache`)
+	e.fx.set(audibleSearch, 404)
+	e.mustRefresh(w)
+	if e.asin(w) != "B00B5HZGUG" || e.column(w, "overview") != overview || !reflect.DeepEqual(e.genres(w), genres) {
+		t.Errorf("the match was lost: %q %q %q", e.asin(w), e.column(w, "overview"), e.genres(w))
+	}
+
+	e.exec(`UPDATE media_file SET duration_ms = ? WHERE rel_path = ?`, (10 * time.Hour).Milliseconds(), rel)
+	e.mustRefresh(w)
+	if e.asin(w) != "" {
+		t.Errorf("another recording kept the match %q", e.asin(w))
+	}
+}
+
 // A search result with the book's title and author but a running time an
 // hour off is a different recording. Nothing is accepted, and the book stays
 // as its files describe it.

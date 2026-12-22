@@ -189,6 +189,22 @@ func TestMuxedAudioStream(t *testing.T) {
 	}
 }
 
+func TestStartSkipsResumePastEnd(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 8_000_000)
+	s := f.mustStart(m.Work)
+	if err := f.svc.Stop(ctx, f.Caller, f.Viewer, s.ID, StopRequest{Position: ptr(90 * time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	f.Probe(m.File, "mp4", time.Hour, 8_000_000)
+	if got := f.mustStart(m.Work).Start; got != 0 {
+		t.Fatalf("started at %v, want beginning", got)
+	}
+	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 90*time.Minute {
+		t.Fatalf("saved position %v (%v), want 90m", pos, err)
+	}
+}
+
 func TestStartResumesAndStopSaves(t *testing.T) {
 	f := newFixture(t, 0)
 	m := f.Movie("Heat", "mp4", 8_000_000)
@@ -202,6 +218,42 @@ func TestStartResumesAndStopSaves(t *testing.T) {
 	if s2 := f.mustStart(m.Work); s2.Start != 41*time.Minute {
 		t.Fatalf("resumed at %v", s2.Start)
 	}
+}
+
+func TestPausedPlayCannotReplaceNewerProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		tv := f.mustStart(m.Work)
+		beat := func(play id.ID, state PlayState, at time.Duration) {
+			t.Helper()
+			time.Sleep(time.Second)
+			if err := f.svc.Heartbeat(ctx, f.Caller, play, Heartbeat{Position: at, State: state}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check := func(want time.Duration) {
+			t.Helper()
+			if got, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || got != want {
+				t.Fatalf("resume = %v, %v; want %v", got, err, want)
+			}
+		}
+
+		beat(tv.ID, StatePaused, 20*time.Minute)
+		phone := f.mustStart(m.Work)
+		beat(phone.ID, StatePlaying, 45*time.Minute)
+		beat(tv.ID, StatePaused, 20*time.Minute)
+		check(45 * time.Minute)
+		if err := f.svc.Stop(ctx, f.Caller, f.Viewer, tv.ID, StopRequest{Position: ptr(20 * time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		check(45 * time.Minute)
+
+		// A deliberate rewind while paused still counts.
+		beat(phone.ID, StatePaused, 46*time.Minute)
+		beat(phone.ID, StatePaused, 12*time.Minute)
+		check(12 * time.Minute)
+	})
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -943,6 +995,23 @@ func TestFallbackRetriesAsATranscode(t *testing.T) {
 	}
 	if n := f.videoTranscodes(); n != 0 {
 		t.Fatalf("%d video transcodes held", n)
+	}
+}
+
+// A failed play is replaced even when its last position can't be saved.
+func TestFallbackOutlivesAFailedSave(t *testing.T) {
+	f := newFixture(t, 0)
+	s := f.mustStart(f.Movie("Heat", "mp4", 1).Work)
+	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: 5 * time.Minute, State: StatePlaying}); err != nil {
+		t.Fatal(err)
+	}
+	f.Exec(`CREATE TRIGGER fail_save BEFORE UPDATE ON user_state BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+	s2, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Position: 10 * time.Minute, Code: "mediaDecodeError"})
+	if err != nil {
+		t.Fatalf("fallback: %v", err)
+	}
+	if s2.Start != 10*time.Minute {
+		t.Errorf("the replacement starts at %v", s2.Start)
 	}
 }
 

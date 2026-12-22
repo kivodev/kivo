@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -69,12 +70,12 @@ import com.mmcdole.kivo.android.ui.bringsTopIntoView
 import com.mmcdole.kivo.android.ui.labelledTitle
 import com.mmcdole.kivo.android.ui.Choice
 import com.mmcdole.kivo.android.ui.ChoicePanel
-import com.mmcdole.kivo.android.ui.ControlLabel
 import com.mmcdole.kivo.android.ui.CollectionCard
 import com.mmcdole.kivo.android.ui.Failed
 import com.mmcdole.kivo.android.ui.InlineFailed
 import com.mmcdole.kivo.android.ui.FocusMemory
 import com.mmcdole.kivo.android.ui.IconButton
+import com.mmcdole.kivo.android.ui.ControlLabel
 import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.KivoIconView
@@ -197,7 +198,7 @@ private val MoveKeys = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOW
  * card's light goes out as focus moves on before resting, as on Home.
  */
 @Composable
-internal fun DetailFrame(backdrop: ImageRef?, content: @Composable () -> Unit) {
+internal fun DetailFrame(backdrop: ImageRef?, wideTitle: Boolean = false, content: @Composable () -> Unit) {
     val colors = Kivo.colors
     val moves = remember { mutableIntStateOf(0) }
     val dropMove = rememberOneMovePerFrame()
@@ -212,18 +213,22 @@ internal fun DetailFrame(backdrop: ImageRef?, content: @Composable () -> Unit) {
             },
     ) {
         if (backdrop != null) {
-            val layers = remember(colors) {
+            val layers = remember(colors, wideTitle) {
                 listOf(
                     // Dark under the text on the left, clear on the right where the artwork shows.
                     Brush.horizontalGradient(
                         0f to colors.bg.copy(alpha = 0.92f),
                         0.3f to colors.bg.copy(alpha = 0.82f),
-                        0.55f to colors.bg.copy(alpha = 0.45f),
+                        0.55f to colors.bg.copy(alpha = 0.56f),
                         0.8f to colors.bg.copy(alpha = 0.1f),
                         1f to colors.bg.copy(alpha = 0f),
                     ),
                     // Solid by the foot of the screen, where a season's captions are.
-                    Brush.verticalGradient(0.4f to colors.bg.copy(alpha = 0f), 0.9f to colors.bg),
+                    Brush.verticalGradient(
+                        0f to colors.bg.copy(alpha = if (wideTitle) 0.82f else 0f),
+                        0.35f to colors.bg.copy(alpha = 0f),
+                        0.9f to colors.bg,
+                    ),
                 )
             }
             Backdrop(backdrop, BackdropWidth, layers, Modifier.underRail())
@@ -271,7 +276,8 @@ internal val HeroGapTight = 7.dp
 
 /** A hero's buttons. */
 internal val ButtonHeight = 35.dp
-internal val ButtonPadding = PaddingValues(horizontal = 14.dp)
+private val ActionWidth = 288.dp
+private val ButtonPadding = PaddingValues(horizontal = 14.dp)
 
 /** A line of a hero's details. */
 private val MetaHeight = 16.dp
@@ -296,8 +302,8 @@ private val RowGap = 19.dp
 
 /** A hero's title, in display type. */
 @Composable
-internal fun HeroTitle(text: String, maxLines: Int = 2, width: Dp = HeroWidth) {
-    Text(text, style = TvType.display, color = Kivo.colors.text, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = width))
+internal fun HeroTitle(text: String) {
+    Text(text, style = TvType.display, color = Kivo.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = HeroWidth))
 }
 
 /** A line of a hero's details, which holds its place when it's empty. */
@@ -348,7 +354,6 @@ private fun metaLine(head: WorkSummary, work: WorkDetail?): String = listOfNotNu
 private fun MovieDetail(model: DetailViewModel, page: Page, navigator: Navigator) {
     val memory = rememberFocusMemory()
     val hero = rememberHeroLevels(memory)
-    hero.levels = false
     val choices = page.state.choice
     val head = page.head
     val work = page.work
@@ -361,11 +366,6 @@ private fun MovieDetail(model: DetailViewModel, page: Page, navigator: Navigator
                     HeroLine(metaLine(head, work))
                     Spacer(Modifier.height(HeroGap))
                     ActionRow(model, page, choices, hero, navigator)
-                    Spacer(Modifier.height(HeroGap))
-                    // Two lines of pickers' room, as the Samsung TV app's wrap, so the description holds its place.
-                    Box(Modifier.heightIn(min = 66.5.dp)) {
-                        if (work != null) Pickers(work, choices, model.page, hero)
-                    }
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                 }
@@ -385,12 +385,7 @@ private fun playable(head: WorkSummary, work: WorkDetail?, choices: PlayChoice) 
     work.available && work.selectedVersion(choices.versionId)?.available == true
 }
 
-/**
- * Play or Resume with the time, and beside Resume a round Play from
- * beginning; then [chips], My List, Played and the ⋯ menu; "This file is
- * missing" in Play's place when no version can play. They work from the
- * card before the page is read.
- */
+/** Playback above the work actions, using the card until the page loads. */
 @Composable
 private fun ActionRow(
     model: DetailViewModel,
@@ -398,77 +393,111 @@ private fun ActionRow(
     choices: PlayChoice,
     hero: HeroLevels,
     navigator: Navigator,
-    chips: (@Composable () -> Unit)? = null,
 ) {
     val work = page.head
     val read = page.work
-    val played = page.state.played
-    val onMyList = page.state.onMyList
     val playable = playable(work, read, choices)
     val position = if (read != null) read.resumeAt(choices.versionId) else work.userState?.positionMs
     fun play(fromStart: Boolean) = navigator.push(
         Screen.Player(choices.copy(versionId = read?.selectedVersion(choices.versionId)?.id ?: choices.versionId), fromStart),
     )
-    Row(Modifier.heroButtons(hero), horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-        if (!playable) {
+    Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
+        if (playable) {
+            PlaybackRow(hero, resume = position != null, onPlay = ::play)
+        } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 KivoIconView(KivoIcon.Alert, tint = Kivo.colors.warning)
                 Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
             }
-        } else {
-            PlayButton(if (position != null) stringResource(R.string.resume) else stringResource(R.string.play), hero) { play(fromStart = false) }
-            if (position != null) RestartButton(hero) { play(fromStart = true) }
         }
-        chips?.invoke()
+        WorkActionsRow(model, page, hero, navigator) { model.setPlayed(work.id, !page.state.played) }
+        if (read != null) Pickers(read, choices, model.page, hero)
+    }
+}
+
+@Composable
+internal fun WorkActionsRow(model: DetailViewModel, page: Page, hero: HeroLevels, navigator: Navigator, togglePlayed: () -> Unit) {
+    val work = page.head
+    val onMyList = page.state.onMyList
+    val played = page.state.played
+    Row(
+        Modifier.width(ActionWidth),
+        horizontalArrangement = Arrangement.spacedBy(HeroGapTight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         HeroIconButton(
             if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
             stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
-            hero,
-            "myList",
-            onMyList,
+            hero, "myList", onMyList,
+            caption = stringResource(R.string.watchlist),
         ) { model.setOnMyList(work.id, !onMyList) }
         HeroIconButton(
-            KivoIcon.Watched,
+            if (played) KivoIcon.WatchedFilled else KivoIcon.Watched,
             stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
-            hero,
-            "played",
-            played,
-        ) { model.setPlayed(work.id, !played) }
+            hero, "played", played,
+            caption = stringResource(R.string.watched),
+            onClick = togglePlayed,
+        )
         MoreButton(work, hero, navigator)
     }
 }
 
-/** A hero's Play or Resume. */
+/** Keep playback and the actions underneath it the same width. */
 @Composable
-internal fun PlayButton(text: String, hero: HeroLevels, onClick: () -> Unit) {
-    OfferButton(hero, "play")
-    KivoButton(
-        text = text,
-        onClick = onClick,
-        icon = KivoIcon.Play,
-        primary = true,
-        modifier = Modifier.heroButton(hero, "play").height(ButtonHeight).testTag("play"),
-        contentPadding = ButtonPadding,
-    )
+internal fun PlaybackRow(hero: HeroLevels, resume: Boolean, onPlay: (fromStart: Boolean) -> Unit) {
+    Row(Modifier.width(ActionWidth), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OfferButton(hero, "play")
+        KivoButton(
+            onClick = { onPlay(false) },
+            primary = true,
+            modifier = Modifier
+                .heroButton(hero, "play")
+                .focusProperties { down = hero.memory.requester("myList") }
+                .weight(1f)
+                .height(42.dp)
+                .testTag("play"),
+            contentPadding = ButtonPadding,
+        ) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                KivoIconView(KivoIcon.Play, size = 20.dp)
+                Spacer(Modifier.width(Kivo.space(2)))
+                Text(stringResource(if (resume) R.string.resume else R.string.play), style = ControlLabel)
+            }
+        }
+        if (resume) {
+            OfferButton(hero, "restart")
+            KivoButton(
+                text = stringResource(R.string.restart),
+                onClick = { onPlay(true) },
+                icon = KivoIcon.Replay,
+                modifier = Modifier.heroButton(hero, "restart").height(42.dp).testTag("restart"),
+                contentPadding = ButtonPadding,
+            )
+        }
+    }
 }
 
 /** One of a hero's small buttons, the button [key] of its row. */
 @Composable
-internal fun HeroIconButton(icon: KivoIcon, label: String, hero: HeroLevels, key: String, on: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.HeroIconButton(
+    icon: KivoIcon,
+    label: String,
+    hero: HeroLevels,
+    key: String,
+    on: Boolean = false,
+    caption: String = label,
+    onClick: () -> Unit,
+) {
     OfferButton(hero, key)
-    IconButton(icon, label, onClick, Modifier.heroButton(hero, key), on = on, size = ButtonHeight, corners = KivoTokens.Radius.md)
-}
-
-/** Play from beginning, beside Resume. */
-@Composable
-internal fun RestartButton(hero: HeroLevels, onClick: () -> Unit) {
-    OfferButton(hero, "restart")
-    IconButton(KivoIcon.Replay, stringResource(R.string.play_from_beginning), onClick, Modifier.heroButton(hero, "restart").testTag("restart"), size = ButtonHeight, corners = KivoTokens.Radius.md)
+    IconButton(
+        icon, label, onClick, Modifier.heroButton(hero, key).weight(1f).height(50.dp),
+        on = on, size = ButtonHeight, corners = KivoTokens.Radius.md, container = Color.Transparent, caption = caption,
+    )
 }
 
 /** The hero's ⋯: Go to series for an episode, and Go to library. */
 @Composable
-internal fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator) {
+private fun RowScope.MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator) {
     var open by remember { mutableStateOf(false) }
     val seriesId = work.episode?.seriesId
     val libraryId = work.libraryId
@@ -477,7 +506,7 @@ internal fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigato
         if (libraryId != null) add(Choice("library", stringResource(R.string.go_to_library)))
     }
     if (choices.isEmpty()) return
-    HeroIconButton(KivoIcon.More, stringResource(R.string.more_actions), hero, "more") { open = true }
+    HeroIconButton(KivoIcon.More, stringResource(R.string.more_actions), hero, "more", caption = stringResource(R.string.more)) { open = true }
     if (open) {
         ChoicePanel(
             title = work.title,
@@ -580,8 +609,8 @@ internal const val PLACEHOLDERS = 6
 /**
  * An episode: its still behind it, one screen that doesn't scroll to reach
  * its season. The series' name, leading back to the series; its title on one
- * line and "S3 · E4 · date · runtime"; Play or Resume with the track
- * pickers along its row; up to six lines of description; and its season's
+ * line and "S3 · E4 · date · runtime"; Play or Resume with track
+ * choices below the actions, up to three lines of description, and its season's
  * row of cards, opening on this episode, whose neighbours are a move away.
  */
 @Composable
@@ -595,7 +624,7 @@ private fun EpisodeDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val cards = remember { FocusRequester() }
     // All of it stays where it opened, wherever focus moves in it, its season's row too.
     val atRest = with(LocalDensity.current) { (SafeTop - HeroTop).toPx() }
-    DetailFrame(head.images.still ?: head.images.backdrop) {
+    DetailFrame(head.images.still ?: head.images.backdrop, wideTitle = true) {
         DetailList(top = SafeTop, pivot = HeroTop) {
             item {
                 Column(Modifier.bringsTopIntoView(atRest)) {
@@ -603,15 +632,13 @@ private fun EpisodeDetail(model: DetailViewModel, page: Page, navigator: Navigat
                         e?.let { SeriesLink(it, hero, navigator) }
                     }
                     Spacer(Modifier.height(HeroGapTight))
-                    HeroTitle(head.title, maxLines = 1, width = WideWidth)
+                    Text(head.title, style = TvType.title, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = WideWidth))
                     Spacer(Modifier.height(HeroGapTight))
                     EpisodeLine(head)
                     Spacer(Modifier.height(HeroGapTight))
-                    ActionRow(model, page, choices, hero, navigator, chips = {
-                        if (work != null) Pickers(work, choices, model.page, hero, chips = true)
-                    })
+                    ActionRow(model, page, choices, hero, navigator)
                     Spacer(Modifier.height(HeroGap))
-                    OverviewSlot(hero, page, head.title, work?.overview, lines = 5, width = EpisodeOverviewWidth)
+                    OverviewSlot(hero, page, head.title, work?.overview, lines = 3, width = EpisodeOverviewWidth)
                     Spacer(Modifier.height(HeroGap))
                     if (e != null) page.state.episodes?.let { state ->
                         val episodes = state.items

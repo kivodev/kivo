@@ -1322,6 +1322,7 @@ namespace KivoApi
 
     interface ListWorkFieldValuesQuery
         optional q as string
+        optional kinds as KivoApi.WorkKind[]
         optional libraryId as string
         optional ids as string[]
     end interface
@@ -2163,6 +2164,7 @@ namespace KivoApi
     interface WorkQuery
         optional version as integer
         kinds as KivoApi.WorkKind[]
+        optional libraryIds as string[]
         optional where as KivoApi.RuleGroup
         optional sort as KivoApi.SortKey[]
         optional maxWorks as integer

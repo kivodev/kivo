@@ -1870,6 +1870,9 @@ paths:
         of them. A malformed ID in `ids` is `400`. A field with no values
         to choose from returns none.
 
+        Pass repeated `kinds` to suggest values for those media kinds.
+        Tags match without regard to case. Tag suggestions combine case variants.
+
         With `libraryId`, they are every value the library's top-level
         items the caller can see have, which is what its grid's filters
         offer: `genre` by name, `year` oldest first (it has values only
@@ -1884,6 +1887,11 @@ paths:
       parameters:
         - {name: field, in: path, required: true, schema: {type: string}}
         - {name: q, in: query, schema: {type: string}}
+        - name: kinds
+          in: query
+          style: form
+          explode: true
+          schema: {type: array, items: {$ref: "#/components/schemas/WorkKind"}}
         - name: libraryId
           in: query
           description: Only the values of this library's top-level items.
@@ -3383,12 +3391,10 @@ paths:
     post:
       operationId: checkOfflineCopies
       summary: Check offline copies
-      description: |
-        For each download an app keeps, whether the user may still
-        have it: it has downloads allowed, the work is visible to it, and
-        the version still exists as one of the work's. A download that's
-        gone and one the user can't see are both unavailable, alike.
-        Answers in the order asked.
+      description: |-
+        Older clients use this to decide whether to keep local copies.
+        Every copy may be kept. Answers follow the request order and
+        confer no permission to fetch files from the server.
       tags: [downloads]
       x-kivo-access: viewer
       requestBody:
@@ -5299,6 +5305,11 @@ components:
         kinds:
           type: array
           items: {$ref: "#/components/schemas/WorkKind"}
+        libraryIds:
+          description: Restrict matches to these libraries independently of the rule group. Omit for all accessible libraries.
+          type: array
+          maxItems: 100
+          items: {$ref: "#/components/schemas/ID"}
         where: {$ref: "#/components/schemas/RuleGroup"}
         sort:
           type: array

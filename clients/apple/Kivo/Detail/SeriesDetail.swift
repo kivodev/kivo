@@ -3,7 +3,7 @@ import KivoUI
 import SwiftUI
 
 /// A series: Play or Resume of Next Up, with the episode's
-/// number and title under the button and a round Play from Beginning
+/// number and title above the button and a round Play from Beginning
 /// beside it once it's started, then the overview, the seasons,
 /// then the season's episodes. In a regular width the seasons are a row of
 /// pills, "S1" with its unwatched count, over the season's name and a check
@@ -11,8 +11,8 @@ import SwiftUI
 /// that opens on Next Up; in a compact one they're a "Season 1 ▾" menu,
 /// each with its unwatched count or Watched, and Mark Season as Watched,
 /// over a list of episode rows. It opens on the season the core's `WorkPage`
-/// opens it on; Specials are last, as the server orders them. The ⋯ menu
-/// downloads the season or the whole series.
+/// opens it on; Specials are last, as the server orders them. Download offers
+/// Next Up, the displayed season or the whole series.
 struct SeriesDetail: View {
     /// What shows of the series: its page's summary once read.
     let series: WorkSummary
@@ -126,21 +126,6 @@ struct SeriesDetail: View {
         } actions: {
             UserStateMenuItems(work: series)
             GoToLibraryItem(libraryId: series.libraryId)
-            Section {
-                if let season {
-                    Button {
-                        downloading = .season(season)
-                    } label: {
-                        Label(String(localized: "Download \(season.title)"), systemImage: "arrow.down.circle")
-                    }
-                }
-                Button {
-                    downloading = .series
-                } label: {
-                    Label(String(localized: "Download series"), systemImage: "arrow.down.circle")
-                }
-                .disabled(seasons.isEmpty)
-            }
         }
         // A pending confirmation belongs to the season that was on screen.
         .onChange(of: season?.id) {
@@ -214,22 +199,55 @@ struct SeriesDetail: View {
     @ViewBuilder private var actions: some View {
         if !load.loaded, load.problem == nil {
             // Next Up comes with the series' page.
-            ActionRowSkeleton(roundButtons: 2)
+            ActionRowSkeleton()
                 .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
-        } else if let nextUp = series.series?.nextUp {
-            ActionRow(work: series, page: page, secondary: DetailWords.secondLine(nextUp: nextUp)) {
-                PlayButton(label: nextUp.progress == nil ? String(localized: "Play") : String(localized: "Resume")) {
-                    server.player.play(PlayChoice(workId: nextUp.id))
+        } else {
+            let next = series.series?.nextUp
+            ActionRow(work: series, page: page, target: next.map(DetailWords.episodeTarget)) {
+                if let next {
+                    PlayButton(label: DetailWords.play(nextUp: next)) {
+                        server.player.play(PlayChoice(workId: next.id))
+                    }
+                    if next.resumeMs != nil {
+                        RestartButton { server.player.play(PlayChoice(workId: next.id), fromStart: true) }
+                    }
                 }
-                if nextUp.progress != nil {
-                    RestartButton { server.player.play(PlayChoice(workId: nextUp.id), fromStart: true) }
+            } extra: {
+                downloadMenu
+            }
+        }
+    }
+
+    private var downloadMenu: some View {
+        Menu {
+            if let next = series.series?.nextUp, server.download(of: next.id) == nil {
+                Button {
+                    server.startDownload(next.id)
+                } label: {
+                    Label(String(localized: "Download \(DetailWords.episodeTarget(next))"), systemImage: "arrow.down.circle")
                 }
             }
-        } else {
-            HStack(spacing: KivoTokens.spacing * 3) { UserStateButtons(work: series, page: page) }
-                .controlSize(.large)
-                .frame(maxWidth: .infinity)
+            if let season {
+                Button {
+                    downloading = .season(season)
+                } label: {
+                    Label(String(localized: "Download \(season.title)"), systemImage: "arrow.down.circle")
+                }
+            }
+            Button {
+                downloading = .series
+            } label: {
+                Label(String(localized: "Download series"), systemImage: "arrow.down.circle")
+            }
+            .disabled(seasons.isEmpty)
+        } label: {
+            DetailActionLabel(title: String(localized: "Download")) {
+                Image(systemName: "arrow.down.circle").roundButtonSymbol()
+            }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Download"))
+        .accessibilityIdentifier("download")
     }
 
     private var seasonMenu: some View {

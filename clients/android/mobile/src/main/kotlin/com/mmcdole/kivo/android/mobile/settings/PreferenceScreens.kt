@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,7 +23,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.R
+import com.mmcdole.kivo.android.mobile.books.volumeBoostLabel
+import com.mmcdole.kivo.android.mobile.downloads.RemoveDownloadsDialog
 import com.mmcdole.kivo.android.mobile.home.rowTitle
 import com.mmcdole.kivo.android.mobile.home.shownKinds
 import com.mmcdole.kivo.android.mobile.app.MobileNav
@@ -61,6 +61,7 @@ import watch.kivo.player.core.display.size
 import watch.kivo.player.core.downloads.downloadQuality
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
+import watch.kivo.player.core.settings.VolumeBoost
 
 @Composable
 private fun preferences(
@@ -119,7 +120,7 @@ fun PlaybackSettingsScreen(session: ServerSession, nav: MobileNav) {
     })
 }
 
-/** Audio: the audio language, on the account; the most channels this device is sent, and dialogue boost. */
+/** Audio: the audio language, on the account; the most channels this device is sent, and the video and audiobook boosts. */
 @Composable
 fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
     val model = preferences(session, loadAccount = true)
@@ -135,6 +136,9 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
     val channelsNote = stringResource(R.string.mobile_max_channels_note)
     val boost = stringResource(R.string.mobile_dialogue_boost)
     val boostNote = stringResource(R.string.mobile_dialogue_boost_note)
+    val bookBoostLabel = stringResource(R.string.mobile_volume_boost)
+    val bookBoostNote = stringResource(R.string.mobile_book_volume_boost_note)
+    val bookBoostChoices = VolumeBoost.entries.map { Choice(it, volumeBoostLabel(it)) }
     PreferencesPage(
         stringResource(R.string.mobile_audio),
         "audioSettings",
@@ -144,9 +148,13 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
             item { ChoiceRow(languageLabel, withChosen(languages, playback.audioLanguage), playback.audioLanguage, "audioLanguage") { vm.setAudioLanguage(it) } }
         },
         device = { settings, _, vm ->
+            item { Label(stringResource(R.string.mobile_audio_output)) }
             item { ChoiceRow(channelsLabel, channels, settings.audio.maxChannels ?: 0, "maxChannels") { vm.setMaxAudioChannels(it) } }
             item { Footnote(channelsNote) }
             item { Toggle(boost, settings.dialogueBoost, "dialogueBoost", detail = boostNote) { vm.setDialogueBoost(it) } }
+            item { Label(stringResource(R.string.mobile_audiobooks)) }
+            item { ChoiceRow(bookBoostLabel, bookBoostChoices, settings.bookVolumeBoost, "bookVolumeBoost") { vm.setBookVolumeBoost(it) } }
+            item { Footnote(bookBoostNote) }
         },
     )
 }
@@ -241,33 +249,35 @@ fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
     val qualities = DownloadQuality.entries.map { Choice(it, Display.downloadQuality(it)) }
     val cellular = stringResource(R.string.mobile_cellular_downloads)
     val cellularNote = stringResource(R.string.mobile_cellular_downloads_note)
-    val usedLabel = stringResource(R.string.mobile_storage_used)
-    var confirm by rememberSaveable { mutableStateOf(false) }
+    var deviceWide by rememberSaveable { mutableStateOf<Boolean?>(null) }
     PreferencesPage(stringResource(R.string.mobile_tab_downloads), "downloadSettings", nav, model, device = { settings, state, vm ->
         item { ChoiceRow(qualityLabel, qualities, settings.downloadQuality, "downloadQuality") { vm.setDownloadQuality(it) } }
         item { Toggle(cellular, settings.cellularDownloads, "cellularDownloads", detail = cellularNote) { vm.setCellularDownloads(it) } }
         state.storage?.let { storage ->
-            item { Info(usedLabel, Display.size(storage.usedBytes)) }
+            item { Label(stringResource(R.string.mobile_download_storage)) }
+            item { Info(stringResource(R.string.mobile_your_downloads), Display.size(storage.usedBytes)) }
+            if (storage.hasOtherDownloads) {
+                item { Info(stringResource(R.string.mobile_other_accounts), Display.size(storage.otherBytes)) }
+            }
+            item { Info(stringResource(R.string.mobile_available_space), Display.size(storage.freeBytes)) }
+            if (storage.hasDownloads) {
+                item { SettingRow(stringResource(R.string.mobile_remove_mine), "removeMine", danger = true) { deviceWide = false } }
+            }
+            if (storage.hasOtherDownloads) {
+                item { SettingRow(stringResource(R.string.mobile_clear_device), "deleteAll", danger = true) { deviceWide = true } }
+            }
         }
-        item { DeleteAllRow { confirm = true } }
     })
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.mobile_delete_all_downloads_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    model.deleteAllDownloads()
-                }, Modifier.testTag("confirmDeleteAll")) { Text(stringResource(R.string.mobile_delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.mobile_cancel)) } },
-        )
+    deviceWide?.let { all ->
+        val state by model.state.collectAsStateWithLifecycle()
+        state.storage?.let { storage ->
+            RemoveDownloadsDialog(storage, all, onDismiss = { deviceWide = null }) {
+                deviceWide = null
+                model.removeDownloads(all)
+            }
+        }
     }
 }
-
-@Composable
-private fun DeleteAllRow(onClick: () -> Unit) = SettingRow(stringResource(R.string.mobile_delete_all_downloads), "deleteAll", danger = true, onClick = onClick)
 
 /** Home: its rows in order, each with its switch, Move up and Move down, then Reset Home. */
 @Composable

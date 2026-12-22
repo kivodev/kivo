@@ -54,7 +54,7 @@ func TestMigrationEAC3FrameSamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	up, err := open(ctx, path, embeddedMigrations(t))
+	up, err := open(ctx, path, through(t, "_eac3_frame_samples.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,5 +72,79 @@ func TestMigrationEAC3FrameSamples(t *testing.T) {
 	}
 	if got := read(`SELECT group_concat(hex(id), ',') FROM (SELECT id FROM media_track ORDER BY id)`); got != "A1,A2,A3,A4,A5" {
 		t.Errorf("tracks: %s", got)
+	}
+}
+
+// 0081 sends back to be identified the present files in no version and the
+// present parts of a version with a gone part. Settled files and gone ones
+// are left as they are.
+func TestMigrationRegroupMissingParts(t *testing.T) {
+	ctx := context.Background()
+	db, path := testDB(t, through(t, "_drop_artwork.sql"))
+	err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO library (id, name, kind, created_at) VALUES (x'01', 'Books', 'audiobooks', 0);
+			INSERT INTO library_folder (id, library_id, path) VALUES (x'02', x'01', '/books');
+			INSERT INTO media_version (id, created_at) VALUES (x'31', 0), (x'32', 0);
+			INSERT INTO media_file (id, folder_id, rel_path, size, mtime, status, generation, probed, identified, version_id, part) VALUES
+				(x'11', x'02', 'A/1.mp3', 1, 0, 'present', 1, 1, 1, x'31', 1),
+				(x'12', x'02', 'A/2.mp3', 1, 0, 'gone', 1, 1, 1, x'31', 2),
+				(x'13', x'02', 'B/1.mp3', 1, 0, 'present', 1, 1, 1, x'32', 1),
+				(x'14', x'02', 'C/1.mp3', 1, 0, 'present', 1, 1, 1, NULL, NULL),
+				(x'15', x'02', 'D/1.mp3', 1, 0, 'gone', 1, 1, 1, NULL, NULL);`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	up, err := open(ctx, path, embeddedMigrations(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer up.Close()
+	var got string
+	err = up.Reader().QueryRowContext(ctx, `SELECT group_concat(hex(id) || ' ' || coalesce(identified, '-'), ', ')
+		FROM (SELECT * FROM media_file ORDER BY id)`).Scan(&got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "11 -, 12 1, 13 1, 14 -, 15 1"; got != want {
+		t.Errorf("files: %s, want %s", got, want)
+	}
+}
+
+// 0082 restores short listens without touching finished books or videos.
+func TestMigrationResumeShortBookProgress(t *testing.T) {
+	ctx := context.Background()
+	db, path := testDB(t, through(t, "_regroup_missing_parts.sql"))
+	err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
+		_, err := tx.ExecContext(ctx, `
+            INSERT INTO user (id, username, created_at) VALUES (x'01', 'reader', 0);
+            INSERT INTO work (id, root_id, kind, title, sort_title, added_at) VALUES
+                (x'11', x'11', 'book', 'Replay', 'replay', 0),
+                (x'12', x'12', 'book', 'Finished', 'finished', 0),
+                (x'13', x'13', 'movie', 'Movie', 'movie', 0);
+            INSERT INTO user_state (user_id, work_id, played, position_ms, updated_at) VALUES
+                (x'01', x'11', 1, 90000, 1),
+                (x'01', x'12', 1, 0, 2),
+                (x'01', x'13', 0, 90000, 3);`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	up, err := open(ctx, path, through(t, "_resume_short_book_progress.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer up.Close()
+	var got string
+	if err := up.Reader().QueryRowContext(ctx, `SELECT group_concat(hex(work_id)) FROM user_state WHERE resumable`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "11" {
+		t.Fatalf("resumable works = %s, want 11", got)
 	}
 }

@@ -23,6 +23,7 @@ export function SmartSummary({ query, count }: { query: WorkQuery; count: number
       workQueryQueries.names(
         field,
         rules.filter((r) => r.field === field).flatMap((r) => r.values ?? []),
+        query.kinds,
       ),
     ),
   });
@@ -68,7 +69,7 @@ export function SmartSummary({ query, count }: { query: WorkQuery; count: number
   return (
     <>
       <Icon name="sparkle" className="mr-1.5 inline size-4 align-text-bottom text-accent" />
-      {clauses.length > 0 ? t`${noun}. ${clauses.join(", ")}` : noun}
+      {clauses.length > 0 ? t`${noun}. ${clauses.join(query.where?.match === "any" ? or : ", ")}` : noun}
     </>
   );
 }

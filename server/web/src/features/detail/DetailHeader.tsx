@@ -24,14 +24,12 @@ type Props = {
   meta?: ReactNode;
   /** The primary button, with a short label such as Play or Resume. */
   primary?: ReactNode;
-  /** What the primary button plays, shown under the buttons, such as "S1 · E3 · Reload · 30 min left". */
+  /** What the primary button plays, shown above Play or Resume. */
   playing?: ReactNode;
   /** Play from beginning, a button beside the primary one once there's progress. */
   onPlayFromStart?: () => void;
   /** Pickers under the actions. */
   children?: ReactNode;
-  /** Buttons after the primary one in the row of actions, such as a TV's track pickers. */
-  actions?: ReactNode;
   /**
    * On TV, a hero as wide as the screen with room for a long overview, as
    * short as its contents, so the row below it shows on the first screen
@@ -100,6 +98,7 @@ export function HeroBackdrop({ image }: { image?: ImageRef }) {
       ) : (
         <div className="size-full bg-linear-to-bl from-surface-raised to-bg" />
       )}
+      {isTv && <div className="absolute inset-0 bg-linear-to-b from-bg/75 to-transparent to-35%" />}
       {/* Dark under the text on the left, clear on the right where the artwork shows. */}
       <div className="absolute inset-0 bg-linear-to-r from-bg from-0% via-bg/70 via-40% to-transparent to-85% phone:hidden" />
       <div className="absolute inset-0 bg-linear-to-t from-bg from-10% to-transparent to-60% phone:from-0% phone:to-55%" />
@@ -123,7 +122,6 @@ export function DetailHeader({
   playing,
   onPlayFromStart,
   children,
-  actions,
   tvWide = false,
   cascadeCount = 0,
   holdOverview = false,
@@ -131,7 +129,7 @@ export function DetailHeader({
   const image = backdrop ?? work.images.backdrop;
   const overview = (work.overview || holdOverview) && (
     <div className={tvWide ? "tv:max-w-prose-tv" : ""}>
-      <Overview text={work.overview} lines={3} hold={holdOverview} tvLines={tvWide ? 7 : 3} title={work.title} />
+      <Overview text={work.overview} lines={3} hold={holdOverview} tvLines={tvWide ? 4 : 3} title={work.title} />
     </div>
   );
 
@@ -155,7 +153,7 @@ export function DetailHeader({
       >
         <div
           data-part="detail-header"
-          className={`flex flex-col gap-5 px-4 pb-8 sm:px-8 pt-16 max-w-prose lg:max-w-xl ${tvWide ? "tv:gap-2 tv:pt-0 tv:pb-4 tv:max-w-none" : "tv:gap-4"}`}
+          className={`flex flex-col gap-5 px-4 pb-8 sm:px-8 pt-16 max-w-prose lg:max-w-xl ${tvWide ? "tv:gap-2 tv:pt-0 tv:pb-2 tv:max-w-none" : "tv:gap-3 tv:pt-6 tv:pb-4"}`}
         >
           {eyebrow}
           <h1
@@ -168,27 +166,26 @@ export function DetailHeader({
             {!isTv && <Quality work={work} />}
           </div>
           <div className="flex flex-col gap-2">
-            {/* Up from below returns to the button you came from, or Play. */}
-            <TvFocusGroup focusKey="hero-actions" enterOn="play" returns>
-              <div
-                className={
-                  isTv
-                    ? "flex flex-wrap items-center gap-2"
-                    : "flex flex-wrap items-center gap-3 [&_button]:rounded-full [&_a]:rounded-full [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:min-w-36 phone:[&_[data-part=play]]:grow"
-                }
-              >
-                {primary}
-                {onPlayFromStart && <PlayFromStartButton onPress={onPlayFromStart} />}
-                {actions}
+            {playing && (
+              <p data-part="playing" className="line-clamp-2 font-semibold text-text tv:line-clamp-1">
+                {playing}
+              </p>
+            )}
+
+            {primary && (
+              <TvFocusGroup focusKey="hero-playback" enterOn="play" returns line>
+                <div className="flex max-w-sm items-center gap-3 tv:max-w-72 [&_[data-part=play]]:grow [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:rounded-full [&_[data-part=restart]]:rounded-full">
+                  {primary}
+                  {onPlayFromStart && <PlayFromStartButton onPress={onPlayFromStart} />}
+                </div>
+              </TvFocusGroup>
+            )}
+            <TvFocusGroup focusKey="hero-actions" enterOn="my-list" returns line>
+              <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0 tv:max-w-72 tv:justify-around">
                 <WatchToggles work={work} cascadeCount={cascadeCount} />
                 <DetailMenu work={work} />
               </div>
             </TvFocusGroup>
-            {playing && (
-              <p data-part="playing" className="truncate text-sm text-text-muted">
-                {playing}
-              </p>
-            )}
           </div>
           {isTv && children}
           {overview}

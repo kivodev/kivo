@@ -140,7 +140,7 @@ func TestDownloadEstimates(t *testing.T) {
 	}
 }
 
-func TestDownloadCheck(t *testing.T) {
+func TestOlderClientsKeepLocalCopies(t *testing.T) {
 	e := newEnv(t, serving{})
 	body := map[string]any{"items": []map[string]any{
 		{"workId": e.heat.Work, "versionId": e.heat.Version},
@@ -158,10 +158,10 @@ func TestDownloadCheck(t *testing.T) {
 		}
 		return out
 	}
-	if got := check(e.adminToken); len(got) != 2 || !got[0] || got[1] {
+	if got := check(e.adminToken); len(got) != 2 || !got[0] || !got[1] {
 		t.Fatalf("the admin: %v", got)
 	}
-	if got := check(e.nobodyToken); got[0] || got[1] {
+	if got := check(e.nobodyToken); len(got) != 2 || !got[0] || !got[1] {
 		t.Fatalf("a user that sees nothing: %v", got)
 	}
 	many := make([]map[string]any, 1001)
