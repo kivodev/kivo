@@ -231,8 +231,10 @@ final class DownloadTests: XCTestCase {
         sleep(1)
         keep("ios-dl2-show-seasons")
         edit.tap()
-        // Season 1's two episodes, then Season 2's one.
-        app.cells.element(boundBy: 2).tap()
+        // Each season has an Episode 1; Season 2's is the last.
+        let firsts = app.cells.containing(NSPredicate(format: "label CONTAINS '1. Episode 1'"))
+        XCTAssertEqual(firsts.count, 2, "the show doesn't list both seasons' first episodes")
+        firsts.element(boundBy: 1).tap()
         let deleteEpisode = app.buttons["downloads-delete-selected"]
         XCTAssert(deleteEpisode.waitForExistence(timeout: 5), "Edit has no Delete in the bottom bar")
         deleteEpisode.tap()
