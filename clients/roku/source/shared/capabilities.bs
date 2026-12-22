@@ -3,6 +3,13 @@
 ' segments; a codec counts where the device says it decodes it.
 namespace KivoPlayer
 
+    ' What a Video node's errorCode says failed: -1 is an unreachable server
+    ' and -2 a timeout. Anything else is the media's.
+    function failureCode(errorCode as integer) as KivoApi.PlayerErrorCode
+        if errorCode = -1 or errorCode = -2 then return KivoApi.PlayerErrorCode.networkError
+        return KivoApi.PlayerErrorCode.mediaDecodeError
+    end function
+
     function capabilities() as object
         device = CreateObject("roDeviceInfo")
         containers = ["mp4", "mov", "mkv"]

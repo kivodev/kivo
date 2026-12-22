@@ -25,7 +25,10 @@ namespace Kivo
     ' Keeps the server the app talks to, forgetting the session of another one.
     sub saveServer(url as string, id as string)
         section = CreateObject("roRegistrySection", Kivo.registrySection)
-        if section.Read("serverId") <> id then section.Delete("token")
+        if section.Read("serverId") <> id
+            section.Delete("token")
+            section.Delete("bandwidth")
+        end if
         section.Write("server", url)
         section.Write("serverId", id)
         section.Flush()

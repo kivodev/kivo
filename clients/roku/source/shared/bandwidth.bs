@@ -1,0 +1,52 @@
+import "pkg:/source/shared/session.bs"
+
+' The download rate Auto quality goes by away from home, as in the core:
+' the last one measured within the hour, else one measured with the
+' server's bandwidth test before the play.
+namespace KivoBandwidth
+
+    const validSeconds = 3600
+
+    ' Whether a play's settings leave a quality to Auto.
+    function wanted(settings as object) as boolean
+        for each key in ["localQuality", "remoteQuality"]
+            if settings[key] = invalid or settings[key].mode = "auto" then return true
+        end for
+        return false
+    end function
+
+    ' Adds the measured rate to the settings' Auto qualities.
+    sub apply(settings as object, bps as integer)
+        for each key in ["localQuality", "remoteQuality"]
+            if settings[key] = invalid or settings[key].mode = "auto" then settings[key] = { mode: "auto", bandwidthBps: bps }
+        end for
+    end sub
+
+    ' Bits per second, within an integer's range; zero when nothing arrived.
+    function rate(bytes as integer, milliseconds as integer) as integer
+        if bytes <= 0 then return 0
+        if milliseconds < 1 then milliseconds = 1
+        bps = bytes * 8000# / milliseconds
+        if bps > 2000000000 then return 2000000000
+        return Int(bps)
+    end function
+
+    ' The rate kept at [at], in seconds, while it stands; else zero.
+    function current(bps as integer, at as integer, now as integer) as integer
+        if bps <= 0 or now < at or now - at >= KivoBandwidth.validSeconds then return 0
+        return bps
+    end function
+
+    function last() as integer
+        section = CreateObject("roRegistrySection", Kivo.registrySection)
+        return KivoBandwidth.current(section.Read("bandwidth").ToInt(), section.Read("bandwidthAt").ToInt(), CreateObject("roDateTime").AsSeconds())
+    end function
+
+    sub remember(bps as integer)
+        section = CreateObject("roRegistrySection", Kivo.registrySection)
+        section.Write("bandwidth", bps.ToStr())
+        section.Write("bandwidthAt", CreateObject("roDateTime").AsSeconds().ToStr())
+        section.Flush()
+    end sub
+
+end namespace

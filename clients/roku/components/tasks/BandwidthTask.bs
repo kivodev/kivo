@@ -1,0 +1,50 @@
+import "pkg:/source/generated/api.bs"
+import "pkg:/source/shared/bandwidth.bs"
+import "pkg:/source/shared/session.bs"
+
+const limitMs = 3000
+const testFile = "tmp:/bandwidth"
+
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    bps = measure()
+    DeleteFile(testFile)
+    if bps > 0 then KivoBandwidth.remember(bps)
+    m.top.bps = bps
+end sub
+
+' Each download is twice the last, until one is cut off at the limit. The
+' largest that finished gives the rate, as a Roku can't count a part of one.
+function measure() as integer
+    clock = CreateObject("roTimespan")
+    bps = 0
+    for each bytes in [125000, 250000, 500000, 1000000, 2000000, 4000000]
+        started = clock.TotalMilliseconds()
+        if not download(bytes, limitMs - started) then exit for
+        bps = KivoBandwidth.rate(bytes, clock.TotalMilliseconds() - started)
+    end for
+    return bps
+end function
+
+function download(bytes as integer, waitMs as integer) as boolean
+    if waitMs <= 0 then return false
+    port = CreateObject("roMessagePort")
+    transfer = CreateObject("roUrlTransfer")
+    transfer.SetMessagePort(port)
+    transfer.SetUrl(KivoApi.getBandwidthTestUrl(m.global.server, { size: bytes }))
+    if m.global.server.Left(8) = "https://"
+        transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        transfer.InitClientCertificates()
+    end if
+    headers = Kivo.identityHeaders()
+    if m.global.token <> "" then headers["Authorization"] = "Bearer " + m.global.token
+    transfer.SetHeaders(headers)
+    if not transfer.AsyncGetToFile(testFile) then return false
+    event = Wait(waitMs, port)
+    if type(event) = "roUrlEvent" then return event.GetResponseCode() = 200
+    transfer.AsyncCancel()
+    return false
+end function

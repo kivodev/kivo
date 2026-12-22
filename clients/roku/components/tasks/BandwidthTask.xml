@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Times downloads of the server's bandwidth test and sets bps to the
+     rate, or zero on the server's own network or when none finished. -->
+<component name="BandwidthTask" extends="Task">
+  <interface>
+    <field id="bps" type="integer" alwaysNotify="true" />
+  </interface>
+</component>

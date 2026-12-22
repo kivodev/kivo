@@ -21,5 +21,6 @@
     <MenuPanel id="menu" visible="false" />
     <Timer id="heartbeat" duration="10" repeat="true" />
     <Timer id="second" duration="1" repeat="true" />
+    <Timer id="reconnect" duration="3" />
   </children>
 </component>

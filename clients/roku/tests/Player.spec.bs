@@ -42,6 +42,38 @@ namespace tests
             m.assertEqual(KivoUpNext.credits(known).startMs, 1700000)
         end sub
 
+        @describe("recovery")
+
+        @it("tells a lost connection from media it can't play")
+        sub _()
+            m.assertEqual(KivoPlayer.failureCode(-1), "networkError")
+            m.assertEqual(KivoPlayer.failureCode(-2), "networkError")
+            m.assertEqual(KivoPlayer.failureCode(-3), "mediaDecodeError")
+            m.assertEqual(KivoPlayer.failureCode(-5), "mediaDecodeError")
+        end sub
+
+        @describe("bandwidth")
+
+        @it("gives only Auto qualities the measured rate")
+        sub _()
+            settings = { localQuality: { mode: "original" } }
+            m.assertTrue(KivoBandwidth.wanted(settings))
+            KivoBandwidth.apply(settings, 8000000)
+            m.assertEqual(settings.localQuality, { mode: "original" })
+            m.assertEqual(settings.remoteQuality, { mode: "auto", bandwidthBps: 8000000 })
+            m.assertFalse(KivoBandwidth.wanted({ localQuality: { mode: "original" }, remoteQuality: { mode: "limit", maxBitrateBps: 4000000 } }))
+        end sub
+
+        @it("times what arrived, without overflowing, and keeps the rate an hour")
+        sub _()
+            m.assertEqual(KivoBandwidth.rate(5000000, 2000), 20000000)
+            m.assertEqual(KivoBandwidth.rate(5000000, 1), Int(2000000000))
+            m.assertEqual(KivoBandwidth.rate(0, 3000), 0)
+            m.assertEqual(KivoBandwidth.current(20000000, 1000, 4599), 20000000)
+            m.assertEqual(KivoBandwidth.current(20000000, 1000, 4600), 0)
+            m.assertEqual(KivoBandwidth.current(0, 0, 100), 0)
+        end sub
+
         @describe("tracks")
 
         @it("names automatic tracks, distinguishes saved Off and clears one preference")

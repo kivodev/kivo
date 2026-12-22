@@ -136,6 +136,8 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Audio & Subtitles, Playback Settings (Quality, Version, Speed, Stream info), previous and next episode buttons | Up or `*` when passed through by Roku opens Playback Settings with Audio, Subtitles, Dialogue boost, Quality, Version, Stream info, Previous episode, Next episode | a | The menu was "Options" without Quality, the dialogue boost or the episodes. |
 | Speed | No | c | Roku's Video node has no playback rate the app can set. |
 | Quality: Auto, Original and the rungs below the file's bitrate, those above the server's cap for the play left out; it lasts for this video | The same | a | |
+| Auto goes by a rate measured with the server's bandwidth test, kept an hour | The same, from the largest of several downloads that finishes in three seconds | b | A Roku can't count part of a download. |
+| A lost connection loads the same play again; one the server forgot starts again at the position | The same, trying for 30 seconds under "Reconnecting…" | a | |
 | The dialogue boost, kept on this device for later plays | The same | a | |
 | Search subtitles… | No | c | As on the title's page. |
 | Skip Intro, Skip Recap, Skip Credits | The same | same | |

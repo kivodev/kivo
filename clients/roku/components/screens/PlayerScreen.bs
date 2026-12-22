@@ -1,11 +1,15 @@
 import "pkg:/source/generated/api.bs"
 import "pkg:/source/generated/tokens.bs"
+import "pkg:/source/shared/bandwidth.bs"
 import "pkg:/source/shared/capabilities.bs"
 import "pkg:/source/shared/display.bs"
 import "pkg:/source/shared/session.bs"
 import "pkg:/source/shared/tracks.bs"
 import "pkg:/source/shared/ui.bs"
 import "pkg:/source/shared/upnext.bs"
+
+' How long a lost connection is tried again before the player says so.
+const reconnectMs = 30000
 
 sub init()
     m.video = m.top.FindNode("video")
@@ -15,6 +19,8 @@ sub init()
     m.menu = m.top.FindNode("menu")
     m.heartbeat = m.top.FindNode("heartbeat")
     m.second = m.top.FindNode("second")
+    m.reconnect = m.top.FindNode("reconnect")
+    m.reconnect.ObserveField("fire", "tryReconnect")
     m.skip = m.top.FindNode("skip")
     m.upNext = m.top.FindNode("upNext")
     m.upNextButtons = m.top.FindNode("upNextButtons")
@@ -54,6 +60,13 @@ sub init()
     m.menu.ObserveField("closed", "onMenuClosed")
     m.play = invalid
     m.leaving = false
+    ' The position to go by until the video plays from it; invalid once it does.
+    m.heldMs = invalid
+    m.lastMs = 0
+    m.reconnecting = false
+    m.reconnected = false
+    m.lostConnection = false
+    m.paused = false
     m.top.ObserveField("params", "load")
 end sub
 
@@ -97,6 +110,9 @@ sub load()
     m.failureGround.visible = false
     m.leaving = false
     m.fellBack = false
+    m.reconnected = false
+    m.paused = false
+    stopRecovery()
     m.tasks.next = invalid
     m.nextWork = invalid
     hideUpNext("hidden")
@@ -132,14 +148,41 @@ sub onNext(event as object)
     if response.code = 200 then m.nextWork = answer
 end sub
 
-' Asks for a play of the request from [position] (invalid for the resume point).
+' Asks for a play of the request from [position] (invalid for the resume
+' point), measuring the connection first when Auto has no rate to go by.
 sub begin(position as dynamic, saveForSeries = invalid as dynamic)
+    m.beginning = { position: position, saveForSeries: saveForSeries }
+    if KivoBandwidth.wanted(playSettings()) and KivoBandwidth.last() = 0
+        m.tasks.measure = CreateObject("roSGNode", "BandwidthTask")
+        m.tasks.measure.ObserveField("bps", "onMeasured")
+        m.tasks.measure.control = "RUN"
+        return
+    end if
+    requestPlay()
+end sub
+
+sub onMeasured(event as object)
+    if m.tasks.measure = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.measure) then return
+    m.tasks.measure = invalid
+    if not m.leaving then requestPlay()
+end sub
+
+function playSettings() as object
     settings = Kivo.qualities()
     if m.videoQuality <> invalid
         settings.localQuality = m.videoQuality
         settings.remoteQuality = m.videoQuality
     end if
     settings.directPlay = true
+    return settings
+end function
+
+sub requestPlay()
+    position = m.beginning.position
+    saveForSeries = m.beginning.saveForSeries
+    settings = playSettings()
+    bps = KivoBandwidth.last()
+    if bps > 0 then KivoBandwidth.apply(settings, bps)
     body = { workId: playingWork().id, capabilities: KivoPlayer.capabilities(), settings: settings }
     ' The dialogue boost, kept in this device's settings for later plays.
     if Kivo.dialogueBoost() then body.dialogueBoost = true
@@ -171,19 +214,28 @@ sub onStarted(event as object)
     start(answer)
 end sub
 
-' Plays a started play (a PlayStarted) from its start position.
-sub start(play as KivoApi.PlayStarted)
+' Plays a started play (a PlayStarted) from its start position. A play
+' [reloaded] after a lost connection keeps the tracks shown since it started.
+sub start(play as KivoApi.PlayStarted, reloaded = false as boolean)
+    phase = m.upNextPhase
     dismissOverlays()
+    if reloaded and phase = "dismissed" then m.upNextPhase = phase
+    stopRecovery()
     m.tasks.update = invalid
     m.play = play
+    m.heldMs = play.startMs
+    m.lastMs = play.startMs
     m.video.SetFocus(true)
     m.version = KivoTracks.version(playingWork(), play.versionId)
     m.markers = KivoUpNext.known(play)
     m.credits = KivoUpNext.credits(m.markers)
     m.skipAt = { startMs: -1, shownFor: 0, skipped: false }
-    m.pendingPicks = {}
-    m.shownAudio = invalid
-    m.shownSubtitle = invalid
+    if not reloaded
+        m.pendingPicks = {}
+        m.shownAudio = invalid
+        m.shownSubtitle = invalid
+    end if
+    m.tracksShown = false
     m.partOffsets = []
     offset = 0
     for each part in play.parts
@@ -224,7 +276,7 @@ sub start(play as KivoApi.PlayStarted)
         m.video.content = content
     end if
     ' Subtitles in the stream show once the video knows its renditions (onState).
-    m.video.suppressCaptions = KivoTracks.selected(play, "subtitle") = KivoTracks.off
+    m.video.suppressCaptions = currentSubtitle() = KivoTracks.off
     m.status.text = ""
     m.info.text = infoText(play)
     m.video.control = "play"
@@ -267,6 +319,7 @@ end function
 
 ' Where the play is on its version's timeline, in milliseconds.
 function positionMs() as integer
+    if m.heldMs <> invalid then return m.heldMs
     return m.partOffset + Int(m.video.position * 1000)
 end function
 
@@ -282,11 +335,17 @@ sub onState()
         ended()
     else if state = "error"
         failed()
-    else if state = "playing" and currentPlay() <> invalid and m.shownSubtitle = invalid
-        ' The stream's renditions are known now: show the play's subtitle.
-        showSubtitle(KivoTracks.selected(currentPlay(), "subtitle"), false)
+    else if state = "playing" and not m.tracksShown
+        m.reconnected = false
+        ' The stream's renditions are known now: show the play's tracks.
+        m.tracksShown = showSubtitle(currentSubtitle(), false)
+        if m.shownAudio <> invalid then showAudio(m.shownAudio)
+        if m.paused then m.video.control = "pause"
+        m.paused = false
         report()
     else if state = "playing" or state = "paused" or state = "buffering"
+        if state = "playing" then m.reconnected = false
+        if state <> "buffering" then m.paused = state = "paused"
         report()
     end if
 end sub
@@ -294,13 +353,11 @@ end sub
 ' Tells the server where the play is and what it's doing, and the tracks
 ' it shows when they're other than the play's own.
 sub report()
-    if currentPlay() = invalid or m.leaving or m.tasks.update <> invalid then return
+    if currentPlay() = invalid or m.leaving or recovering() or m.tasks.update <> invalid then return
     states = { playing: KivoApi.PlayState.playing, paused: KivoApi.PlayState.paused, buffering: KivoApi.PlayState.buffering }
     state = states[m.video.state]
     if state = invalid then return
-    body = { positionMs: positionMs(), state: state }
-    if m.shownAudio <> invalid then body.audioTrackId = m.shownAudio
-    if m.shownSubtitle <> invalid then body.subtitleTrackId = m.shownSubtitle
+    body = heartbeatBody(state)
     if m.pendingPicks.Count() > 0
         body.saveForSeries = m.pendingPicks.Keys()
         m.pendingPicks = {}
@@ -308,9 +365,19 @@ sub report()
     m.tasks.update = Kivo.send(KivoApi.sendPlayHeartbeat(currentPlay().id, body), "onReported")
 end sub
 
+function heartbeatBody(state as string) as object
+    body = { positionMs: positionMs(), state: state }
+    if m.shownAudio <> invalid then body.audioTrackId = m.shownAudio
+    if m.shownSubtitle <> invalid then body.subtitleTrackId = m.shownSubtitle
+    return body
+end function
+
 sub onPosition()
-    if currentPlay() = invalid or m.leaving then return
+    if currentPlay() = invalid or m.leaving or recovering() then return
+    if m.video.state = "playing" then m.heldMs = invalid
+    if m.heldMs <> invalid then return
     position = positionMs()
+    m.lastMs = position
     updateSkip(position)
     updateUpNext(position)
 end sub
@@ -493,6 +560,7 @@ end sub
 
 ' Stops the play at [position] without leaving the player.
 sub stopQuietly(position as integer)
+    stopRecovery()
     m.heartbeat.control = "stop"
     m.second.control = "stop"
     m.video.control = "stop"
@@ -507,20 +575,39 @@ sub onReported(event as object)
     if m.pendingPicks.Count() > 0 and event.GetData().code = 204 then report()
     ' The play ended elsewhere: an admin stopped it, or the user did on another device.
     if event.GetData().code = 410 and not m.leaving
-        m.leaving = true
-        m.heartbeat.control = "stop"
-        m.video.control = "stop"
-        fail({ code: 410, body: invalid, ended: true })
+        endedElsewhere()
+    else if event.GetData().code = 404 and not recovering()
+        restartExpired()
     end if
 end sub
 
-' Playback failed: the first time the server retries it as a transcode,
-' then the play stops and says why.
+sub endedElsewhere()
+    m.leaving = true
+    fail({ code: 410, body: invalid, ended: true })
+end sub
+
+' Playback failed. A lost connection reloads the same play once; other
+' failures, and a stream that is lost again before it plays, go to the
+' server, which retries as a transcode where that can help.
 sub failed()
-    if currentPlay() = invalid then return
+    if currentPlay() = invalid or recovering() then return
     m.tasks.update = invalid
     m.heartbeat.control = "stop"
-    error = { positionMs: positionMs(), code: KivoApi.PlayerErrorCode.mediaDecodeError, detail: m.video.errorMsg }
+    if m.heldMs = invalid then m.heldMs = m.lastMs
+    code = KivoPlayer.failureCode(m.video.errorCode)
+    detail = m.video.errorMsg
+    if detail = invalid then detail = ""
+    m.video.control = "stop"
+    if code = KivoApi.PlayerErrorCode.networkError and not m.reconnected
+        m.reconnected = true
+        m.reconnecting = true
+        m.outage = CreateObject("roTimespan")
+        m.status.text = "Reconnecting…"
+        tryReconnect()
+        return
+    end if
+    error = { positionMs: positionMs(), code: code, detail: detail.Left(1000) }
+    m.lostConnection = code = KivoApi.PlayerErrorCode.networkError
     if m.fellBack <> true
         m.fellBack = true
         m.tasks.fallback = Kivo.send(KivoApi.retryPlayWithTranscoding(currentPlay().id, error), "onFallback")
@@ -529,7 +616,68 @@ sub failed()
     end if
     Kivo.send(KivoApi.stopPlay(currentPlay().id, error), "onStopped")
     m.play = invalid
-    fail({ code: 0, body: invalid, decode: true })
+    fail({ code: 0, body: invalid, decode: not m.lostConnection })
+end sub
+
+' Whether a failed play is waiting for the server.
+function recovering() as boolean
+    if m.reconnecting then return true
+    return m.tasks.fallback <> invalid and currentPlay() <> invalid and m.tasks.fallback.playId = currentPlay().id
+end function
+
+sub stopRecovery()
+    m.reconnecting = false
+    m.reconnect.control = "stop"
+    m.tasks.reconnect = invalid
+end sub
+
+' Asks whether the server still has the play before loading it again.
+sub tryReconnect()
+    if currentPlay() = invalid or m.leaving or not m.reconnecting then return
+    state = KivoApi.PlayState.buffering
+    if m.paused then state = KivoApi.PlayState.paused
+    m.tasks.reconnect = Kivo.send(KivoApi.sendPlayHeartbeat(currentPlay().id, heartbeatBody(state)), "onReconnected")
+end sub
+
+sub onReconnected(event as object)
+    if m.tasks.reconnect = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.reconnect) then return
+    m.tasks.reconnect = invalid
+    if currentPlay() = invalid or m.leaving then return
+    response = event.GetData()
+    if response.code = 204
+        play = currentPlay()
+        play.startMs = positionMs()
+        start(play, true)
+    else if response.code = 404
+        restartExpired()
+    else if response.code = 410
+        endedElsewhere()
+    else if (response.code <= 0 or response.code >= 500) and m.outage.TotalMilliseconds() < reconnectMs
+        m.reconnect.control = "start"
+    else
+        m.play = invalid
+        fail(response)
+    end if
+end sub
+
+' The server no longer knows the play, as after it restarts: a new one
+' starts at the position with the same version and tracks.
+sub restartExpired()
+    position = positionMs()
+    keepTracks()
+    stopRecovery()
+    m.heartbeat.control = "stop"
+    m.video.control = "stop"
+    m.play = invalid
+    m.fellBack = false
+    m.status.text = "Loading…"
+    begin(position)
+end sub
+
+sub keepTracks()
+    m.request.versionId = currentPlay().versionId
+    m.request.audioTrackId = currentAudio()
+    m.request.subtitleTrackId = currentSubtitle()
 end sub
 
 sub onFallback(event as object)
@@ -542,8 +690,11 @@ sub onFallback(event as object)
     end if
     if response.code = 201
         start(answer)
+    else if response.code = 404
+        restartExpired()
     else
         m.play = invalid
+        if m.lostConnection then response = { code: 0, body: invalid }
         fail(response)
     end if
 end sub
@@ -554,6 +705,7 @@ end sub
 ' version where there's one, and Back; an admin also sees the problem's code.
 sub fail(response as object)
     dismissOverlays()
+    stopRecovery()
     m.video.control = "stop"
     m.heartbeat.control = "stop"
     m.status.text = ""
@@ -611,12 +763,10 @@ sub switchTo(change as object, pick = "" as string)
     position = positionMs()
     if pick <> "" then m.pendingPicks[pick] = true
     if change.versionId <> invalid and change.versionId <> currentPlay().versionId then m.pendingPicks = {}
-    if change.Count() = 0
-        m.request.versionId = currentPlay().versionId
-        m.request.audioTrackId = currentAudio()
-        m.request.subtitleTrackId = currentSubtitle()
-    end if
+    if change.Count() = 0 then keepTracks()
     m.request.Append(change)
+    stopRecovery()
+    m.paused = false
     m.heartbeat.control = "stop"
     m.video.control = "stop"
     Kivo.send(KivoApi.stopPlay(currentPlay().id, { positionMs: position }), "onSwitchStopped")
@@ -634,10 +784,7 @@ end sub
 ' position, with the subtitle showing.
 sub chooseAudio(trackId as string)
     if currentPlay() = invalid or trackId = currentAudio() then return
-    show = KivoTracks.show(currentPlay(), trackId)
-    renditions = m.video.availableAudioTracks
-    if show.how = "stream" and renditions <> invalid and show.index < renditions.Count()
-        m.video.audioTrack = renditions[show.index].Track
+    if showAudio(trackId)
         m.pendingPicks["audio"] = true
         m.shownAudio = trackId
         report()
@@ -645,6 +792,15 @@ sub chooseAudio(trackId as string)
     end if
     switchTo({ versionId: currentPlay().versionId, audioTrackId: trackId, subtitleTrackId: currentSubtitle() }, "audio")
 end sub
+
+' Plays [trackId] in the stream; false when only a new play has it.
+function showAudio(trackId as string) as boolean
+    show = KivoTracks.show(currentPlay(), trackId)
+    renditions = m.video.availableAudioTracks
+    if show.how <> "stream" or renditions = invalid or show.index >= renditions.Count() then return false
+    m.video.audioTrack = renditions[show.index].Track
+    return true
+end function
 
 ' Shows a subtitle track, or off, as the play's tracks say: a rendition of
 ' the stream at once, else by a new play at the position.
@@ -858,6 +1014,7 @@ sub leave(position as integer)
         return
     end if
     m.leaving = true
+    stopRecovery()
     m.heartbeat.control = "stop"
     m.second.control = "stop"
     m.video.control = "stop"
