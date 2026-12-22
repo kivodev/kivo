@@ -998,6 +998,23 @@ func TestFallbackRetriesAsATranscode(t *testing.T) {
 	}
 }
 
+// A failed play is replaced even when its last position can't be saved.
+func TestFallbackOutlivesAFailedSave(t *testing.T) {
+	f := newFixture(t, 0)
+	s := f.mustStart(f.Movie("Heat", "mp4", 1).Work)
+	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: 5 * time.Minute, State: StatePlaying}); err != nil {
+		t.Fatal(err)
+	}
+	f.Exec(`CREATE TRIGGER fail_save BEFORE UPDATE ON user_state BEGIN SELECT RAISE(ABORT, 'disk full'); END`)
+	s2, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Position: 10 * time.Minute, Code: "mediaDecodeError"})
+	if err != nil {
+		t.Fatalf("fallback: %v", err)
+	}
+	if s2.Start != 10*time.Minute {
+		t.Errorf("the replacement starts at %v", s2.Start)
+	}
+}
+
 // A play whose fallback failed too is stopped with the failure. The server
 // logs it with the player's detail, ends the play as failed without telling
 // its player it ended elsewhere, and keeps the failure's position.

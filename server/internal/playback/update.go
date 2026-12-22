@@ -365,7 +365,8 @@ func (s *Service) Fallback(ctx context.Context, p auth.Caller, v users.Viewer, s
 	}
 	retry := s.reportFailure(ctx, pl, f, true)
 	if err := s.close(ctx, pl, endFailed, ""); err != nil {
-		return Started{}, err
+		// The failed play is already gone, so its replacement still starts.
+		slog.ErrorContext(ctx, "playback: end play", "err", err)
 	}
 	if retry == nil {
 		return Started{}, ErrNoFallback
