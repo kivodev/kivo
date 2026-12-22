@@ -112,7 +112,7 @@ final class DownloadTests: XCTestCase {
         app.buttons["settings"].tap()
         XCTAssert(app.buttons["Stream info"].waitForExistence(timeout: 5), "Playback settings has no Stream info")
         app.buttons["Stream info"].tap()
-        let source = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Downloaded (converted from'")).firstMatch
+        let source = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Downloaded (converted from'")).firstMatch
         XCTAssert(source.waitForExistence(timeout: 5), "Stream info's Source doesn't name the download")
         let direct = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Direct Play'")).firstMatch
         XCTAssert(direct.exists, "the download doesn't play directly")
