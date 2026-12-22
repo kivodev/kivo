@@ -110,19 +110,23 @@ struct InlineFailure: View {
 }
 
 /// A detail page's skeleton, in the page's own frame: an episode's and a
-/// book's have their series' line over the title, a series' two round
-/// buttons.
+/// book's have their series' line over the title.
 private struct DetailSkeleton: View {
     let kind: WorkKind?
 
     var body: some View {
-        DetailPage(work: nil, art: nil, eyebrow: kind == .episode || kind == .book ? (label: "", open: {}) : nil, details: []) {
+        DetailPage(work: nil, art: nil, eyebrow: kind == .episode || kind == .book ? (label: "", open: {}) : nil, details: [], overview: nil) {
             ActionRowSkeleton()
-                .actionRowInsets()
-            OverviewSkeleton()
-        } actions: {
+        } choices: {
+            EmptyView()
+        } header: {
+            EmptyView()
+        } content: {
+            EmptyView()
+        } menu: {
             EmptyView()
         }
+        .environment(\.detailLoad, DetailLoad(loaded: false))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading…"))
     }

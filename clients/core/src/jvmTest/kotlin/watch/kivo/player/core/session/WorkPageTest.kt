@@ -359,8 +359,24 @@ class WorkPageTest {
 
         assertEquals("s2", state.episodes?.seasonId)
         assertEquals(listOf("e3", "e4"), state.episodeIds())
-        assertNull(state.seasons)
-        assertNull(state.selectedSeason)
+    }
+
+    @Test
+    fun anEpisodesPageOpensOnItsSeasonAmongItsSeries() = runTest {
+        val page = page(reads, "e3")
+
+        val opened = page.until { it.selectedSeason != null && it.episodeIds() != null }
+        assertEquals(listOf("s1", "s2", "s0"), opened.seasons?.getOrNull()?.map { it.id })
+        assertEquals("s2", opened.displayedSeason?.id)
+
+        page.chooseSeason("s1")
+        assertEquals("e3", page.until { it.episodeIds() == listOf("e1") }.head?.id)
+
+        // A live event reads the episode again and leaves the chosen season open.
+        reads.changed()
+        runCurrent()
+        assertEquals("s1", page.state.value.displayedSeason?.id)
+        assertEquals(listOf("e1"), page.state.value.episodeIds())
     }
 
     @Test

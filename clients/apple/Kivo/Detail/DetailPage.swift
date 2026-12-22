@@ -2,62 +2,61 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// The frame of every detail page: the backdrop or still full
-/// bleed to the top edge, under the status bar and the floating back,
-/// Cast and ⋯ buttons (no Cast on a book's), darkening into the page below it, with the title, its logo
-/// where there is one, and the details line over its foot. The rest of the
-/// page is a stack, not a list, so each card in a shelf keeps its own long
-/// press menu. The art follows the scroll and stretches when pulled down; the title comes into the top bar
-/// once the hero has scrolled away. Without a work, it's the page's
-/// skeleton: the art's place and the hero's lines, over [rows]' skeletons.
-/// A read that failed says why under the hero, over what's known.
-/// In a wide window the art is shorter for its width, and the hero and the
-/// rows under it line up on the leading edge, as a desktop page's do.
-struct DetailPage<Rows: View, Actions: View>: View {
+/// The frame of every detail page. In one column the backdrop or still runs
+/// full bleed to the top edge, under the status bar and the floating back,
+/// Cast and ⋯ buttons (no Cast on a book's), darkening into the page below
+/// it, with the title and the details line over its foot, then [actions],
+/// the overview, [choices] and [content]. The art follows the scroll and
+/// stretches when pulled down, and the title comes into the top bar once the
+/// hero has scrolled away.
+///
+/// A wide window that's wider than tall has two columns: the title down to
+/// [choices] stay at the foot of the leading one, over the art, and [content]
+/// scrolls in the other, which is as narrow as a phone and laid out as one.
+///
+/// [header], a tabbed page's tabs, stays at the top while [content] scrolls
+/// under it. Without a work, it's the page's skeleton. A read that failed
+/// says why under the hero, over what's known.
+struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, MenuItems: View>: View {
     let work: WorkSummary?
     let art: ImageRef?
     /// A line above the title, such as an episode's series.
     var eyebrow: (label: String, open: () -> Void)?
     let details: [String]
-    /// The selected version's quality, boxed after the year.
-    var badges: [String] = []
-    @ViewBuilder let rows: () -> Rows
-    /// The ⋯ menu's contents.
+    let overview: String?
+    /// The tab open, on a page that has them.
+    var tab: DetailTab?
     @ViewBuilder let actions: () -> Actions
+    @ViewBuilder let choices: () -> Choices
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let content: () -> Content
+    /// The ⋯ menu's contents.
+    @ViewBuilder let menu: () -> MenuItems
     @Environment(\.kivoPalette) private var palette
     @Environment(\.wide) private var wide
     @Environment(ServerModel.self) private var server
     @Environment(\.detailLoad) private var load
+    /// How far the page, or its content's column, has scrolled.
     @State private var scroll: CGFloat = 0
+    @State private var headerPinned = false
+
+    /// At most a header's height.
+    private static var headerHeight: CGFloat { 44 }
+    private static var contentTop: String { "detail-content" }
 
     var body: some View {
         GeometryReader { geometry in
-            let top = geometry.safeAreaInsets.top
+            let split = wide && geometry.size.width > geometry.size.height
             // The art shows at 16:9 below the top bar, and runs up under it.
             let artHeight = wide
                 ? min(geometry.size.width * 9 / 16, geometry.size.height * 0.55)
                 : min(max(175, geometry.size.width * 9 / 16 - 16), geometry.size.height * 0.52)
-            ZStack(alignment: .top) {
-                backdrop(height: artHeight + top, overscroll: max(0, -scroll))
-                    .offset(y: -max(0, scroll))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea()
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        hero
-                            .padding(.top, eyebrow == nil ? 0 : artHeight * 0.55)
-                            .frame(maxWidth: .infinity, minHeight: artHeight, alignment: .bottomLeading)
-                            .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
-                        if let problem = load.problem {
-                            InlineFailure(title: String(localized: "Couldn't load this page."), problem: problem, retry: load.retry)
-                        }
-                        rows()
-                    }
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top
-                } action: { _, offset in
-                    scroll = offset
+            let titleInBar = !split && scroll > artHeight - 24
+            Group {
+                if split {
+                    columns(geometry)
+                } else {
+                    column(geometry, artHeight: artHeight)
                 }
             }
             .toolbar {
@@ -65,8 +64,8 @@ struct DetailPage<Rows: View, Actions: View>: View {
                     Text(work?.labelledTitle ?? "")
                         .font(.headline)
                         .lineLimit(1)
-                        .opacity(scroll > artHeight - 24 ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.2), value: scroll > artHeight - 24)
+                        .opacity(titleInBar ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.2), value: titleInBar)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if let work, work.book == nil {
@@ -74,7 +73,7 @@ struct DetailPage<Rows: View, Actions: View>: View {
                             .tint(palette.text)
                     }
                     Menu {
-                        actions()
+                        menu()
                     } label: {
                         Label(String(localized: "More"), systemImage: Symbols.more)
                     }
@@ -89,14 +88,29 @@ struct DetailPage<Rows: View, Actions: View>: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 
-    private func backdrop(height: CGFloat, overscroll: CGFloat) -> some View {
-        ZStack {
-            if work == nil {
-                SkeletonBlock(radius: 0)
-            } else {
-                ArtworkImage(art, title: "", pointWidth: wide ? 1024 : 430, blur: true)
+    // MARK: One column
+
+    private func column(_ geometry: GeometryProxy, artHeight: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            columnArt(height: artHeight + geometry.safeAreaInsets.top, overscroll: max(0, -scroll))
+                .offset(y: -max(0, scroll))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+            scrolling(geometry) {
+                hero
+                    .padding(.top, eyebrow == nil ? 0 : artHeight * 0.55)
+                    .frame(maxWidth: .infinity, minHeight: artHeight, alignment: .bottomLeading)
+                    .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
+                failure
+                actions().actionRowInsets()
+                Overview(text: overview)
+                choices()
             }
         }
+    }
+
+    private func columnArt(height: CGFloat, overscroll: CGFloat) -> some View {
+        artwork
             .frame(maxWidth: .infinity)
             .frame(height: height + overscroll)
             .overlay(alignment: .top) {
@@ -104,19 +118,158 @@ struct DetailPage<Rows: View, Actions: View>: View {
                 LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 140)
             }
+            .overlay(alignment: .bottom) { fade(to: .bottom).frame(height: height * 0.55) }
+            .clipped()
+    }
+
+    // MARK: Two columns
+
+    /// The leading column's width: a phone's, or a little over half a narrow window.
+    private func leadWidth(_ size: CGSize) -> CGFloat { min(480, size.width * 0.55) }
+
+    /// A movie's art runs across both columns, its content starting low over
+    /// it. Tabs and a book's chapters fill their column, so the art keeps to the other.
+    private var artSpans: Bool { tab == nil && work?.book == nil }
+
+    private func columns(_ geometry: GeometryProxy) -> some View {
+        let size = geometry.size
+        let lead = leadWidth(size)
+        return HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    hero.detailRow(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
+                    failure
+                    Overview(text: overview)
+                    actions().actionRowInsets()
+                    choices()
+                }
+                .padding(.bottom, KivoTokens.spacing * 3)
+                .frame(maxWidth: .infinity, minHeight: size.height, alignment: .bottomLeading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: lead)
+            scrolling(geometry) {
+                if artSpans {
+                    Color.clear.frame(height: size.height * 0.5)
+                }
+            }
+            // Rows of cards run on under a side bar, but not over the leading column.
+            .scrollClipDisabled()
+            .clipShape(PastTrailingEdge())
+        }
+        // Each column is as wide as a phone, and so are its cards and lines.
+        .environment(\.wide, false)
+        .environment(\.detailSplit, true)
+        .background(alignment: .topLeading) {
+            splitArt
+                .frame(width: artSpans ? nil : lead + geometry.safeAreaInsets.leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .ignoresSafeArea()
+        }
+    }
+
+    private var splitArt: some View {
+        artwork
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                if artSpans {
+                    GeometryReader { art in
+                        fade(to: .leading).frame(width: art.size.width * 0.7)
+                    }
+                    // Quiets the art as the rows come up over it.
+                    palette.bg.opacity(min(0.8, max(0, scroll) / 250))
+                } else {
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        fade(to: .trailing).containerRelativeFrame(.horizontal) { width, _ in width * 0.2 }
+                    }
+                }
+            }
             .overlay(alignment: .bottom) {
-                LinearGradient(
-                    stops: [
-                        .init(color: palette.bg.opacity(0), location: 0),
-                        .init(color: palette.bg.opacity(0.75), location: 0.55),
-                        .init(color: palette.bg, location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: height * 0.55)
+                GeometryReader { art in
+                    fade(to: .bottom)
+                        .frame(height: art.size.height * 0.9)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
             }
             .clipped()
+    }
+
+    // MARK: Parts
+
+    /// [lead], then the page's content under its header, scrolling together.
+    private func scrolling<Lead: View>(_ geometry: GeometryProxy, @ViewBuilder lead: @escaping () -> Lead) -> some View {
+        let top = geometry.safeAreaInsets.top
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    lead()
+                    if tab != nil {
+                        Color.clear.frame(height: 1).padding(.bottom, -1).id(Self.contentTop)
+                        Section {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                content()
+                                foot
+                            }
+                            // Tall enough that a short tab leaves the header where it is.
+                            .frame(minHeight: max(0, geometry.size.height - Self.headerHeight), alignment: .top)
+                        } header: {
+                            header()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background {
+                                    // Pinned, it also covers what scrolls on under the top bar.
+                                    if headerPinned { palette.bg.padding(.top, -top) }
+                                }
+                                .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY <= top + 2 } action: { headerPinned = $0 }
+                        }
+                    } else {
+                        content()
+                        foot
+                    }
+                }
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, offset in
+                scroll = offset
+            }
+            .onChange(of: tab) {
+                if headerPinned { proxy.scrollTo(Self.contentTop, anchor: .top) }
+            }
+            .environment(\.detailScroll, proxy)
+            .plainTopEdge(tab != nil)
+        }
+    }
+
+    private var foot: some View {
+        Color.clear.frame(height: KivoTokens.spacing * 10)
+    }
+
+    @ViewBuilder private var failure: some View {
+        if let problem = load.problem {
+            InlineFailure(title: String(localized: "Couldn't load this page."), problem: problem, retry: load.retry)
+        }
+    }
+
+    @ViewBuilder private var artwork: some View {
+        if work == nil {
+            SkeletonBlock(radius: 0)
+        } else {
+            ArtworkImage(art, title: "", pointWidth: wide ? 1024 : 430, blur: true)
+        }
+    }
+
+    /// The page's background coming in over the art towards [edge].
+    private func fade(to edge: UnitPoint) -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: palette.bg.opacity(0), location: 0),
+                .init(color: palette.bg.opacity(0.75), location: 0.55),
+                .init(color: palette.bg, location: 1),
+            ],
+            startPoint: UnitPoint(x: 1 - edge.x, y: 1 - edge.y),
+            endPoint: edge
+        )
     }
 
     @ViewBuilder private var hero: some View {
@@ -129,26 +282,27 @@ struct DetailPage<Rows: View, Actions: View>: View {
 
     /// The hero's lines in their styles: the eyebrow when there'll be one, the title and the details.
     private var heroSkeleton: some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
             if eyebrow != nil {
-                Text(verbatim: " ").font(.subheadline.weight(.semibold)).skeletonLine(width: 120, alignment: .center)
+                Text(verbatim: " ").font(.subheadline.weight(.semibold)).skeletonLine(width: 120)
             }
-            Text(verbatim: " ").font(.system(.title, design: .default, weight: .bold)).skeletonLine(width: 220, alignment: .center)
-            Text(verbatim: " ").font(.footnote).skeletonLine(width: 200, alignment: .center)
+            Text(verbatim: " ").font(.largeTitle.bold()).skeletonLine(width: 220)
+            Text(verbatim: " ").font(.subheadline).skeletonLine(width: 200)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func hero(_ work: WorkSummary) -> some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
             if let eyebrow {
                 Button(action: eyebrow.open) {
                     HStack(spacing: KivoTokens.spacing) {
                         Text(eyebrow.label).lineLimit(1)
                         Image(systemName: "chevron.right").font(.caption2.bold())
+                            .foregroundStyle(palette.textMuted)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textMuted)
+                    .foregroundStyle(palette.text)
                     .frame(minHeight: 44, alignment: .bottomLeading)
                     .contentShape(Rectangle())
                 }
@@ -157,19 +311,44 @@ struct DetailPage<Rows: View, Actions: View>: View {
             Text(work.labelledTitle)
                 .font(.largeTitle.bold())
                 .foregroundStyle(palette.text)
-                .multilineTextAlignment(.leading)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(work.labelledTitle))
                 .accessibilityAddTraits(.isHeader)
-            if !details.isEmpty || !badges.isEmpty {
-                DetailsLine(parts: details, badges: badges, after: details.count)
-                    .font(wide ? .subheadline : .footnote)
+            if !details.isEmpty {
+                Text(details.joined(separator: " · "))
+                    .font(.subheadline)
                     .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.leading)
             }
         }
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: wide ? KivoTokens.Container.prose : .infinity, alignment: .leading)
     }
+}
+
+private extension View {
+    /// Leaves the edge under the top bar to a pinned header's own ground.
+    @ViewBuilder func plainTopEdge(_ plain: Bool) -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectHidden(plain, for: .top)
+        } else {
+            self
+        }
+    }
+}
+
+/// A column's bounds, open past its top, bottom and trailing edges.
+private struct PastTrailingEdge: Shape {
+    func path(in rect: CGRect) -> Path {
+        let past: CGFloat = 400
+        return Path(CGRect(x: rect.minX, y: rect.minY - past, width: rect.width + past, height: rect.height + 2 * past))
+    }
+
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .mirrors }
+}
+
+extension EnvironmentValues {
+    /// Whether a detail page has its content in a column beside its title.
+    @Entry var detailSplit = false
+    /// Scrolls a detail page's content.
+    @Entry var detailScroll: ScrollViewProxy?
 }
 
 extension View {

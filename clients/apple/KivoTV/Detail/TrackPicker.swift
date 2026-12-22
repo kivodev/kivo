@@ -47,10 +47,6 @@ struct TrackPicker: View {
         name(selection ?? effective) ?? String(localized: "Automatic")
     }
 
-    var detailValue: String {
-        selection == nil ? automaticLabel : value
-    }
-
     var body: some View {
         if shows {
             Section {

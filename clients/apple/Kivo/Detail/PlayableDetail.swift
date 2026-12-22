@@ -2,14 +2,12 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A movie, an episode or another video: Play or Resume, My List and Mark
-/// as Watched, then the overview, the version, audio and subtitle choices,
-/// which carry into playback, trailers, cast, extras and collections. An episode has
-/// its series above its title and its season's episodes below, a shelf of
-/// cards in a regular width and a list in a compact one. Once it's in
-/// progress, a round Play from Beginning sits beside Resume. Download sits
-/// beside My List and Watched. Play uses the ready download by default.
-/// Stream Instead and Remove Download are in the ⋯ menu.
+/// A movie, an episode or another video: Play or Resume, Watchlist, Watched
+/// and Download, the overview, and Audio & Subtitles, whose choices carry
+/// into playback. A movie's cast and what's related to it follow in rows; an
+/// episode has its series above its title, and its series' seasons, cast and
+/// related titles in tabs. Play uses the ready download by default. Stream
+/// Instead and Remove Download are in the ⋯ menu.
 struct PlayableDetail: View {
     /// What shows of the work: its page's summary once read.
     let work: WorkSummary
@@ -18,8 +16,7 @@ struct PlayableDetail: View {
     let model: WorkPage
     @Environment(ServerModel.self) private var server
     @Environment(\.openWork) private var openWork
-    @Environment(\.kivoPalette) private var palette
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var tab = DetailTab.episodes
     /// Subtitles downloaded here, by version, shown until the work is read again with them.
     @State private var downloaded: [(versionId: String, track: Track)] = []
     /// File info, open over the page.
@@ -36,16 +33,6 @@ struct PlayableDetail: View {
         return shown.selectedVersion(versionId: versionId)
     }
 
-    /// The season's episodes; nil until they're read.
-    private var season: [WorkSummary]? {
-        page.episodes?.items
-    }
-
-    /// Why the season's episodes couldn't be read, when the server refused them.
-    private var seasonProblem: RequestProblem? {
-        page.episodes?.problem.flatMap { $0.isUnreachable ? nil : $0 }
-    }
-
     var body: some View {
         DetailPage(
             work: work,
@@ -53,50 +40,27 @@ struct PlayableDetail: View {
             eyebrow: work.episode.map { episode in
                 (label: episode.seriesTitle, open: { openWork(WorkRoute(seriesOf: episode)) })
             },
-            details: details,
-            badges: Display.app.qualityBadges(version: version)
+            details: DetailWords.details(work, genres: page.work?.genres),
+            overview: page.work?.overview,
+            tab: work.episode == nil ? nil : tab
         ) {
             actions
-                .actionRowInsets()
-            Overview(text: page.work?.overview)
-            if let read = page.work {
-                TrackChoices(work: read, version: version, choice: page.choice, model: model) { versionId, track in
+        } choices: {
+            if work.available {
+                PlaybackChoices(work: page.work, version: version, choice: page.choice, model: model) { versionId, track in
                     downloaded.append((versionId, track))
                 }
             }
-            if let episode = work.episode, let seasonId = episode.seasonId, season?.isEmpty != true {
-                SectionHeading(title: String(localized: "Season \(episode.seasonNumber)"))
-                    .detailRow(EdgeInsets(top: 20, leading: 20, bottom: 4, trailing: 20))
-                if let season, horizontalSizeClass == .regular {
-                    EpisodeShelf(episodes: season, current: work.id, focus: work.id)
-                } else if let season {
-                    ForEach(season, id: \.id) { episode in
-                        EpisodeRow(episode: episode, current: episode.id == work.id, showsSynopsis: false)
-                    }
-                } else if let seasonProblem {
-                    InlineFailure(title: String(localized: "Couldn't load this season."), problem: seasonProblem, retry: model.retry)
-                } else if horizontalSizeClass == .regular {
-                    EpisodeShelfSkeleton()
-                } else {
-                    EpisodeRowSkeletons(count: server.session.library.known(id: seasonId)?.season?.episodeCount?.intValue)
-                }
-            }
-            if let read = page.work {
+        } header: {
+            DetailTabHeader(tab: $tab, page: page, model: model)
+        } content: {
+            if work.episode != nil {
+                DetailTabContent(tab: tab, page: page, model: model, current: work.id, opened: true)
+            } else if let read = page.work {
                 CastRow(credits: read.credits)
-                CardRow(title: String(localized: "More like this"), works: read.similar ?? [])
-                TrailersRow(work: read)
-                if work.episode == nil, !read.genres.isEmpty {
-                    LabeledContent("Genres", value: read.genres.joined(separator: ", "))
-                        .font(.subheadline)
-                        .detailRow()
-                }
-                CardRow(title: String(localized: "Extras"), works: read.otherExtras())
-                ForEach(read.collections, id: \.id) { collection in
-                    CollectionRow(collection: collection)
-                }
+                RelatedRows(work: read)
             }
-            Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
-        } actions: {
+        } menu: {
             menu
         }
         .sheet(isPresented: $showingFileInfo) {
@@ -106,10 +70,6 @@ struct PlayableDetail: View {
                 }
             }
         }
-    }
-
-    private var details: [String] {
-        DetailWords.details(work, genres: nil)
     }
 
     private var canResume: Bool {
@@ -123,34 +83,17 @@ struct PlayableDetail: View {
         server.readyDownload(of: work.id)
     }
 
-    @ViewBuilder private var actions: some View {
-        if !work.available {
-            VStack(spacing: KivoTokens.spacing * 3) {
-                Text("This file is missing")
-                    .font(.headline)
-                    .foregroundStyle(palette.danger)
-                HStack(spacing: KivoTokens.spacing * 3) {
-                    UserStateButtons(work: work, page: page)
-                }
-                .controlSize(.large)
+    private var actions: some View {
+        ActionRow(work: work, page: page, resuming: canResume ? work : nil) {
+            PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play")) {
+                play(fromStart: false)
             }
-            .frame(maxWidth: .infinity)
-        } else {
-            ActionRow(work: work, page: page) {
-                PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play")) {
-                    play(fromStart: false)
-                }
-                if canResume {
-                    RestartButton { play(fromStart: true) }
-                }
-            } extra: {
-                downloadButton
+            if canResume {
+                RestartButton { play(fromStart: true) }
             }
+        } extra: {
+            DownloadButton(work: work, choice: choice)
         }
-    }
-
-    private var downloadButton: some View {
-        DownloadButton(work: work, choice: choice)
     }
 
     @ViewBuilder private var menu: some View {
@@ -227,138 +170,5 @@ struct PlayableDetail: View {
     /// Plays from the server, at this device's streaming quality.
     private func stream(fromStart: Bool) {
         server.player.play(choice, fromStart: fromStart)
-    }
-}
-
-/// A version change resets track choices to Automatic. A single audio track is read-only.
-private struct TrackChoices: View {
-    let work: WorkDetail
-    let version: Version?
-    let choice: PlayChoice
-    let model: WorkPage
-    let downloaded: (_ versionId: String, _ track: Track) -> Void
-    @Environment(ServerModel.self) private var server
-    @Environment(\.kivoPalette) private var palette
-    @State private var searching = false
-
-    var body: some View {
-        let audio = TrackPicker(
-            kind: .audio,
-            work: work, version: version,
-            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) })
-        )
-        let subtitles = TrackPicker(
-            kind: .subtitles,
-            work: work, version: version,
-            selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
-            search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
-        )
-        let hasAudio = audio.shows || !audio.tracks.isEmpty
-        let count = [work.versions.count > 1, hasAudio, subtitles.shows].filter { $0 }.count
-        if work.available, count > 0 {
-            // Keep one control as a row. Columns need room for their full text.
-            ViewThatFits(in: .horizontal) {
-                if count > 1 {
-                    HStack(spacing: 16) {
-                        controls(audio: audio, subtitles: subtitles, columns: true)
-                    }
-                    .frame(minWidth: KivoTokens.Container.form)
-                    .padding(.vertical, 10)
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    controls(audio: audio, subtitles: subtitles, columns: false)
-                }
-            }
-            .frame(maxWidth: KivoTokens.Container.prose, alignment: .leading)
-            .overlay(alignment: .top) { Divider() }
-            .overlay(alignment: .bottom) { Divider() }
-            .detailRow(EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20))
-            .sheet(isPresented: $searching) {
-                if let version {
-                    NavigationStack {
-                        SubtitleSearchView(
-                            search: { try await server.session.playback.subtitleResults(version: version) },
-                            download: { result in
-                                let track = try await server.session.playback.addSubtitle(version: version, resultId: result.id)
-                                downloaded(version.id, track)
-                                model.chooseSubtitle(id: track.id)
-                                searching = false
-                            }
-                        )
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button(String(localized: "Cancel")) { searching = false }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func controls(audio: TrackPicker, subtitles: TrackPicker, columns: Bool) -> some View {
-        let hasAudio = audio.shows || !audio.tracks.isEmpty
-        if work.versions.count > 1 {
-            choice(columns, String(localized: "Version"), systemImage: "square.3.layers.3d", value: version.map(DetailWords.versionLabel) ?? "") {
-                Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
-                    ForEach(work.versions, id: \.id) { version in
-                        Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
-                    }
-                }
-            }
-            if hasAudio || subtitles.shows { Divider() }
-        }
-        if audio.shows {
-            choice(columns, audio.title, systemImage: Symbols.audio, value: audio.detailValue) { audio }
-        } else if let track = audio.tracks.first {
-            row(columns, audio.title, systemImage: Symbols.audio, value: track.name, selectable: false)
-        }
-        if subtitles.shows {
-            if hasAudio { Divider() }
-            choice(columns, subtitles.title, systemImage: Symbols.subtitles, value: subtitles.detailValue) { subtitles }
-        }
-    }
-
-    private func choice<Content: View>(_ columns: Bool, _ title: String, systemImage: String, value: String, @ViewBuilder content: () -> Content) -> some View {
-        Menu {
-            content().pickerStyle(.inline)
-        } label: {
-            row(columns, title, systemImage: systemImage, value: value, selectable: true)
-        }
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(value))
-    }
-
-    private func row(_ columns: Bool, _ title: String, systemImage: String, value: String, selectable: Bool) -> some View {
-        let label = HStack(spacing: 8) {
-            Image(systemName: systemImage).frame(width: 20)
-            Text(title)
-        }
-        let detail = HStack(spacing: 8) {
-            Text(value).foregroundStyle(palette.text)
-            if selectable {
-                Image(systemName: "chevron.down").font(.caption2.bold())
-            }
-        }
-        return Group {
-            if columns {
-                VStack(alignment: .leading, spacing: 4) {
-                    label.font(.footnote)
-                    detail
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack(spacing: 8) {
-                    label.layoutPriority(1)
-                    Spacer(minLength: 4)
-                    detail.multilineTextAlignment(.trailing)
-                }
-            }
-        }
-        .font(.subheadline)
-        .foregroundStyle(palette.textMuted)
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
     }
 }

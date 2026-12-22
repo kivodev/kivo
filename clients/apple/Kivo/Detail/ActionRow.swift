@@ -2,40 +2,54 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
+/// What a page does with its work: what Play starts, where that names more
+/// than the page, how far through it the user is, Play or Resume with
+/// Restart, and Watchlist, Watched and [extra]. A missing file has no Play.
 struct ActionRow<Primary: View, Extra: View>: View {
     let work: WorkSummary
     let page: WorkPageState
+    /// The episode Play plays, on a series' page.
     var target: String?
-    var secondary: String?
+    /// What Resume resumes; nil when Play starts from the beginning.
+    var resuming: WorkSummary?
     @ViewBuilder let primary: () -> Primary
-    @ViewBuilder var extra: () -> Extra
+    @ViewBuilder let extra: () -> Extra
     @Environment(\.kivoPalette) private var palette
     @Environment(\.wide) private var wide
 
     var body: some View {
         VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
-            if let target {
-                Text(target).font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                    .accessibilityIdentifier("episode-target")
+            if work.available {
+                if let target {
+                    Text(target).font(.headline)
+                        .foregroundStyle(palette.text)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("episode-target")
+                }
+                if let resuming, let progress = resuming.progress, let left = resuming.timeLeft {
+                    HStack(spacing: KivoTokens.spacing * 3) {
+                        ProgressBar(value: progress).clipShape(Capsule())
+                        Text(left)
+                            .font(.footnote)
+                            .foregroundStyle(palette.textMuted)
+                            .fixedSize()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("resume-progress")
+                }
+                HStack(spacing: KivoTokens.spacing * 2) { primary() }
+            } else {
+                Text("This file is missing")
+                    .font(.headline)
+                    .foregroundStyle(palette.danger)
             }
-            HStack(spacing: 8) { primary() }
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: KivoTokens.spacing * 2) {
                 UserStateButtons(work: work, page: page)
-                extra()
+                if work.available { extra() }
             }
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            if let secondary {
-                Text(secondary)
-                    .font(.footnote)
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
         }
-        .controlSize(.large)
         .wideWidth(KivoTokens.Container.form, wide: wide)
-        .wideWidth(.infinity, wide: wide)
     }
 }
 
@@ -83,27 +97,28 @@ struct PlayButton: View {
     }
 }
 
-/// Play from Beginning, a round button beside Resume.
+/// Plays from the beginning, beside Resume.
 struct RestartButton: View {
     let action: () -> Void
     @Environment(\.kivoPalette) private var palette
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: Symbols.playFromBeginning)
-                .roundButtonSymbol()
-                .accessibilityLabel(Text("Play from beginning"))
+            Label(String(localized: "Restart"), systemImage: Symbols.playFromBeginning)
+                .font(.headline)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minHeight: 36)
         }
         .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
+        .buttonBorderShape(.capsule)
         .tint(palette.text)
         .accessibilityIdentifier("play-from-beginning")
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
 /// Watchlist and completion actions for this work.
-struct UserStateButtons: View {
+private struct UserStateButtons: View {
     let work: WorkSummary
     let page: WorkPageState
     @Environment(ServerModel.self) private var server
