@@ -1,7 +1,7 @@
 package com.mmcdole.kivo.android.mobile.detail
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
@@ -55,8 +56,8 @@ import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.SUBTITLES_OFF
 
 /**
- * What the next play uses, "English · Subtitles off", in one row that opens
- * a sheet of the versions and tracks to choose from, the ones that play
+ * What the next play uses, "Audio English  Subtitles Off", in one row that
+ * opens a sheet of the versions and tracks to choose from, the ones that play
  * checked. A choice applies at once, and another version's tracks start at
  * the server's choice. A [downloaded] work plays its file, so only its
  * subtitles are there to choose.
@@ -70,12 +71,13 @@ internal fun PlaybackChoices(work: WorkDetail, choices: PlayChoice, model: Detai
     val audioId = choices.audioTrackId ?: version.audioTrackId
     val subtitleId = choices.subtitleTrackId ?: version.subtitleTrackId ?: SUBTITLES_OFF
     var open by rememberSaveable { mutableStateOf(false) }
-    val words = listOfNotNull(
-        work.versionWords(version).takeUnless { downloaded },
-        (audio.firstOrNull { it.id == audioId } ?: audio.firstOrNull())?.takeUnless { downloaded }?.let { audioWords(it) },
-        subtitles.firstOrNull { it.id == subtitleId }?.let { stringResource(R.string.mobile_subtitles_in, it.languageName) } ?: stringResource(R.string.mobile_subtitles_are_off),
+    // The version goes unnamed: "4K" says what it is.
+    val settings = listOfNotNull(
+        work.versionWords(version)?.takeUnless { downloaded }?.let { null to it },
+        (audio.firstOrNull { it.id == audioId } ?: audio.firstOrNull())?.takeUnless { downloaded }?.let { stringResource(R.string.mobile_audio) to audioWords(it) },
+        stringResource(R.string.mobile_subtitles) to (subtitles.firstOrNull { it.id == subtitleId }?.languageName ?: stringResource(R.string.mobile_off)),
     )
-    ChoicesRow(words.joinToString(" · ")) { open = true }
+    ChoicesRow(settings) { open = true }
     if (!open) return
     ChoicesSheet(stringResource(R.string.mobile_audio_and_subtitles), onDismiss = { open = false }) {
         if (!downloaded && work.versions.size > 1) {
@@ -108,8 +110,9 @@ private fun versionNote(version: Version): String {
     return listOfNotNull(codec, Display.size(version.sizeBytes)).joinToString(" · ")
 }
 
+/** The row of [settings], each a name, where it needs one, and its value. */
 @Composable
-private fun ChoicesRow(words: String, onClick: () -> Unit) {
+private fun ChoicesRow(settings: List<Pair<String?, String>>, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         onClick = onClick,
@@ -124,9 +127,13 @@ private fun ChoicesRow(words: String, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Default.Tune, null, tint = muted)
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.mobile_audio_and_subtitles), style = MaterialTheme.typography.titleSmall)
-                Text(words, style = MaterialTheme.typography.bodySmall, color = muted)
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(space(4)), verticalArrangement = Arrangement.spacedBy(space(1))) {
+                for ((name, value) in settings) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (name != null) Text(name, style = MaterialTheme.typography.bodyMedium, color = muted)
+                        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
             Icon(Icons.Default.KeyboardArrowDown, null, tint = muted)
         }

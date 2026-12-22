@@ -218,10 +218,8 @@
     <string name="mobile_audio">Audio</string>
     <string name="mobile_subtitles">Subtitles</string>
     <string name="mobile_off">Off</string>
-    <!-- What Audio & Subtitles plays, by language: "English commentary · Subtitles off". -->
+    <!-- The audio a detail page plays, by language: "English commentary". -->
     <string name="mobile_audio_commentary">%1$s commentary</string>
-    <string name="mobile_subtitles_in">%1$s subtitles</string>
-    <string name="mobile_subtitles_are_off">Subtitles off</string>
     <string name="mobile_use_automatic">Use automatic</string>
     <string name="mobile_remembered_for_show">%1$s · Remembered for this show</string>
     <string name="mobile_more">More</string>
