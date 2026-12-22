@@ -34,20 +34,12 @@ final class DetailWordsTests: XCTestCase {
         XCTAssertNil(movie.caption)
     }
 
-    func testTheBadgesFollowAMoviesYear() {
-        let heat = work(year: 1995)
-        XCTAssertEqual(DetailWords.badgesFollow(heat), 1)
-        XCTAssertEqual(DetailWords.details(heat, genres: ["Crime"]).first, "1995")
+    func testAMoviesDetailsStartWithItsYear() {
+        XCTAssertEqual(DetailWords.details(work(year: 1995), genres: ["Crime"]).first, "1995")
     }
 
-    func testAWorkWithoutAYearHasTheBadgesFirst() {
-        XCTAssertEqual(DetailWords.badgesFollow(work()), 0)
-    }
-
-    func testTheBadgesFollowAnEpisodesCodeAndAirDate() {
+    func testAnEpisodesDetailsStartWithItsCode() {
         let aired = work(episode: episode(airDate: Kotlinx_datetimeLocalDate(year: 2018, month: 1, day: 28)))
-        XCTAssertEqual(DetailWords.badgesFollow(aired), 2)
         XCTAssertEqual(DetailWords.details(aired, genres: nil).first, "S1 · E4")
-        XCTAssertEqual(DetailWords.badgesFollow(work(episode: episode(airDate: nil))), 1)
     }
 }

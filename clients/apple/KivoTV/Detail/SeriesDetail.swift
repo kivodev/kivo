@@ -147,7 +147,8 @@ struct SeasonRow: View {
                 }
             }
             .scrollClipDisabled()
-            .onAppear {
+            // Once the episodes and the one to open on are read, and laid out.
+            .task(id: [episodes?.first?.id, focus]) {
                 if let focus { scroller.scrollTo(focus, anchor: .leading) }
             }
         }
@@ -157,8 +158,8 @@ struct SeasonRow: View {
 
 /// An episode's card in its season's row: its still, with how far through
 /// it the user is or a check once watched, then its number and title, and
-/// its runtime, or the time left in the accent, running into [lines] lines
-/// of its synopsis.
+/// Watched, the time left or its runtime, running into [lines] lines of its
+/// synopsis.
 struct EpisodeLockup: View {
     let episode: WorkSummary
     var lines = 1
@@ -203,9 +204,16 @@ struct EpisodeLockup: View {
         .contextMenu { WorkMenu(work: episode) }
     }
 
-    /// The runtime, or the time left in the accent, then the synopsis.
+    /// "Watched", "18 min left" or "49m".
+    private var status: String? {
+        if episode.userState?.played == true { return String(localized: "Watched") }
+        if episode.resumeMs != nil, let left = episode.timeLeft { return left }
+        return episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }
+    }
+
+    /// Where the user is in it, then the synopsis.
     private var detail: Text {
-        let time = episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }.map {
+        let time = status.map {
             Text(verbatim: $0)
                 .fontWeight(KivoTokens.Weight.medium)
                 .foregroundStyle(palette.text)

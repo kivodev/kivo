@@ -39,7 +39,7 @@ struct PlayableDetail: View {
                         .buttonStyle(.borderless)
                         .font(.headline)
                 }
-                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres), badges: Display.app.qualityBadges(version: version), overview: page.work.map { $0.overview } ?? " ")
+                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres) + quality(version), overview: page.work.map { $0.overview } ?? " ")
                 actions
             }
         } rows: {
@@ -66,6 +66,12 @@ struct PlayableDetail: View {
                 FileInfoPanel(facts: FileFacts.companion.of(version: version))
             }
         }
+    }
+
+    /// The picture of the version that plays, "4K HDR", for the end of the details line.
+    private func quality(_ version: Version?) -> [String] {
+        let words = Display.app.qualityBadges(version: version)
+        return words.isEmpty ? [] : [words.joined(separator: " ")]
     }
 
     /// Opens File info while there's a version to describe.

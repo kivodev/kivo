@@ -122,8 +122,6 @@ struct DetailPage<Hero: View, Rows: View>: View {
 struct HeroTitle: View {
     let work: WorkSummary
     let details: [String]
-    /// The selected version's quality, boxed after the year.
-    var badges: [String] = []
     let overview: String?
     @Environment(\.kivoPalette) private var palette
 
@@ -142,8 +140,8 @@ struct HeroTitle: View {
                     .lineLimit(2)
             }
             .frame(maxWidth: logo == nil ? 1100 : 560, maxHeight: logo == nil ? nil : 200, alignment: .leading)
-            if !details.isEmpty || !badges.isEmpty {
-                DetailsLine(parts: details, badges: badges, after: DetailWords.badgesFollow(work))
+            if !details.isEmpty {
+                Text(details.joined(separator: " · "))
                     .kivoStyle(KivoTokens.TextSize.sm)
                     .foregroundStyle(palette.textMuted)
             }
@@ -286,7 +284,8 @@ struct DetailActionStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.vertical, KivoTokens.spacing * 3)
+            .padding(.horizontal, KivoTokens.spacing * 6)
+            .padding(.vertical, KivoTokens.spacing * 4)
             .foregroundStyle(focused ? palette.bg : on ? palette.accent : palette.text)
             .background(focused ? palette.text : .clear, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
             .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.05 : 1)
@@ -298,13 +297,12 @@ struct DetailActionLabel: View {
     let symbol: String
 
     var body: some View {
-        VStack(spacing: KivoTokens.spacing * 5) {
+        HStack(spacing: KivoTokens.spacing * 4) {
             Image(systemName: symbol)
-                .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
-            Text(title).font(.caption)
+            Text(title)
         }
-        .frame(minWidth: 150)
+        .font(.caption)
         .accessibilityElement(children: .combine)
     }
 }
@@ -323,6 +321,7 @@ struct PlayButton: View {
                     Text(left).fontWeight(.medium).opacity(0.8)
                 }
             }
+            .fixedSize()
         }
     }
 }

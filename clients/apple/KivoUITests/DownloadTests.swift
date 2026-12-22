@@ -45,10 +45,11 @@ final class DownloadTests: XCTestCase {
         XCTAssert(download.waitForExistence(timeout: 20), "the movie's page has no Download")
         sleep(2)
         // Its subtitle, which comes inside the converted file.
-        app.buttons["Subtitles"].tap()
+        app.buttons["playback-choices"].tap()
         let english = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'English'")).firstMatch
-        XCTAssert(english.waitForExistence(timeout: 5), "the subtitle menu has no English")
+        XCTAssert(english.waitForExistence(timeout: 5), "Audio & Subtitles has no English")
         english.tap()
+        app.buttons["Done"].tap()
         sleep(1)
         download.press(forDuration: 1.2)
         let standard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Standard'")).firstMatch
@@ -210,7 +211,7 @@ final class DownloadTests: XCTestCase {
         // Restart, in the ⋯ menu, plays the download from the start.
         XCTAssert(play.waitForExistence(timeout: 10), "the movie's page has no Resume")
         app.buttons["more"].tap()
-        let fromStart = app.buttons["play-from-beginning"]
+        let fromStart = app.buttons["Restart"]
         XCTAssert(fromStart.waitForExistence(timeout: 5), "the menu has no Restart")
         sleep(1)
         keep("ios-dl2-restart")

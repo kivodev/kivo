@@ -103,7 +103,6 @@ struct RestartItem: View {
             Button(action: action) {
                 Label(String(localized: "Restart"), systemImage: Symbols.playFromBeginning)
             }
-            .accessibilityIdentifier("play-from-beginning")
         }
     }
 }
