@@ -55,13 +55,22 @@ final class DetailPageTests: XCTestCase {
         scrollDown()
         sleep(1)
         keep("show-episodes")
-        for tab in ["cast", "related"] {
+        // A wide landscape window has rows in place of tabs.
+        let tabbed = app.buttons["tab-episodes"].exists
+        if !tabbed {
+            app.buttons["all-episodes"].tap()
+            XCTAssert(app.navigationBars["Episodes"].waitForExistence(timeout: 5), "See all didn't open the season")
+            sleep(1)
+            keep("show-all")
+            app.buttons["Done"].tap()
+        }
+        for tab in tabbed ? ["cast", "related"] : [] {
             app.buttons["tab-\(tab)"].tap()
             sleep(1)
             XCTAssert(app.buttons["tab-\(tab)"].isSelected, "\(tab) isn't open")
             keep("show-\(tab)")
         }
-        app.buttons["tab-episodes"].tap()
+        if tabbed { app.buttons["tab-episodes"].tap() }
 
         let episode = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "episode", "left")).firstMatch
         XCTAssert(episode.waitForExistence(timeout: 5), "no episode is part watched")

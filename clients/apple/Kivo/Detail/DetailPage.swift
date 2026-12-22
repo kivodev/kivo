@@ -12,10 +12,10 @@ import SwiftUI
 ///
 /// In a wide window that's wider than tall, the title down to [choices] sit
 /// at the leading side of the art, a phone's width across, and [content]'s
-/// rows run the window's width under them. A page with a long list, a
-/// season's episodes or a book's chapters, has two columns there instead:
-/// the title down to [choices] stay in the leading one, and [content]
-/// scrolls in the other, laid out as on a phone.
+/// rows run the window's width under them, what's in tabs elsewhere too. A
+/// book's page has two columns there instead, as a show's does with the
+/// episodesBeside setting: the title down to [choices] stay in the leading
+/// one, and [content] scrolls in the other, laid out as on a phone.
 ///
 /// [header], a tabbed page's tabs, stays at the top while [content] scrolls
 /// under it. Without a work, it's the page's skeleton. A read that failed
@@ -42,6 +42,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
     /// How far the page, or its content's column, has scrolled.
     @State private var scroll: CGFloat = 0
     @State private var headerPinned = false
+    @AppStorage(AppSettingsKey.episodesBeside) private var episodesBeside = false
 
     /// At most a header's height.
     private static var headerHeight: CGFloat { 44 }
@@ -50,7 +51,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
     var body: some View {
         GeometryReader { geometry in
             let landscape = wide && geometry.size.width > geometry.size.height
-            let split = landscape && (tab != nil || work?.book != nil)
+            let split = landscape && (tab == nil ? work?.book != nil : episodesBeside)
             // The art shows at 16:9 below the top bar, and runs up under it.
             let artHeight = landscape ? geometry.size.height * 0.85 : wide
                 ? min(geometry.size.width * 9 / 16, geometry.size.height * 0.55)
@@ -100,12 +101,12 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                 .offset(y: -max(0, scroll))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea()
-            scrolling(geometry) {
+            scrolling(geometry, tabbed: tab != nil && !landscape) {
                 if landscape {
                     // Short of the window's height, so the first row shows under it.
                     beside
                         .frame(width: leadWidth(geometry.size))
-                        .frame(maxWidth: .infinity, minHeight: geometry.size.height * 0.82, alignment: .bottomLeading)
+                        .frame(maxWidth: .infinity, minHeight: geometry.size.height * (tab == nil ? 0.82 : 0.72), alignment: .bottomLeading)
                         .environment(\.wide, false)
                 } else {
                     hero
@@ -118,6 +119,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                     choices()
                 }
             }
+            .environment(\.detailRows, landscape)
         }
     }
 
@@ -133,7 +135,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
             .overlay {
                 if landscape {
                     GeometryReader { art in
-                        fade(to: .leading).frame(width: art.size.width * 0.7)
+                        fade(to: .leading).frame(width: art.size.width * 0.8)
                     }
                 }
             }
@@ -168,7 +170,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(width: lead)
-            scrolling(geometry) {}
+            scrolling(geometry, tabbed: tab != nil) {}
             // Rows of cards run on under a side bar, but not over the leading column.
             .scrollClipDisabled()
             .clipShape(PastTrailingEdge())
@@ -206,13 +208,13 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
     // MARK: Parts
 
     /// [lead], then the page's content under its header, scrolling together.
-    private func scrolling<Lead: View>(_ geometry: GeometryProxy, @ViewBuilder lead: @escaping () -> Lead) -> some View {
+    private func scrolling<Lead: View>(_ geometry: GeometryProxy, tabbed: Bool, @ViewBuilder lead: @escaping () -> Lead) -> some View {
         let top = geometry.safeAreaInsets.top
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     lead()
-                    if tab != nil {
+                    if tabbed {
                         Color.clear.frame(height: 1).padding(.bottom, -1).id(Self.contentTop)
                         Section {
                             LazyVStack(alignment: .leading, spacing: 0) {
@@ -245,7 +247,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                 if headerPinned { proxy.scrollTo(Self.contentTop, anchor: .top) }
             }
             .environment(\.detailScroll, proxy)
-            .plainTopEdge(tab != nil)
+            .plainTopEdge(tabbed)
         }
     }
 
@@ -355,6 +357,8 @@ private struct PastTrailingEdge: Shape {
 extension EnvironmentValues {
     /// Whether a detail page has its content in a column beside its title.
     @Entry var detailSplit = false
+    /// Whether what a detail page's tabs hold is in rows, one under another.
+    @Entry var detailRows = false
     /// Scrolls a detail page's content.
     @Entry var detailScroll: ScrollViewProxy?
 }

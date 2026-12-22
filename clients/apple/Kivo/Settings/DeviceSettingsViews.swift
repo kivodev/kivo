@@ -89,9 +89,10 @@ struct ClearDownloadsDialog: ViewModifier {
     }
 }
 
-/// Appearance: the theme.
+/// Appearance: the theme, and the layout of a show's page in a wide window.
 struct AppearanceSettingsView: View {
     @Environment(AppModel.self) private var app
+    @AppStorage(AppSettingsKey.episodesBeside) private var episodesBeside = false
 
     var body: some View {
         @Bindable var app = app
@@ -102,6 +103,12 @@ struct AppearanceSettingsView: View {
                     Text("Dark").tag(Theme.dark)
                     Text("Light").tag(Theme.light)
                 }
+            }
+            Section {
+                Toggle(String(localized: "Episodes beside the title"), isOn: $episodesBeside)
+                    .accessibilityIdentifier("episodes-beside")
+            } footer: {
+                Text("On an open iPhone Duo or an iPad in landscape, a show's episodes scroll in their own column.")
             }
         }
         .pickerStyle(.navigationLink)

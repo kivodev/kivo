@@ -74,7 +74,7 @@ struct DetailTabHeader: View {
     }
 }
 
-/// The open tab's rows.
+/// The open tab's rows, or in a wide window without tabs, every tab's.
 struct DetailTabContent: View {
     let tab: DetailTab
     let page: WorkPageState
@@ -83,12 +83,21 @@ struct DetailTabContent: View {
     let current: String?
     /// Whether the current episode's page is the one open.
     var opened = false
+    @Environment(\.detailRows) private var rows
 
     var body: some View {
-        switch tab {
-        case .episodes: EpisodeList(page: page, model: model, current: current, opened: opened)
-        case .cast: CreditList(credits: page.work?.credits ?? [])
-        case .related: if let work = page.work { RelatedRows(work: work) }
+        if rows {
+            EpisodeCards(page: page, model: model, current: current, opened: opened)
+            if let work = page.work {
+                CastRow(credits: work.credits)
+                RelatedRows(work: work)
+            }
+        } else {
+            switch tab {
+            case .episodes: EpisodeList(page: page, model: model, current: current, opened: opened)
+            case .cast: CreditList(credits: page.work?.credits ?? [])
+            case .related: if let work = page.work { RelatedRows(work: work) }
+            }
         }
     }
 }

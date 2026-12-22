@@ -135,11 +135,11 @@ final class IPadLayoutTests: XCTestCase {
         keep("ipad-third-search")
     }
 
-    /// A series at full screen has its season menu and episodes in a column
-    /// beside its title; a third of the screen has them under the title. The series is `KIVO_SERIES`
+    /// A series at full screen has its season menu over a row of episode
+    /// cards; a third of the screen has them in a list. The series is `KIVO_SERIES`
     /// (Severance by default), found by Search. It changes nothing on the
     /// server.
-    func testSeasonsBesideTheTitle() throws {
+    func testSeasonsAndEpisodes() throws {
         let series = environment["KIVO_SERIES"] ?? "Severance"
         try signIn(app, home: app.homeTab, allowingLocalNetwork: true)
         fill()
@@ -173,7 +173,7 @@ final class IPadLayoutTests: XCTestCase {
 
         let episodes = app.buttons.matching(identifier: "episode")
         XCTAssert(episodes.firstMatch.waitForExistence(timeout: 10), "the season has no episodes")
-        XCTAssertGreaterThan(episodes.firstMatch.frame.minX, app.buttons["play"].frame.maxX, "full screen's episodes aren't beside the title")
+        XCTAssert(app.buttons["all-episodes"].exists, "full screen's episodes aren't a row of cards")
 
         resize(toFraction: 0.33)
         XCTAssert(seasons.waitForExistence(timeout: 10), "a third of the screen has no season menu")
