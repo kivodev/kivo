@@ -73,11 +73,7 @@ func (s *Service) sample(ctx context.Context, req media.SampleRequest) (*detect.
 func audioTrack(f catalog.File, language string) (int, bool) {
 	first := -1
 	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) != media.Audio {
-			continue
-		}
-		var mt media.Track
-		if json.Unmarshal(t.Info, &mt) == nil && mt.IsCommentary() {
+		if m := t.Media(); m.Kind != media.Audio || m.IsCommentary() {
 			continue
 		}
 		if language != "" && media.BaseLanguage(t.Language) == media.BaseLanguage(language) {

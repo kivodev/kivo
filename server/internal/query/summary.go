@@ -137,12 +137,8 @@ var summaryColumns = `w.id, w.kind, w.title, w.sort_title, w.parent_id, w.root_i
     CROSS JOIN user_state su ON su.user_id = @user AND su.work_id = sw.id WHERE sw.root_id = w.id)
   ELSE us.last_played_at END, 0) AS last_played_at,
   CASE w.kind
-    WHEN 'series' THEN (SELECT count(*) FROM work e WHERE e.root_id = w.id AND e.kind = 'episode'
-      AND EXISTS (SELECT 1 FROM work_library el WHERE el.work_id = e.id AND ` + catalog.Granted("el.library_id") + `)
-      AND NOT EXISTS (SELECT 1 FROM user_state eu WHERE eu.user_id = @user AND eu.work_id = e.id AND eu.played))
-    WHEN 'season' THEN (SELECT count(*) FROM work e WHERE e.parent_id = w.id AND e.kind = 'episode'
-      AND EXISTS (SELECT 1 FROM work_library el WHERE el.work_id = e.id AND ` + catalog.Granted("el.library_id") + `)
-      AND NOT EXISTS (SELECT 1 FROM user_state eu WHERE eu.user_id = @user AND eu.work_id = e.id AND eu.played))
+    WHEN 'series' THEN (SELECT count(*) FROM ` + unplayedEpisodes("e.root_id") + `)
+    WHEN 'season' THEN (SELECT count(*) FROM ` + unplayedEpisodes("e.parent_id") + `)
     ELSE 0 END AS unplayed,
   w.community_rating, w.community_votes, w.content_rating, us.version_id`
 

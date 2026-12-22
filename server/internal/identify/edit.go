@@ -107,7 +107,7 @@ func (i *Identifier) contentRating(ctx context.Context, work id.ID, name string)
 	ratings := i.deps.Metadata.ContentRatings(country)
 	n := slices.IndexFunc(ratings, func(r metadata.ContentRating) bool { return r.Name == name })
 	if n < 0 {
-		return metadata.ContentRating{}, fault.About(ErrContentRating, fault.Field{Name: "contentRating", Code: "invalid"})
+		return metadata.ContentRating{}, fault.About(ErrContentRating, fault.Field{Name: "/contentRating", Code: "invalid"})
 	}
 	return ratings[n], nil
 }

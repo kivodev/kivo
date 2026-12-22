@@ -17,7 +17,7 @@ import (
 func (s *Planner) RememberSwitch(ctx context.Context, plan *Plan, user id.ID, pick TrackPick) {
 	u, err := s.deps.Users.User(ctx, user)
 	if err != nil {
-		slog.WarnContext(ctx, "playback: remember track choice", "work", plan.Work, "err", err)
+		slog.WarnContext(ctx, "mediaplan: remember track choice", "work", plan.Work, "err", err)
 		return
 	}
 	s.RememberTracks(ctx, plan, s.Preferences(ctx, u, plan.Work), pick)
@@ -34,7 +34,7 @@ func (s *Planner) RememberTracks(ctx context.Context, plan *Plan, prefs Preferen
 		err = s.deps.Userstate.SetTrackChoice(ctx, prefs.user, prefs.series, c)
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "playback: remember track choice", "work", plan.Work, "err", err)
+		slog.WarnContext(ctx, "mediaplan: remember track choice", "work", plan.Work, "err", err)
 	}
 }
 
