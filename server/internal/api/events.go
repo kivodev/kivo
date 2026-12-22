@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
+	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/playback"
@@ -140,10 +141,16 @@ func (s *Server) stream(ctx context.Context, conn *websocket.Conn, c caller) {
 				return
 			}
 		case <-tick.C:
-			now, ok := s.stillSignedIn(ctx, c)
-			if !ok {
+			now, err := s.recheck(ctx, c)
+			if errors.Is(err, auth.ErrUnauthenticated) {
 				_ = conn.Close(closeSessionEnded, "session ended")
 				return
+			}
+			if err != nil {
+				// Clients sign out when told the session ended, so only a
+				// definite answer closes the socket.
+				s.log.WarnContext(ctx, "api: recheck a live-events session", "err", err)
+				continue
 			}
 			// Current permissions decide what arrives, as on every request.
 			if !sameScope(v, now) {
@@ -172,15 +179,18 @@ func (s *Server) send(ctx context.Context, conn *websocket.Conn, msg any) error 
 	return wsjson.Write(ctx, conn, msg)
 }
 
-// stillSignedIn rechecks the socket's session and user, so a revoked
-// session or a disabled user loses the socket within one interval. It
-// returns the Viewer built from current permissions.
-func (s *Server) stillSignedIn(ctx context.Context, c caller) (users.Viewer, bool) {
-	if alive, err := s.identity.auth.Alive(ctx, c.Caller); err != nil || !alive {
-		return users.Viewer{}, false
+// recheck returns the socket's Viewer built from current permissions. It
+// returns auth.ErrUnauthenticated once the session is revoked or its user
+// disabled, so the socket closes within one interval.
+func (s *Server) recheck(ctx context.Context, c caller) (users.Viewer, error) {
+	alive, err := s.identity.auth.Alive(ctx, c.Caller)
+	if err != nil {
+		return users.Viewer{}, err
 	}
-	v, err := s.identity.users.Viewer(ctx, c.User)
-	return v, err == nil
+	if !alive {
+		return users.Viewer{}, auth.ErrUnauthenticated
+	}
+	return s.identity.viewerOf(ctx, c.Caller)
 }
 
 // sameScope reports whether two Viewers admit the same events.
