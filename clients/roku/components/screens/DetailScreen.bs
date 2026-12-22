@@ -31,7 +31,7 @@ sub init()
     KivoUi.style(m.eyebrow, KivoTokens.TextSize.sm, KivoTokens.Color.accentHover, true)
     KivoUi.style(m.title, KivoTokens.TextSize.title, KivoTokens.Color.text, true)
     KivoUi.style(m.details, KivoTokens.TextSize.base, KivoTokens.Color.text)
-    KivoUi.style(m.nextLine, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
+    KivoUi.style(m.nextLine, KivoTokens.TextSize.base, KivoTokens.Color.text)
     KivoUi.style(m.overview, KivoTokens.TextSize.base, KivoTokens.Color.text)
     KivoUi.style(m.missing, KivoTokens.TextSize.base, KivoTokens.Color.warning, true)
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
@@ -195,7 +195,10 @@ sub showActions(work as KivoApi.WorkDetail)
     if choices.Count() = 0 then choices.Push({ id: "more", label: "Options" })
     m.actions.numRows = choices.Count()
     KivoUi.actions(m.actions, choices)
-    m.panel.height = 16 + choices.Count() * 82
+    top = 0
+    if m.nextLine.text <> "" then top = 58
+    m.actions.translation = [1304, 121 + top]
+    m.panel.height = 16 + top + choices.Count() * 82
     m.panel.visible = true
     updateHint()
 end sub

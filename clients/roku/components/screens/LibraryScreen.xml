@@ -4,7 +4,7 @@
     <Label id="heading" translation="[96, 48]" width="720" />
     <LabelList id="titles" translation="[560, 48]" itemSize="[150, 64]" numRows="1" visible="false" />
     <LabelList id="collections" translation="[722, 48]" itemSize="[240, 64]" numRows="1" visible="false" />
-    <Label id="status" translation="[980, 60]" width="500" horizAlign="right" />
+    <Label id="status" translation="[980, 48]" width="500" height="64" horizAlign="right" vertAlign="center" />
     <LabelList id="options" translation="[1504, 48]" itemSize="[320, 64]" numRows="1" vertFocusAnimationStyle="floatingFocus" />
     <MarkupGrid id="grid" translation="[96, 136]" itemComponentName="PosterItem"
       numColumns="6" numRows="2" itemSize="[232, 394]" itemSpacing="[66, 28]"
