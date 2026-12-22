@@ -1,17 +1,13 @@
 import type { ReactNode } from "react";
 import type { ImageRef, WorkDetail, WorkSummary } from "@/api/schemas";
 import { Artwork } from "@/components/Artwork";
-import { hdrName, resolutionName } from "@/components/trackLabels";
 import { labelledTitle } from "@/components/workLabels";
 import { formatCommunityRating, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup } from "@/tv/focus";
 import { tvMotion } from "@/tv/motion";
-import { DetailMenu } from "./DetailMenu";
-import { useDetailSearch } from "./detailSearch";
+import { DetailMenu, type SeasonMark } from "./DetailMenu";
 import { Overview } from "./Overview";
-import { PlayFromStartButton } from "./PlaybackControls";
-import { selectedVersion } from "./versions";
 import { WatchToggles } from "./WatchToggles";
 
 type Props = {
@@ -26,9 +22,11 @@ type Props = {
   primary?: ReactNode;
   /** What the primary button plays, shown above Play or Resume. */
   playing?: ReactNode;
-  /** Play from beginning, a button beside the primary one once there's progress. */
-  onPlayFromStart?: () => void;
-  /** Pickers under the actions. */
+  /** Restart, in the ⋯ menu once there's progress. */
+  onRestart?: () => void;
+  /** Marking the open season watched, in the ⋯ menu of a series with several. */
+  season?: SeasonMark;
+  /** Audio & Subtitles: under the actions, or on TV one of them. */
   children?: ReactNode;
   /**
    * On TV, a hero as wide as the screen with room for a long overview, as
@@ -60,23 +58,6 @@ function MetaLine({ work }: { work: WorkDetail }) {
   if (work.contentRating) parts.push(work.contentRating);
   if (isTv && work.genres.length > 0) parts.push(work.genres.slice(0, 2).join(", "));
   return <p className="text-sm text-text-muted">{parts.join(" · ")}</p>;
-}
-
-function Quality({ work }: { work: WorkDetail }) {
-  const [search] = useDetailSearch();
-  const version = selectedVersion(work, search.version);
-  const labels = [version?.resolution && resolutionName(version.resolution), version?.hdr && hdrName(version.hdr)];
-  return labels.map(
-    (label) =>
-      label && (
-        <span
-          key={label}
-          className="whitespace-nowrap rounded-sm border border-current px-1 text-xs font-semibold uppercase text-text-muted"
-        >
-          {label}
-        </span>
-      ),
-  );
 }
 
 /**
@@ -120,7 +101,8 @@ export function DetailHeader({
   meta,
   primary,
   playing,
-  onPlayFromStart,
+  onRestart,
+  season,
   children,
   tvWide = false,
   cascadeCount = 0,
@@ -128,7 +110,7 @@ export function DetailHeader({
 }: Props) {
   const image = backdrop ?? work.images.backdrop;
   const overview = (work.overview || holdOverview) && (
-    <div className={tvWide ? "tv:max-w-prose-tv" : ""}>
+    <div className={`phone:order-1 ${tvWide ? "tv:max-w-prose-tv" : ""}`}>
       <Overview text={work.overview} lines={3} hold={holdOverview} tvLines={tvWide ? 4 : 3} title={work.title} />
     </div>
   );
@@ -161,35 +143,33 @@ export function DetailHeader({
           >
             {labelledTitle(work)}
           </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {meta ?? <MetaLine work={work} />}
-            {!isTv && <Quality work={work} />}
-          </div>
-          <div className="flex flex-col gap-2">
+          {meta ?? <MetaLine work={work} />}
+          {/* On a phone the description follows the buttons, so they show on the first screen. */}
+          {overview}
+          <div className="flex flex-col gap-2 tv:w-fit">
             {playing && (
               <p data-part="playing" className="line-clamp-2 font-semibold text-text tv:line-clamp-1">
                 {playing}
               </p>
             )}
-
-            {primary && (
-              <TvFocusGroup focusKey="hero-playback" enterOn="play" returns line>
-                <div className="flex max-w-sm items-center gap-3 tv:max-w-72 [&_[data-part=play]]:grow [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:rounded-full [&_[data-part=restart]]:rounded-full">
-                  {primary}
-                  {onPlayFromStart && <PlayFromStartButton onPress={onPlayFromStart} />}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 phone:flex-col phone:items-stretch tv:flex-col tv:items-start">
+              {primary && (
+                <TvFocusGroup focusKey="hero-playback" enterOn="play" returns line>
+                  <div className="flex items-center tv:min-w-72 [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:min-w-40 [&_[data-part=play]]:grow [&_[data-part=play]]:rounded-full [&_[data-part=play]]:px-6">
+                    {primary}
+                  </div>
+                </TvFocusGroup>
+              )}
+              <TvFocusGroup focusKey="hero-actions" enterOn="my-list" returns line>
+                <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0 tv:flex-nowrap">
+                  <WatchToggles work={work} cascadeCount={cascadeCount} />
+                  {isTv && children}
+                  <DetailMenu work={work} onRestart={onRestart} season={season} />
                 </div>
               </TvFocusGroup>
-            )}
-            <TvFocusGroup focusKey="hero-actions" enterOn="my-list" returns line>
-              <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0 tv:max-w-72 tv:justify-around">
-                <WatchToggles work={work} cascadeCount={cascadeCount} />
-                <DetailMenu work={work} />
-              </div>
-            </TvFocusGroup>
+            </div>
           </div>
-          {isTv && children}
-          {overview}
-          {!isTv && children}
+          {!isTv && children && <div className="phone:order-2">{children}</div>}
         </div>
       </TvFocusGroup>
     </section>

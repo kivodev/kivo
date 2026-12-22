@@ -23,6 +23,7 @@ const paths = {
   volume: "M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11",
   muted: "M4 9h4l5-4v14l-5-4H4zM16 9.5l5 5M21 9.5l-5 5",
   info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01",
+  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",
   captions: "M4 4h16v12H10l-5 4v-4H4zM8 9h8M8 12h5",
   arrowLeft: "M19 12H5M11 6l-6 6 6 6",
   spinner: "M12 3a9 9 0 1 0 9 9",

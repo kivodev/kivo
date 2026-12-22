@@ -58,9 +58,9 @@ type Props<T> = {
    */
   tvAcross?: number;
   /**
-   * On TV, the key of the card Up or Down enters the row on from outside it,
-   * rather than the nearest, and which the row opens showing, such as a
-   * series' Next Up.
+   * The key of the card the row opens showing, such as a series' Next Up. On
+   * TV, Up or Down enters the row on it from outside, rather than on the
+   * nearest.
    */
   enterOn?: string;
   /** On TV, what OK and the arrows do on a card, for a card that does more than open what it links to. */
@@ -136,14 +136,19 @@ export function Row<T>({
     return () => resized.disconnect();
   }, [measure, items.length]);
 
-  // A row whose first card changes goes back to its start. Left alone, the
-  // browser keeps the card the row was snapped to in place, and cards put
-  // ahead of it are off to its left. A TV's cards ride a track instead.
+  // A row whose first card changes goes back to its start, or to the card
+  // it opens on. Left alone, the browser keeps the card the row was snapped
+  // to in place, and cards put ahead of it are off to its left. A TV's cards
+  // ride a track instead.
   const firstKey = items[0] === undefined ? undefined : itemKey(items[0]);
+  const toStart = useEffectEvent(() => {
+    const el = list.current;
+    if (isTv || !el) return;
+    const card = el.children[enterOn === undefined ? 0 : items.findIndex((item) => itemKey(item) === enterOn)];
+    el.scrollLeft = card instanceof HTMLElement ? card.offsetLeft - el.offsetLeft : 0;
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first card's key is what changes.
-  useLayoutEffect(() => {
-    if (!isTv && list.current) list.current.scrollLeft = 0;
-  }, [firstKey]);
+  useLayoutEffect(() => toStart(), [firstKey]);
 
   // On TV, See all ends only a row longer than the screen, since a shorter
   // row already shows all there is, unless the row always ends in it.

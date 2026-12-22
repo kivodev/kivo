@@ -64,9 +64,9 @@ msgstr "New password"
 msgid "Release notes"
 msgstr "Release notes"
 
-#: src/components/TrackPicker.tsx
+#: src/components/trackChoices.ts
 #: src/features/admin/PlayCards.tsx
-#: src/features/detail/PlaybackControls.tsx
+#: src/features/detail/PlaybackChoices.tsx
 #: src/features/player/AudioSubtitlesMenu.tsx
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsScreen.tsx
@@ -128,10 +128,6 @@ msgstr "Remove missing files"
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Items from {removed} are removed from the library. Files on disk aren't touched. Adding the folder again restores the items and their watch state."
 msgstr "Items from {removed} are removed from the library. Files on disk aren't touched. Adding the folder again restores the items and their watch state."
-
-#: src/components/TrackPicker.tsx
-msgid "Automatic ({plays})"
-msgstr "Automatic ({plays})"
 
 #: src/features/user/SettingsSections.tsx
 msgid "This is only the beginning."
@@ -367,6 +363,10 @@ msgstr "Remote quality"
 msgid "Subtitle language"
 msgstr "Subtitle language"
 
+#: src/features/detail/PlaybackChoices.tsx
+msgid "{read} subtitles"
+msgstr "{read} subtitles"
+
 #: src/features/admin/UnmatchedScreen.tsx
 msgid "Fix match for {title}"
 msgstr "Fix match for {title}"
@@ -590,6 +590,10 @@ msgstr "{0, plural, one {# item} other {# items}}"
 msgid "Still"
 msgstr "Still"
 
+#: src/features/detail/EpisodeList.tsx
+msgid "Show less"
+msgstr "Show less"
+
 #: src/features/setup/SetupWizard.tsx
 msgid "Kivo is ready"
 msgstr "Kivo is ready"
@@ -629,7 +633,7 @@ msgstr "{kind} ({codec})"
 msgid "Name"
 msgstr "Name"
 
-#: src/features/detail/PlaybackControls.tsx
+#: src/features/detail/DetailMenu.tsx
 msgid "Restart"
 msgstr "Restart"
 
@@ -945,8 +949,9 @@ msgstr "Field"
 msgid "Disable account"
 msgstr "Disable account"
 
-#: src/components/TrackPicker.tsx
+#: src/components/trackChoices.ts
 #: src/features/admin/TranscodingScreen.tsx
+#: src/features/detail/PlaybackChoices.tsx
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsSections.tsx
 msgid "Off"
@@ -1283,7 +1288,6 @@ msgstr "This device isn't on your home network. Only allow it if it's yours and 
 msgid "to"
 msgstr "to"
 
-#: src/components/TrackPicker.tsx
 #: src/features/admin/TranscodingScreen.tsx
 msgid "Automatic"
 msgstr "Automatic"
@@ -1397,7 +1401,7 @@ msgstr "None"
 msgid "Show subtitles"
 msgstr "Show subtitles"
 
-#: src/features/detail/PlaybackControls.tsx
+#: src/features/detail/PlaybackChoices.tsx
 #: src/features/player/PlaybackSettingsMenu.tsx
 #: src/features/user/SettingsSections.tsx
 #: src/features/user/TvVersions.tsx
@@ -1806,6 +1810,7 @@ msgid "Now Playing: {0}"
 msgstr "Now Playing: {0}"
 
 #: src/features/admin/OverviewScreen.tsx
+#: src/features/detail/EpisodeList.tsx
 #: src/features/home/HomeScreen.tsx
 #: src/features/lists/ListsScreen.tsx
 #: src/features/search/SearchScreen.tsx
@@ -1908,6 +1913,7 @@ msgstr "Unmatch {title}?"
 msgid "Required if a username is set."
 msgstr "Required if a username is set."
 
+#: src/features/detail/PlaybackChoices.tsx
 #: src/features/player/AudioSubtitlesMenu.tsx
 #: src/features/player/PlaybackSettingsMenu.tsx
 msgid "Audio & Subtitles"
@@ -2056,7 +2062,7 @@ msgstr "Optimizing"
 msgid "Movies"
 msgstr "Movies"
 
-#: src/features/detail/PlaybackControls.tsx
+#: src/features/detail/PlaybackChoices.tsx
 #: src/features/player/AudioSubtitlesMenu.tsx
 msgid "Search subtitles…"
 msgstr "Search subtitles…"
@@ -2139,7 +2145,7 @@ msgstr "Genres"
 msgid "Z to A"
 msgstr "Z to A"
 
-#: src/components/TrackPicker.tsx
+#: src/features/detail/PlaybackChoices.tsx
 msgid "Remembered for this show"
 msgstr "Remembered for this show"
 
@@ -2193,6 +2199,10 @@ msgstr "From 50% to 100%."
 msgid "{admin} added {user}"
 msgstr "{admin} added {user}"
 
+#: src/features/detail/PlaybackChoices.tsx
+msgid "{spoken} commentary"
+msgstr "{spoken} commentary"
+
 #: src/features/lists/SmartListRules.tsx
 msgid "days"
 msgstr "days"
@@ -2243,6 +2253,7 @@ msgid "Server default"
 msgstr "Server default"
 
 #: src/features/browse/useBrowseLabels.ts
+#: src/features/detail/EpisodeList.tsx
 #: src/features/detail/SeriesDetail.tsx
 #: src/features/detail/WatchToggles.tsx
 #: src/features/history/HistoryScreen.tsx
@@ -2472,6 +2483,7 @@ msgstr "Speed"
 msgid "Remove filter {label}"
 msgstr "Remove filter {label}"
 
+#: src/features/detail/EpisodeList.tsx
 #: src/features/lists/smartLabels.ts
 msgid "{count, plural, one {# episode} other {# episodes}}"
 msgstr "{count, plural, one {# episode} other {# episodes}}"
@@ -2484,6 +2496,10 @@ msgstr "Nightly tasks run {start} to {end}"
 #: src/features/user/SettingsSections.tsx
 msgid "Credits"
 msgstr "Credits"
+
+#: src/features/detail/PlaybackChoices.tsx
+msgid "Subtitles off"
+msgstr "Subtitles off"
 
 #: src/features/detail/WorkRows.tsx
 #: src/features/lists/smartLabels.ts
@@ -2521,11 +2537,6 @@ msgstr "App"
 #: src/features/admin/TaskButtons.tsx
 msgid "Run {name} now"
 msgstr "Run {name} now"
-
-#. placeholder {0}: formatClock(positionMs)
-#: src/features/detail/PlaybackControls.tsx
-msgid "Resume <0>{0}</0>"
-msgstr "Resume <0>{0}</0>"
 
 #: src/features/admin/UserScreen.tsx
 msgid "{name} is signed out everywhere and can't sign in until enabled again."
@@ -2573,7 +2584,6 @@ msgid "{seconds, plural, one {Up next in # second} other {Up next in # seconds}}
 msgstr "{seconds, plural, one {Up next in # second} other {Up next in # seconds}}"
 
 #: src/features/browse/WorkCard.tsx
-#: src/features/detail/PlaybackControls.tsx
 msgid "Play from beginning"
 msgstr "Play from beginning"
 
@@ -3550,7 +3560,6 @@ msgid "Allow {name} to sign in as {username}?"
 msgstr "Allow {name} to sign in as {username}?"
 
 #: src/features/browse/WorkCard.tsx
-#: src/features/detail/BookDetail.tsx
 #: src/features/detail/PlaybackControls.tsx
 #: src/features/player/book/MiniPlayer.tsx
 #: src/features/player/book/NowPlaying.tsx
@@ -3577,9 +3586,10 @@ msgstr "Studios"
 msgid "Playing"
 msgstr "Playing"
 
-#: src/components/TrackPicker.tsx
+#: src/components/trackChoices.ts
 #: src/features/admin/GeneralSettingsScreen.tsx
 #: src/features/admin/PlayCards.tsx
+#: src/features/detail/PlaybackChoices.tsx
 #: src/features/libraries/EditLibraryForm.tsx
 #: src/features/player/PlayerVideo.tsx
 #: src/features/player/StreamInfo.tsx
@@ -3626,6 +3636,11 @@ msgstr "OpenSubtitles username"
 msgid "Move up: {name}"
 msgstr "Move up: {name}"
 
+#. placeholder {0}: season.title
+#: src/features/detail/DetailMenu.tsx
+msgid "Mark {0} as watched"
+msgstr "Mark {0} as watched"
+
 #: src/features/lists/ListScreen.tsx
 msgid "Reorder"
 msgstr "Reorder"
@@ -3645,6 +3660,11 @@ msgstr "Streaming works on your local network. Set up remote access later in Net
 #: src/features/user/SettingsSections.tsx
 msgid "This TV will be signed out of {server}."
 msgstr "This TV will be signed out of {server}."
+
+#. placeholder {0}: season.title
+#: src/features/detail/DetailMenu.tsx
+msgid "Mark {0} as unwatched"
+msgstr "Mark {0} as unwatched"
 
 #: src/features/user/TvVersions.tsx
 msgid "App version"
@@ -3723,10 +3743,6 @@ msgstr "{0, plural, one {# episode} other {# episodes}}"
 #: src/features/shell/AppShell.tsx
 msgid "Admin"
 msgstr "Admin"
-
-#: src/features/detail/SeriesDetail.tsx
-msgid "Mark season as unwatched"
-msgstr "Mark season as unwatched"
 
 #: src/features/auth/LinkScreen.tsx
 msgid "This device is signing in to another server. You're signed in to {serverName}."
@@ -3888,7 +3904,7 @@ msgid "Device not found."
 msgstr "Device not found."
 
 #: src/features/browse/WorkCard.tsx
-#: src/features/detail/BookDetail.tsx
+#: src/features/detail/PlaybackControls.tsx
 msgid "Resume"
 msgstr "Resume"
 
@@ -3927,6 +3943,10 @@ msgstr "Maximum audio channels"
 #: src/features/admin/OverviewScreen.tsx
 msgid "Scanning {name}"
 msgstr "Scanning {name}"
+
+#: src/features/detail/PlaybackChoices.tsx
+msgid "Use automatic"
+msgstr "Use automatic"
 
 #: src/features/browse/CountLine.tsx
 #: src/features/lists/smartLabels.ts
@@ -4170,18 +4190,10 @@ msgstr "{0, plural, one {# video} other {# videos}}"
 msgid "Seasons"
 msgstr "Seasons"
 
-#: src/features/detail/SeriesDetail.tsx
-msgid "Mark season as watched"
-msgstr "Mark season as watched"
-
 #: src/features/browse/BatchEditDialog.tsx
 #: src/features/search/GridKeyboard.tsx
 msgid "Clear"
 msgstr "Clear"
-
-#: src/features/detail/SeriesDetail.tsx
-msgid "Season"
-msgstr "Season"
 
 #: src/features/admin/LibrarySettingsScreen.tsx
 #: src/features/libraries/EditLibraryForm.tsx

@@ -10,17 +10,18 @@ import { formatDate, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable } from "@/tv/focus";
 import { communityRating, DetailHeader } from "./DetailHeader";
-import { EpisodeList, EpisodeShelf } from "./EpisodeList";
-import { PlayActions, PlaybackPickers, usePlayFromStart } from "./PlaybackControls";
+import { SeasonEpisodes } from "./EpisodeList";
+import { PlaybackChoices } from "./PlaybackChoices";
+import { PlayActions, useRestart } from "./PlaybackControls";
 import { WorkRows } from "./WorkRows";
 
 type Props = { work: WorkDetail };
 
-/** Episode details and the rest of its season. TV uses a shelf for adjacent episodes. */
+/** Episode details and the rest of its season. */
 export function EpisodeDetail({ work }: Props) {
   const { t } = useLingui();
   const episode = work.episode;
-  const onPlayFromStart = usePlayFromStart(work);
+  const onRestart = useRestart(work);
   const still = work.images.still;
   // The series backdrop stands in for a missing still.
   const series = useQuery({ ...workQueries.detail(episode?.seriesId ?? ""), enabled: !!episode && !still });
@@ -70,22 +71,21 @@ export function EpisodeDetail({ work }: Props) {
         }
         meta={<p className="text-sm text-text-muted">{meta.join(" · ")}</p>}
         primary={<PlayActions work={work} />}
-        onPlayFromStart={onPlayFromStart}
+        onRestart={onRestart}
         holdOverview={isTv}
         tvWide
       >
-        <PlaybackPickers work={work} />
+        <PlaybackChoices work={work} />
       </DetailHeader>
       {episode?.seasonId && (
         <section className="flex flex-col gap-4 px-4 pb-10 sm:px-8 tv:relative">
-          {isTv ? (
-            <EpisodeShelf seasonId={episode.seasonId} currentId={work.id} entry={work.id} header={seasonHeading} />
-          ) : (
-            <>
-              {seasonHeading}
-              <EpisodeList seasonId={episode.seasonId} currentId={work.id} count={episodeCount} />
-            </>
-          )}
+          <SeasonEpisodes
+            seasonId={episode.seasonId}
+            currentId={work.id}
+            entry={work.id}
+            count={episodeCount}
+            heading={seasonHeading}
+          />
         </section>
       )}
       <WorkRows work={work} />

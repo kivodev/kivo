@@ -30,11 +30,10 @@ export type Option = {
  * A select's look:
  * - `settings`, the default: a settings row's select, as wide as its longest option;
  * - `form`: a form field under its label, for dialogs;
- * - `inline`: its label, then the choice in bold, like the detail page's audio picker;
+ * - `inline`: its label, then the choice in bold, like the history page's filters;
  * - `compact`: a word or two in running text, like the browse page's sort;
- * - `chip`: a button in a row of them, saying its label and choice, like the TV episode page's audio picker.
  */
-type Variant = FieldVariant | "inline" | "compact" | "chip" | "sort";
+type Variant = FieldVariant | "inline" | "compact" | "sort";
 
 const looks: Record<Variant, { select: string; trigger: string; chevron: string; popover: string }> = {
   settings: {
@@ -69,12 +68,6 @@ const looks: Record<Variant, { select: string; trigger: string; chevron: string;
   sort: {
     select: "inline-flex min-w-0",
     trigger: buttonClass("secondary", "sm"),
-    chevron: "text-text-muted",
-    popover: "min-w-(--trigger-width)",
-  },
-  chip: {
-    select: "inline-flex min-w-0",
-    trigger: `${buttonClass("secondary")} max-w-prose`,
     chevron: "text-text-muted",
     popover: "min-w-(--trigger-width)",
   },
@@ -149,15 +142,13 @@ export function Select<T extends string>({
     >
       {variant === "form" && label !== undefined && <FieldLabel label={label} locked={locked} />}
       {variant === "inline" && <Label className="text-sm text-text-muted">{label}</Label>}
-      {(variant === "compact" || variant === "chip" || variant === "sort") && (
-        <Label className="sr-only">{label}</Label>
-      )}
+      {(variant === "compact" || variant === "sort") && <Label className="sr-only">{label}</Label>}
       <AriaButton
         // A compact select sits in a line of text, and an inline one beside
         // its label, which take focus with it on TV; the button alone lights
         // up (TvFocusable's face). A select's first child is a hidden part of
         // its own, so a wrapper can't light that.
-        data-tv-face={variant === "compact" || variant === "inline" || variant === "chip" ? "" : undefined}
+        data-tv-face={variant === "compact" || variant === "inline" ? "" : undefined}
         className={`${look.trigger} ${tvHeight} cursor-pointer data-disabled:cursor-default`}
       >
         {settings ? (
@@ -174,15 +165,11 @@ export function Select<T extends string>({
         ) : (
           // The trigger names the choice. Its second line shows only in the
           // open list.
-          <SelectValue className="truncate">
-            {({ selectedText }) =>
-              variant === "chip" ? `${label}: ${value ?? selectedText}` : (value ?? selectedText)
-            }
-          </SelectValue>
+          <SelectValue className="truncate">{({ selectedText }) => value ?? selectedText}</SelectValue>
         )}
         <Icon name="chevronDown" className={`size-4 shrink-0 ${look.chevron}`} />
       </AriaButton>
-      {description && variant !== "chip" && (
+      {description && (
         <Text slot="description" className="w-full text-xs text-text-muted">
           {description}
         </Text>

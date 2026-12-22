@@ -10,12 +10,13 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
+import { usePhoneLayout } from "@/components/phoneLayout";
 import { formatEpisodeCode } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { communityRating, DetailHeader } from "./DetailHeader";
 import { useDetailSearch } from "./detailSearch";
-import { EpisodeList, EpisodeShelf, EpisodeShelfSkeleton, EpisodesSkeleton } from "./EpisodeList";
+import { EpisodeShelfSkeleton, EpisodesSkeleton, SeasonEpisodes } from "./EpisodeList";
 import { PlayButton } from "./PlaybackControls";
 import { WorkRows } from "./WorkRows";
 
@@ -27,14 +28,13 @@ function seasonLabel(season: WorkSummary, specials: string): string {
 }
 
 /**
- * A series' page, with Next Up, the season strip, the open season's
- * heading with its watched check and episode count, and its episodes. A
- * single-season series lists its episodes without the strip. On TV, as in
- * the Apple app's wide layout, the episodes are a row of cards that opens
- * on Next Up, under the strip and the heading.
+ * A series' page: Next Up, then the season to choose and its
+ * episode count over its episodes, which open on Next Up. The seasons are a
+ * menu, or on TV a strip of pills. A single-season series has neither.
  */
 export function SeriesDetail({ work }: Props) {
   const { t } = useLingui();
+  const phone = usePhoneLayout();
   const update = useSetPlayed();
   const setPlayed = (id: string, played: boolean) => update.mutate({ params: { path: { id } }, body: { played } });
   // The header shows at once, from the work. The seasons show as they
@@ -50,19 +50,22 @@ export function SeriesDetail({ work }: Props) {
   const years = work.series?.lastAirYear && work.year !== work.series.lastAirYear ? work.series.lastAirYear : undefined;
   const openSeasonId = (id: string) => setSearch({ ...search, season: id });
 
-  const strip = seasons.length > 1 && <SeasonStrip seasons={seasons} open={open} onOpen={openSeasonId} />;
+  const several = seasons.length > 1;
+  const watched = open?.userState?.played === true;
   const heading = open && (
-    <div className="flex items-center gap-2">
-      <h2 className={`text-lg font-semibold ${seasons.length > 1 ? "max-sm:hidden" : ""}`}>
-        {seasons.length > 1 ? open.title : <Trans>Episodes</Trans>}
-      </h2>
-      {seasons.length > 1 && (
-        // On a phone the seasons are a menu, as in the iPhone app.
-        <div className="-ml-4 sm:hidden">
+    <div className="flex min-w-0 items-center gap-2 tv:gap-4">
+      {!several ? (
+        <h2 className="text-lg font-semibold">
+          <Trans>Episodes</Trans>
+        </h2>
+      ) : isTv ? (
+        <SeasonStrip seasons={seasons} open={open} onOpen={openSeasonId} />
+      ) : (
+        <h2 className="-ml-4">
           <Menu
             onAction={(id) => openSeasonId(String(id))}
             trigger={
-              <Button aria-label={t`Season`} variant="ghost">
+              <Button variant="ghost">
                 <span data-part="season-menu" className="flex items-center gap-1 text-lg">
                   {open.title}
                   <Icon name="chevronDown" className="size-5 text-text-muted" />
@@ -84,30 +87,10 @@ export function SeriesDetail({ work }: Props) {
               </MenuItem>
             ))}
           </Menu>
-        </div>
+        </h2>
       )}
-      {seasons.length > 1 && (
-        <TvFocusable focusKey="season-played" skipDown>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={open.userState?.played ? t`Mark season as unwatched` : t`Mark season as watched`}
-            aria-pressed={open.userState?.played === true}
-            onPress={() =>
-              open.userState?.played
-                ? setPlayed(open.id, false)
-                : (open.season?.unplayedCount ?? 0) > 1
-                  ? setConfirmSeason(true)
-                  : setPlayed(open.id, true)
-            }
-            className="max-sm:-ml-4"
-          >
-            <Icon name={open.userState?.played ? "checkCircleFill" : "checkCircle"} />
-          </Button>
-        </TvFocusable>
-      )}
-      {open.season?.episodeCount !== undefined && (
-        <span data-part="episode-count" className="ml-auto text-sm text-text-muted max-sm:hidden">
+      {isTv && open.season?.episodeCount !== undefined && (
+        <span data-part="episode-count" className="text-sm text-text-muted">
           <Plural value={open.season.episodeCount} one="# episode" other="# episodes" />
         </span>
       )}
@@ -134,12 +117,24 @@ export function SeriesDetail({ work }: Props) {
             {work.contentRating ? ` · ${work.contentRating}` : ""}
           </p>
         }
-        primary={nextUp && <PlayButton workId={nextUp.id} positionMs={nextPosition} />}
+        primary={nextUp && <PlayButton work={nextUp} positionMs={nextPosition} />}
         playing={
           nextUp &&
           [nextUp.episode && formatEpisodeCode(nextUp.episode, "compact"), nextUp.title].filter(Boolean).join(" · ")
         }
-        onPlayFromStart={
+        season={
+          open && several
+            ? {
+                title: open.title,
+                played: watched,
+                toggle: () => {
+                  if (!watched && (open.season?.unplayedCount ?? 0) > 1) setConfirmSeason(true);
+                  else setPlayed(open.id, !watched);
+                },
+              }
+            : undefined
+        }
+        onRestart={
           nextUp && nextPosition
             ? () => void navigate({ to: "/watch/$workId", params: { workId: nextUp.id }, search: { from: "start" } })
             : undefined
@@ -149,30 +144,14 @@ export function SeriesDetail({ work }: Props) {
         {!read.data &&
           (read.isError ? (
             <LoadError error={read.error} onRetry={() => void read.refetch()} />
-          ) : isTv ? (
-            <EpisodeShelfSkeleton />
-          ) : (
+          ) : phone ? (
             <EpisodesSkeleton count={3} />
-          ))}
-        {open &&
-          (isTv ? (
-            <EpisodeShelf
-              seasonId={open.id}
-              entry={nextUp?.id}
-              header={
-                <>
-                  {strip}
-                  {heading}
-                </>
-              }
-            />
           ) : (
-            <>
-              {strip}
-              {heading}
-              <EpisodeList seasonId={open.id} count={open.season?.episodeCount} />
-            </>
+            <EpisodeShelfSkeleton />
           ))}
+        {open && (
+          <SeasonEpisodes seasonId={open.id} entry={nextUp?.id} count={open.season?.episodeCount} heading={heading} />
+        )}
         {open && (
           <ConfirmDialog
             isOpen={confirmSeason}
@@ -204,7 +183,7 @@ function SeasonStrip({
   const { t } = useLingui();
   return (
     <TvFocusGroup focusKey="seasons" enterOn={open && `season:${open.id}`}>
-      <nav data-part="season-strip" aria-label={t`Seasons`} className="flex flex-wrap gap-2 max-sm:hidden">
+      <nav data-part="season-strip" aria-label={t`Seasons`} className="flex flex-wrap gap-2">
         {seasons.map((s) => {
           const unplayed = s.season?.unplayedCount ?? 0;
           const active = s.id === open?.id;
@@ -216,7 +195,7 @@ function SeasonStrip({
                 onPress={() => onOpen(s.id)}
                 className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-border px-4 touch-target text-sm font-semibold text-text hover:bg-surface-hover data-current:border-accent data-current:bg-surface-raised"
               >
-                {seasonLabel(s, t`Specials`)}
+                {active ? s.title : seasonLabel(s, t`Specials`)}
                 {s.userState?.played ? (
                   <Icon name="check" className="size-4 text-accent" />
                 ) : unplayed > 0 ? (

@@ -465,7 +465,7 @@ test.describe("Detail", () => {
     await press(page, "ArrowDown");
     await expectFocus(page, { key: "my-list" });
     await press(page, "ArrowDown");
-    await expectFocus(page, { key: "season:", name: "S3" });
+    await expectFocus(page, { key: "season:", name: "Season 3" });
     await pressUntil(page, "ArrowDown", (f) => f.key?.startsWith("card:episodes:") ?? false, 3);
     expect((await focusOf(page)).name).toContain("3. Episode 3");
   });

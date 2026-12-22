@@ -9,7 +9,8 @@ import { BookDetail } from "./BookDetail";
 import { DetailHeader } from "./DetailHeader";
 import { DetailSkeleton, useSummary } from "./DetailSkeleton";
 import { EpisodeDetail } from "./EpisodeDetail";
-import { PlayActions, PlaybackPickers, usePlayFromStart } from "./PlaybackControls";
+import { PlaybackChoices } from "./PlaybackChoices";
+import { PlayActions, useRestart } from "./PlaybackControls";
 import { SeriesDetail } from "./SeriesDetail";
 import { WorkRows } from "./WorkRows";
 
@@ -17,11 +18,11 @@ const workRoute = getRouteApi("/authed/works/$workId");
 
 /** A movie, other video or extra, which is anything with versions of its own. */
 function MovieDetail({ work }: { work: WorkDetail }) {
-  const onPlayFromStart = usePlayFromStart(work);
+  const onRestart = useRestart(work);
   return (
     <div data-part="detail" data-kind={work.kind}>
-      <DetailHeader work={work} primary={<PlayActions work={work} />} onPlayFromStart={onPlayFromStart}>
-        <PlaybackPickers work={work} />
+      <DetailHeader work={work} primary={<PlayActions work={work} />} onRestart={onRestart}>
+        <PlaybackChoices work={work} />
       </DetailHeader>
       <WorkRows work={work} />
     </div>

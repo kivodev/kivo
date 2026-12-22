@@ -17,18 +17,44 @@ const ItemAdminMenu =
     ? undefined
     : lazy(() => import("@/features/admin/ItemAdminMenu").then((m) => ({ default: m.ItemAdminMenu })));
 
+/** The season a series' page has open, and marking it watched or unwatched. */
+export type SeasonMark = { title: string; played: boolean; toggle: () => void };
+
 /**
- * The detail page's ⋯ menu. It has Add to List, except on TV, Go to series
+ * The detail page's ⋯ menu. It has Restart, for a page whose button is
+ * Resume, marking a series' open season watched, Add to List, except on TV, Go to series
  * for an episode, and Go to library. For admins it then has the item admin
  * menu, except on TV, where Fix match and the rest are web-only.
  */
-export function DetailMenu({ work }: { work: WorkDetail }) {
+export function DetailMenu({
+  work,
+  onRestart,
+  season,
+}: {
+  work: WorkDetail;
+  onRestart?: () => void;
+  season?: SeasonMark;
+}) {
   const { t } = useLingui();
   const isAdmin = useIsAdmin();
   const libraryId = work.libraryId;
   const seriesId = work.episode?.seriesId;
   const [choosingLists, setChoosingLists] = useState(false);
   const items: ReactElement[] = [];
+  if (onRestart) {
+    items.push(
+      <MenuItem key="restart" onAction={onRestart}>
+        {t`Restart`}
+      </MenuItem>,
+    );
+  }
+  if (season) {
+    items.push(
+      <MenuItem key="season" onAction={season.toggle}>
+        {season.played ? t`Mark ${season.title} as unwatched` : t`Mark ${season.title} as watched`}
+      </MenuItem>,
+    );
+  }
   if (!isTv) {
     items.push(
       <MenuItem key="add-to-list" onAction={() => setChoosingLists(true)}>

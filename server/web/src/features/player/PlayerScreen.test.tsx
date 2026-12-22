@@ -304,7 +304,7 @@ describe("Player", () => {
   it("heartbeats on pause, and stops the play at its position on Back", async () => {
     serveMockApi();
     const { router, user } = renderApp(`/works/${mockIds.dunePartTwo}`);
-    await user.click(await screen.findByRole("link", { name: "Resume 1:12:03" }));
+    await user.click(await screen.findByRole("link", { name: /^Resume/ }));
     await playing();
     playTo(video(), 5000);
     await user.click(screen.getByRole("button", { name: "Pause" }));
