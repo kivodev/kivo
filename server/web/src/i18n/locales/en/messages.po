@@ -363,10 +363,6 @@ msgstr "Remote quality"
 msgid "Subtitle language"
 msgstr "Subtitle language"
 
-#: src/features/detail/PlaybackChoices.tsx
-msgid "{read} subtitles"
-msgstr "{read} subtitles"
-
 #: src/features/admin/UnmatchedScreen.tsx
 msgid "Fix match for {title}"
 msgstr "Fix match for {title}"
@@ -2496,10 +2492,6 @@ msgstr "Nightly tasks run {start} to {end}"
 #: src/features/user/SettingsSections.tsx
 msgid "Credits"
 msgstr "Credits"
-
-#: src/features/detail/PlaybackChoices.tsx
-msgid "Subtitles off"
-msgstr "Subtitles off"
 
 #: src/features/detail/WorkRows.tsx
 #: src/features/lists/smartLabels.ts

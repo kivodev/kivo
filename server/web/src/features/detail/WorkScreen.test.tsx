@@ -22,9 +22,9 @@ async function markSeason(user: ReturnType<typeof renderApp>["user"], name: stri
 
 /** Opens Audio & Subtitles, and finds its choices by name. */
 async function openChoices(user: ReturnType<typeof renderApp>["user"]) {
-  const button = await screen.findByRole("button", { name: /^Audio & Subtitles/ });
+  const button = await screen.findByRole("button", { name: /Subtitles (Off|\w+)$/ });
   await user.click(button);
-  const menu = await screen.findByRole("menu", { name: /^Audio & Subtitles/ });
+  const menu = await screen.findByRole("menu", { name: /Subtitles (Off|\w+)$/ });
   // The audio and subtitles can hold the same language, and the audio comes first.
   const choice = (name: string | RegExp) => within(menu).getAllByRole("menuitemradio", { name })[0] as HTMLElement;
   return { button, menu, choice };
@@ -177,9 +177,7 @@ describe("Movie page", () => {
     expect(screen.queryByRole("link", { name: /from the start/ })).not.toBeInTheDocument();
     // Nothing played yet, so the first version is selected, with the
     // tracks the server chose.
-    expect(screen.getByRole("button", { name: /^Audio & Subtitles/ })).toHaveTextContent(
-      "4K · English · Subtitles off",
-    );
+    expect(screen.getByRole("button", { name: "4K Audio English Subtitles Off" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cast & Crew" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Trailers" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Part of Dune Collection" })).toBeInTheDocument();
@@ -205,14 +203,14 @@ describe("Movie page", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ subtitle: "4k-sub-en-sdh" }));
     expect(choice(/^English · SDH/)).toBeChecked();
     await user.click(choice(/^French/));
-    await waitFor(() => expect(button).toHaveTextContent("4K · French · English subtitles"));
+    await waitFor(() => expect(button).toHaveTextContent("4K Audio French Subtitles English"));
     expect(menu).toBeInTheDocument();
 
     // Track IDs belong to one file, so changing version resets them. The
     // 1080p version has one audio track and no subtitles.
     await user.click(choice(/^1080p/));
     await waitFor(() => expect(router.state.location.search).toEqual({ version: dune1080 }));
-    expect(button).toHaveTextContent("1080p · English · Subtitles off");
+    expect(button).toHaveTextContent("1080p Audio English Subtitles Off");
     expect(within(menu).queryByRole("menuitemradio", { name: /^French/ })).not.toBeInTheDocument();
     expect(choice("Off")).toBeChecked();
     expect(within(menu).getByRole("menuitem", { name: "Search subtitles…" })).toBeInTheDocument();
@@ -253,7 +251,7 @@ describe("Movie page", () => {
       `/watch/${mockIds.dunePartTwo}?version=${dune1080}`,
     );
     const { button, choice } = await openChoices(user);
-    expect(button).toHaveTextContent(/1080p · /);
+    expect(button).toHaveTextContent(/^1080p Audio /);
     expect(choice(/^1080p/)).toBeChecked();
     expect(choice(/^4K/)).not.toBeChecked();
   });
@@ -269,7 +267,7 @@ describe("Movie page", () => {
       expect.stringMatching(/^Final Cut · 1080p/),
     ]);
     await user.click(versions[1] as HTMLElement);
-    await waitFor(() => expect(button).toHaveTextContent("Final Cut · 4K · English"));
+    await waitFor(() => expect(button).toHaveTextContent("Final Cut · 4K Audio English"));
   });
 
   it("starts a version of another edition from the beginning", async () => {
@@ -543,7 +541,7 @@ describe("Episode page", () => {
     const { router, user } = renderApp(`/works/${mockIds.expanseReload}`);
     const { button, menu, choice } = await openChoices(user);
     // One version, so the button doesn't name it.
-    expect(button).toHaveTextContent(/Subtitles(English|Unknown language) · Subtitles off$/);
+    expect(button).toHaveTextContent(/^Audio (English|Unknown language) Subtitles Off$/);
     const remembered = () => within(menu).queryByText(/Remembered for this show/);
     expect(remembered()).not.toBeInTheDocument();
 
@@ -554,7 +552,7 @@ describe("Episode page", () => {
     // The show remembers the language and this play keeps the exact track.
     await user.click(choice(/^English$/));
     await waitFor(() => expect(router.state.location.search).toEqual({ subtitle: "reload-sub-en" }));
-    expect(button).toHaveTextContent(/ · English subtitles$/);
+    expect(button).toHaveTextContent(/ Subtitles English$/);
     expect(remembered()).toBeInTheDocument();
 
     // Use automatic forgets it.

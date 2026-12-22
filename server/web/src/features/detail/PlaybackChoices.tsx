@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { Fragment, lazy, type ReactNode, Suspense, useState } from "react";
 import { Menu as AriaMenu, Button, Header, MenuItem, MenuSection, MenuTrigger } from "react-aria-components";
 import { subtitlesOff } from "@/api/playback";
 import type { Track, Version, WorkDetail } from "@/api/schemas";
@@ -26,8 +26,8 @@ const SubtitleSearch = lazy(() =>
 const automatic = "automatic";
 
 /**
- * Audio & Subtitles: a button saying what the next play uses, "English ·
- * Subtitles off", that opens the versions, with more than one, and the
+ * Audio & Subtitles: a button saying what the next play uses, "Audio
+ * English  Subtitles Off", that opens the versions, with more than one, and the
  * version's tracks. Choices live in the URL and carry into playback. The
  * menu stays open through them. On TV the button is one of the hero's
  * actions, with its name alone, and the lists stand side by side.
@@ -67,7 +67,7 @@ export function PlaybackChoices({ work }: { work: WorkDetail }) {
   const useAutomatic = { id: automatic, label: t`Use automatic` };
   const name = t`Audio & Subtitles`;
   // On TV the lists stand side by side.
-  const tvWidth = work.versions.length > 1 ? "tv:w-240 tv:max-w-none" : "tv:w-160 tv:max-w-none";
+  const tvWidth = work.versions.length > 1 ? "tv:w-240" : "tv:w-160";
 
   return (
     <>
@@ -85,21 +85,16 @@ export function PlaybackChoices({ work }: { work: WorkDetail }) {
             className="flex min-h-14 w-full max-w-sm cursor-pointer items-center gap-3 rounded-lg bg-surface-raised px-4 py-2 text-left hover:bg-surface-hover"
           >
             <Icon name="sliders" className="size-5 shrink-0 text-text-muted" />
-            <span className="flex min-w-0 grow flex-col">
-              <span className="text-sm font-semibold text-text">{name}</span>
-              <span className="truncate text-sm text-text-muted">
-                <ChosenWords
-                  work={work}
-                  version={version}
-                  audio={audio.find((tr) => tr.id === audioId) ?? audio[0]}
-                  subtitle={subtitles.find((tr) => tr.id === subtitleId)}
-                />
-              </span>
-            </span>
+            <ChosenSettings
+              work={work}
+              version={version}
+              audio={audio.find((tr) => tr.id === audioId) ?? audio[0]}
+              subtitle={subtitles.find((tr) => tr.id === subtitleId)}
+            />
             <Icon name="chevronDown" className="size-4 shrink-0 text-text-muted" />
           </Button>
         )}
-        <Popover className={`w-96 max-w-[calc(100vw-2rem)] ${tvWidth}`} placement="bottom start">
+        <Popover className={`w-96 phone:w-80 ${tvWidth}`} placement="bottom start">
           {/* The columns' own arrows go before the menu's, which would go through them as one list. */}
           <div className="contents" onKeyDownCapture={moveInColumns}>
             <AriaMenu
@@ -166,8 +161,12 @@ export function PlaybackChoices({ work }: { work: WorkDetail }) {
   );
 }
 
-/** What plays, by language: "Japanese · English subtitles", with the version first where there's more than one. */
-function ChosenWords({
+/**
+ * What plays, each value by its name: the version, with more than one and
+ * unnamed as "4K" says what it is, the audio's language and the subtitles',
+ * or that they're off.
+ */
+function ChosenSettings({
   work,
   version,
   audio,
@@ -180,14 +179,27 @@ function ChosenWords({
 }) {
   const { t } = useLingui();
   const spoken = audio && languageName(audio.language);
-  const read = subtitle && languageName(subtitle.language);
-  return [
-    versionWords(work, version),
-    audio?.commentary ? t`${spoken} commentary` : spoken,
-    read ? t`${read} subtitles` : t`Subtitles off`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const settings = [
+    { key: "version", value: versionWords(work, version) },
+    { key: "audio", name: t`Audio`, value: audio?.commentary ? t`${spoken} commentary` : spoken },
+    { key: "subtitles", name: t`Subtitles`, value: subtitle ? languageName(subtitle.language) : t`Off` },
+  ];
+  return (
+    <span className="flex min-w-0 grow flex-wrap gap-x-4 gap-y-1 text-sm">
+      {settings.map(
+        ({ key, name, value }) =>
+          value && (
+            // The space keeps the button's name in separate words.
+            <Fragment key={key}>
+              <span>
+                {name && <span className="mr-0.5 text-text-muted">{name}</span>}{" "}
+                <span className="font-semibold text-text">{value}</span>
+              </span>{" "}
+            </Fragment>
+          ),
+      )}
+    </span>
+  );
 }
 
 const itemClass =
