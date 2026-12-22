@@ -55,6 +55,9 @@ struct SeriesDetail: View {
         } content: {
             DetailTabContent(tab: tab, page: page, model: model, current: series.series?.nextUp?.id)
         } menu: {
+            if let next = series.series?.nextUp, next.available, next.resumeMs != nil {
+                RestartItem { server.player.play(PlayChoice(workId: next.id), fromStart: true) }
+            }
             UserStateMenuItems(work: series)
             if let season { seasonItem(season) }
             GoToLibraryItem(libraryId: series.libraryId)
@@ -112,13 +115,10 @@ struct SeriesDetail: View {
             ActionRowSkeleton()
         } else {
             let next = series.series?.nextUp
-            ActionRow(work: series, page: page, target: next.map(DetailWords.episodeTarget), resuming: next) {
+            ActionRow(work: series, page: page, target: next.map(DetailWords.episodeTarget)) {
                 if let next {
-                    PlayButton(label: DetailWords.play(nextUp: next)) {
+                    PlayButton(label: DetailWords.play(nextUp: next), left: next.resumeMs == nil ? nil : next.timeLeft) {
                         server.player.play(PlayChoice(workId: next.id))
-                    }
-                    if next.resumeMs != nil {
-                        RestartButton { server.player.play(PlayChoice(workId: next.id), fromStart: true) }
                     }
                 }
             } extra: {

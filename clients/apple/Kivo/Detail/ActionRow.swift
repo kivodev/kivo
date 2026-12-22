@@ -3,15 +3,13 @@ import KivoUI
 import SwiftUI
 
 /// What a page does with its work: what Play starts, where that names more
-/// than the page, how far through it the user is, Play or Resume with
-/// Restart, and Watchlist, Watched and [extra]. A missing file has no Play.
+/// than the page, Play or Resume, and Watchlist, Watched and [extra]. A
+/// missing file has no Play.
 struct ActionRow<Primary: View, Extra: View>: View {
     let work: WorkSummary
     let page: WorkPageState
     /// The episode Play plays, on a series' page.
     var target: String?
-    /// What Resume resumes; nil when Play starts from the beginning.
-    var resuming: WorkSummary?
     @ViewBuilder let primary: () -> Primary
     @ViewBuilder let extra: () -> Extra
     @Environment(\.kivoPalette) private var palette
@@ -26,18 +24,7 @@ struct ActionRow<Primary: View, Extra: View>: View {
                         .lineLimit(2)
                         .accessibilityIdentifier("episode-target")
                 }
-                if let resuming, let progress = resuming.progress, let left = resuming.timeLeft {
-                    HStack(spacing: KivoTokens.spacing * 3) {
-                        ProgressBar(value: progress).clipShape(Capsule())
-                        Text(left)
-                            .font(.footnote)
-                            .foregroundStyle(palette.textMuted)
-                            .fixedSize()
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("resume-progress")
-                }
-                HStack(spacing: KivoTokens.spacing * 2) { primary() }
+                primary()
             } else {
                 Text("This file is missing")
                     .font(.headline)
@@ -68,9 +55,11 @@ struct DetailActionLabel<Glyph: View>: View {
     }
 }
 
-/// The primary button: ▶ and a short label, never truncated.
+/// The primary button: ▶ and a short label, never truncated, then how much
+/// is [left] to play.
 struct PlayButton: View {
     let label: String
+    var left: String?
     var symbol = "play.fill"
     var identifier = "play"
     let action: () -> Void
@@ -83,6 +72,13 @@ struct PlayButton: View {
                 Text(label)
                     .lineLimit(1)
                     .fixedSize()
+                if let left {
+                    Text(left)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .opacity(0.8)
+                }
             }
             .font(.headline)
             // A list tints its buttons' text with the accent, which is this button's fill.
@@ -90,6 +86,7 @@ struct PlayButton: View {
             .frame(maxWidth: .infinity, minHeight: 36)
         }
         .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(left ?? ""))
         .buttonStyle(.borderedProminent)
         .controlSize(.regular)
         .buttonBorderShape(.capsule)
@@ -97,23 +94,17 @@ struct PlayButton: View {
     }
 }
 
-/// Plays from the beginning, beside Resume.
-struct RestartButton: View {
+/// Plays from the beginning, in the ⋯ menu of a page whose button is Resume.
+struct RestartItem: View {
     let action: () -> Void
-    @Environment(\.kivoPalette) private var palette
 
     var body: some View {
-        Button(action: action) {
-            Label(String(localized: "Restart"), systemImage: Symbols.playFromBeginning)
-                .font(.headline)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minHeight: 36)
+        Section {
+            Button(action: action) {
+                Label(String(localized: "Restart"), systemImage: Symbols.playFromBeginning)
+            }
+            .accessibilityIdentifier("play-from-beginning")
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .tint(palette.text)
-        .accessibilityIdentifier("play-from-beginning")
     }
 }
 

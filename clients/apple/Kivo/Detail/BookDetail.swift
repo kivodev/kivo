@@ -38,6 +38,9 @@ struct BookDetail: View {
                 }
             }
         } menu: {
+            if work.available, work.resumeMs != nil {
+                RestartItem { server.listen(work.id, at: 0) }
+            }
             Section {
                 UserStateMenuItems(work: work)
                 GoToLibraryItem(libraryId: work.libraryId)
@@ -62,18 +65,16 @@ struct BookDetail: View {
     }
 
     private var actions: some View {
-        ActionRow(work: work, page: page, resuming: work) {
+        ActionRow(work: work, page: page) {
             if server.book.work?.id == work.id {
                 let playing = server.book.playing
                 PlayButton(label: playing ? String(localized: "Pause") : String(localized: "Resume"),
+                           left: work.timeLeft,
                            symbol: playing ? "pause.fill" : "play.fill", action: server.book.togglePlay)
             } else {
-                PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play")) {
+                PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play"), left: work.resumeMs != nil ? work.timeLeft : nil) {
                     server.listen(work.id)
                 }
-            }
-            if work.resumeMs != nil {
-                RestartButton { server.listen(work.id, at: 0) }
             }
         } extra: {
             DownloadButton(work: work, choice: PlayChoice(workId: work.id))

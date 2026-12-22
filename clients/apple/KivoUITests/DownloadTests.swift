@@ -207,14 +207,15 @@ final class DownloadTests: XCTestCase {
         keep("ios-dl2-local-playing")
         closePlayer()
 
-        // Play from Beginning, beside Resume, plays the download from the start.
+        // Restart, in the ⋯ menu, plays the download from the start.
         XCTAssert(play.waitForExistence(timeout: 10), "the movie's page has no Resume")
+        app.buttons["more"].tap()
         let fromStart = app.buttons["play-from-beginning"]
-        XCTAssert(fromStart.waitForExistence(timeout: 5), "Resume has no Play from Beginning beside it")
+        XCTAssert(fromStart.waitForExistence(timeout: 5), "the menu has no Restart")
         sleep(1)
         keep("ios-dl2-restart")
         fromStart.tap()
-        XCTAssert(pause.waitForExistence(timeout: 30), "Play from Beginning didn't play the download")
+        XCTAssert(pause.waitForExistence(timeout: 30), "Restart didn't play the download")
         sleep(3)
         keep("ios-dl2-from-beginning")
         closePlayer()

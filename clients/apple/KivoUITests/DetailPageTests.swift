@@ -17,8 +17,7 @@ final class DetailPageTests: XCTestCase {
     func testMovie() throws {
         try open(environment["KIVO_MOVIE"] ?? "The Last Keeper")
         XCTAssertEqual(app.buttons["play"].label, "Resume")
-        XCTAssert(app.buttons["play-from-beginning"].exists, "Resume has no Restart beside it")
-        XCTAssert(app.descendants(matching: .any)["resume-progress"].exists, "Resume doesn't say how much is left")
+        XCTAssert((app.buttons["play"].value as? String)?.isEmpty == false, "Resume doesn't say how much is left")
         XCTAssertFalse(app.buttons["tab-episodes"].exists, "a movie has tabs")
         keep("movie")
 
@@ -96,6 +95,8 @@ final class DetailPageTests: XCTestCase {
         let search = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Search")).firstMatch
         search.tap()
         let field = app.searchFields.firstMatch
+        // A tap while Home is still loading can miss.
+        if !field.waitForExistence(timeout: 4) { search.tap() }
         XCTAssert(field.waitForExistence(timeout: 10), "Search has no field")
         field.tap()
         // Return puts the keyboard away, which would cover a lower result.

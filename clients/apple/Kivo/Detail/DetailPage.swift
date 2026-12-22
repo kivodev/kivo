@@ -97,7 +97,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
 
     private func column(_ geometry: GeometryProxy, artHeight: CGFloat, landscape: Bool) -> some View {
         ZStack(alignment: .top) {
-            columnArt(height: artHeight + geometry.safeAreaInsets.top, overscroll: max(0, -scroll), landscape: landscape)
+            columnArt(width: geometry.size.width, height: artHeight + geometry.safeAreaInsets.top, overscroll: max(0, -scroll), landscape: landscape)
                 .offset(y: -max(0, scroll))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea()
@@ -123,23 +123,30 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
         }
     }
 
-    private func columnArt(height: CGFloat, overscroll: CGFloat, landscape: Bool) -> some View {
+    private func columnArt(width: CGFloat, height: CGFloat, overscroll: CGFloat, landscape: Bool) -> some View {
         artwork
             .frame(maxWidth: .infinity)
             .frame(height: height + overscroll)
+            // In landscape it starts to the right of the words' leading edge, and comes in from the ground they're on.
+            .overlay {
+                if landscape {
+                    LinearGradient(
+                        stops: [
+                            .init(color: palette.bg, location: 0),
+                            .init(color: palette.bg.opacity(0.9), location: 0.25),
+                            .init(color: palette.bg.opacity(0), location: 0.58),
+                        ],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                }
+            }
+            .padding(.leading, landscape ? width * 0.2 : 0)
             .overlay(alignment: .top) {
                 // Keeps the status bar and the floating buttons readable on bright art.
                 LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 140)
             }
-            .overlay {
-                if landscape {
-                    GeometryReader { art in
-                        fade(to: .leading).frame(width: art.size.width * 0.8)
-                    }
-                }
-            }
-            .overlay(alignment: .bottom) { fade(to: .bottom).frame(height: height * 0.55) }
+            .overlay(alignment: .bottom) { fade(to: .bottom).frame(height: height * (landscape ? 0.35 : 0.55)) }
             .clipped()
     }
 
@@ -149,7 +156,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
             hero.detailRow(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
             failure
             Overview(text: overview)
-            actions().actionRowInsets()
+            actions().actionRowInsets().padding(.top, KivoTokens.spacing * 2)
             choices()
         }
     }

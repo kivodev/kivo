@@ -84,12 +84,9 @@ struct PlayableDetail: View {
     }
 
     private var actions: some View {
-        ActionRow(work: work, page: page, resuming: canResume ? work : nil) {
-            PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play")) {
+        ActionRow(work: work, page: page) {
+            PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play"), left: canResume ? work.timeLeft : nil) {
                 play(fromStart: false)
-            }
-            if canResume {
-                RestartButton { play(fromStart: true) }
             }
         } extra: {
             DownloadButton(work: work, choice: choice)
@@ -97,6 +94,9 @@ struct PlayableDetail: View {
     }
 
     @ViewBuilder private var menu: some View {
+        if work.available, canResume {
+            RestartItem { play(fromStart: true) }
+        }
         if let item = server.download(of: work.id) {
             Section {
                 if work.available, download != nil {

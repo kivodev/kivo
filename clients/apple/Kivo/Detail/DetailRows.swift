@@ -206,7 +206,7 @@ struct Overview: View {
                     } label: {
                         VStack(alignment: .leading, spacing: KivoTokens.spacing) {
                             body
-                            Text(expanded ? "Less" : "More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).tapTarget()
+                            Text(expanded ? "Less" : "More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent)
                         }
                         .contentShape(Rectangle())
                     }
