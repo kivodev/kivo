@@ -499,11 +499,18 @@ test.describe("Detail", () => {
     await page.goto("/?delay=1500");
     await expectFocus(page, { key: firstCard });
     await press(page, "Enter");
-    await expect(page.locator('[aria-busy="true"] [data-part="hero"]')).toBeVisible();
-    const backdrop = await page.locator('[aria-busy="true"] [data-part="hero-backdrop"]').boundingBox();
-    expect(backdrop?.x).toBeLessThanOrEqual(0);
-    expect(backdrop?.y).toBeLessThanOrEqual(0);
-    expect((backdrop?.x ?? 0) + (backdrop?.width ?? 0)).toBeGreaterThanOrEqual(1920);
+    // Found and measured in one step: the loading page is drawn again when the
+    // page's code arrives, which can remove a backdrop found just before.
+    const measured = await page.waitForFunction(() => {
+      const backdrop = document.querySelector('[aria-busy="true"] [data-part="hero-backdrop"]');
+      if (!backdrop) return null;
+      const { left, top, right } = backdrop.getBoundingClientRect();
+      return { left, top, right };
+    });
+    const backdrop = await measured.jsonValue();
+    expect(backdrop?.left).toBeLessThanOrEqual(0);
+    expect(backdrop?.top).toBeLessThanOrEqual(0);
+    expect(backdrop?.right).toBeGreaterThanOrEqual(1920);
   });
 
   test("a series' episodes start on the first screen", async ({ page }) => {
