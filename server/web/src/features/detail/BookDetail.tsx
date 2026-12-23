@@ -128,7 +128,7 @@ export function BookDetail({ work }: { work: WorkDetail }) {
               </Fragment>
             ))}
           </p>
-          <div className="flex max-w-sm items-center gap-3 [&_[data-part=play]]:grow [&_button]:rounded-full">
+          <div className="flex max-w-form phone:max-w-none items-center gap-3 [&_[data-part=play]]:grow [&_button]:rounded-full">
             {playable ? (
               <TvFocusable focusKey="play" autoFocus>
                 <Button variant="primary" data-part="play" onPress={() => play(work)}>

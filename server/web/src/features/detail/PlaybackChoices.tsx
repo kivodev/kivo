@@ -82,7 +82,7 @@ export function PlaybackChoices({ work }: { work: WorkDetail }) {
         ) : (
           <Button
             data-part="playback-choices"
-            className="flex min-h-14 w-full max-w-sm cursor-pointer items-center gap-3 rounded-lg bg-surface-raised px-4 py-2 text-left hover:bg-surface-hover"
+            className="flex min-h-14 w-full max-w-form cursor-pointer items-center gap-3 rounded-lg bg-surface-raised px-4 py-2 text-left phone:max-w-none hover:bg-surface-hover"
           >
             <Icon name="sliders" className="size-5 shrink-0 text-text-muted" />
             <ChosenSettings

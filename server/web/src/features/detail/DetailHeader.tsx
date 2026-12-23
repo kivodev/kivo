@@ -146,13 +146,13 @@ export function DetailHeader({
           {meta ?? <MetaLine work={work} />}
           {/* On a phone the description follows the buttons, so they show on the first screen. */}
           {overview}
-          <div className="flex flex-col gap-2 tv:w-fit">
+          <div className="flex max-w-form flex-col gap-2 phone:max-w-none tv:w-fit tv:max-w-none">
             {playing && (
               <p data-part="playing" className="line-clamp-2 font-semibold text-text tv:line-clamp-1">
                 {playing}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 phone:flex-col phone:items-stretch tv:flex-col tv:items-start">
+            <div className="flex flex-col gap-2 tv:items-start">
               {primary && (
                 <TvFocusGroup focusKey="hero-playback" enterOn="play" returns line>
                   <div className="flex items-center tv:min-w-72 [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:min-w-40 [&_[data-part=play]]:grow [&_[data-part=play]]:rounded-full [&_[data-part=play]]:px-6">
@@ -161,7 +161,7 @@ export function DetailHeader({
                 </TvFocusGroup>
               )}
               <TvFocusGroup focusKey="hero-actions" enterOn="my-list" returns line>
-                <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0 tv:flex-nowrap">
+                <div className="-mx-2 flex flex-wrap items-center justify-between gap-2 phone:mx-0 phone:justify-around phone:gap-0 tv:mx-0 tv:flex-nowrap tv:justify-start">
                   <WatchToggles work={work} cascadeCount={cascadeCount} />
                   {isTv && children}
                   <DetailMenu work={work} onRestart={onRestart} season={season} />
