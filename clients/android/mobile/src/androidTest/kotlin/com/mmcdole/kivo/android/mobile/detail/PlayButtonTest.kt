@@ -26,7 +26,7 @@ class PlayButtonTest {
     fun aStartedWorkOffersResumeWithTheTimeLeft() {
         var played = false
         rule.setContent { KivoMobileTheme { PlayButton(durationMs = 7_200_000, positionMs = 2_880_000) { played = true } } }
-        rule.onNodeWithTag("play").assertTextEquals("Resume", "1 hr 12 min left").performClick()
+        rule.onNodeWithTag("play").assertTextEquals("Resume", "1h 12m left").performClick()
         rule.runOnIdle { assertTrue(played) }
     }
 }

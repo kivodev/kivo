@@ -89,7 +89,7 @@ export function PlayButton({ work, positionMs, search = {} }: PlayButtonProps) {
   );
 }
 
-/** "Play", or "Resume" and "1 hr 5 min left". */
+/** "Play", or "Resume" and "1h 5m left". */
 export function PlayLabel({ durationMs, positionMs }: { durationMs?: number; positionMs: number | undefined }) {
   if (!positionMs) return <Trans>Play</Trans>;
   return (

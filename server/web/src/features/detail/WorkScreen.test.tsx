@@ -90,7 +90,7 @@ describe("Loading a work's page", () => {
     expect(heading.closest('[aria-busy="true"]')).not.toBeNull();
     expect(within(heading.parentElement as HTMLElement).getByText("2024")).toBeInTheDocument();
     release();
-    expect(await screen.findByRole("link", { name: "Resume 1 hr 34 min left" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Resume 1h 34m left" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Dune: Part Two", level: 1 }).closest("[aria-busy]")).toBeNull();
   });
 
@@ -169,7 +169,7 @@ describe("Movie page", () => {
     expect(await screen.findByRole("heading", { name: "Dune: Part Two" })).toBeInTheDocument();
     expect(screen.getByText("2024 · 2h 46m · ★ 8.2 · PG-13")).toBeInTheDocument();
     expect(screen.getByText("Genres").parentElement).toHaveTextContent("Science Fiction, Adventure");
-    expect(screen.getByRole("link", { name: "Resume 1 hr 34 min left" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Resume 1h 34m left" })).toHaveAttribute(
       "href",
       `/watch/${mockIds.dunePartTwo}?version=${dune4K}`,
     );
@@ -235,7 +235,7 @@ describe("Movie page", () => {
     const { choice } = await openChoices(user);
     await user.click(choice(/^French/));
     await user.keyboard("{Escape}");
-    await user.click(await screen.findByRole("link", { name: "Resume 1 hr 34 min left" }));
+    await user.click(await screen.findByRole("link", { name: "Resume 1h 34m left" }));
     await waitFor(() => expect(sent("POST", "/plays")).toHaveLength(1));
     expect(sent("POST", "/plays")[0]?.body).toMatchObject({ versionId: dune4K, audioTrackId: "4k-audio-fr" });
   });
@@ -246,7 +246,7 @@ describe("Movie page", () => {
       work.userState = { ...work.userState, played: false, versionId: dune1080 };
     });
     const { user } = renderApp(`/works/${mockIds.dunePartTwo}`);
-    expect(await screen.findByRole("link", { name: "Resume 1 hr 34 min left" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Resume 1h 34m left" })).toHaveAttribute(
       "href",
       `/watch/${mockIds.dunePartTwo}?version=${dune1080}`,
     );
@@ -343,12 +343,12 @@ describe("Series page", () => {
   it("plays Next Up and opens on its season", async () => {
     serveMockApi();
     const { user } = renderApp(`/works/${mockIds.expanse}`);
-    expect(await screen.findByRole("link", { name: /^Resume \d+ min left$/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /^Resume \d+m left$/ })).toHaveAttribute(
       "href",
       `/watch/${mockId(1303)}`,
     );
     const target = screen.getByText("S3 E3 · Episode 3");
-    const resume = screen.getByRole("link", { name: /^Resume \d+ min left$/ });
+    const resume = screen.getByRole("link", { name: /^Resume \d+m left$/ });
     expect(target.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(resume).not.toHaveTextContent("Episode 3");
     expect(screen.getByText("2015 to 2022 · 4 seasons · ★ 8.5 · TV-14")).toBeInTheDocument();
@@ -371,7 +371,7 @@ describe("Series page", () => {
     await user.click(await screen.findByRole("menuitem", { name: /^Season 2/ }));
     expect(await screen.findByRole("button", { name: "Season 2" })).toBeInTheDocument();
     expect(screen.getByText("S3 E3 · Episode 3")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Resume \d+ min left$/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Resume \d+m left$/ })).toHaveAttribute(
       "href",
       `/watch/${mockId(1303)}`,
     );
@@ -444,7 +444,7 @@ describe("A season's episodes", () => {
     const { user } = renderApp(`/works/${mockIds.expanse}`);
     const card = await screen.findByRole("link", { name: /4\. Reload/ });
     expect(card).toHaveTextContent(/44m · Holden races/);
-    expect(screen.getByRole("link", { name: /3\. Episode 3/ })).toHaveTextContent(/min left/);
+    expect(screen.getByRole("link", { name: /3\. Episode 3/ })).toHaveTextContent(/\d+m left/);
     expect(screen.getByText("10 episodes")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "See all" }));
     expect(await screen.findByRole("link", { name: /4\. Reload/ })).toBeInTheDocument();

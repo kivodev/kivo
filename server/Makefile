@@ -125,7 +125,7 @@ CORE_SOURCES  := $(wildcard ../clients/core/src/*Main)
 APP_PLAYERS   := $(wildcard ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/player ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/*/player) ../clients/apple/Kivo/Player ../clients/apple/Shared/Player ../clients/apple/KivoTV/Player
 APP_TIMERS    := '\b(delay\(|Task\.sleep|asyncAfter|Timer\.|withTimeout)'
 # Numbers formatted, and units and time left worded, by the apps themselves.
-APP_FORMATS   := '\b(NumberFormat|MeasureFormat)\.|NumberFormatter\(|ByteCountFormatter|DateComponentsFormatter|String\(format:|%02l?d|Mb/s|min left'
+APP_FORMATS   := '\b(NumberFormat|MeasureFormat)\.|NumberFormatter\(|ByteCountFormatter|DateComponentsFormatter|String\(format:|%02l?d|Mb/s|[})]m left'
 comma         := ,
 space         := $(subst ,, )
 

@@ -67,7 +67,7 @@ export function formatRuntime(ms: number): string {
   return inHours(ms, words.minutes, words.hours, words.hoursMinutes);
 }
 
-/** Time left, such as "18 min left", "1 hr 34 min left" or "2 hr left". */
+/** Time left, such as "18m left", "1h 34m left" or "2h left". */
 export function formatTimeLeft(ms: number): string {
   const words = display.durations;
   return inHours(ms, words.minutesLeft, words.hoursLeft, words.hoursMinutesLeft);

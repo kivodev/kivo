@@ -90,7 +90,7 @@ describe("Detail page on TV", () => {
     serveMockApi();
     const { router } = renderApp(`/works/${mockIds.dunePartTwo}`);
     await waitFor(() => expect(focused()).toBe("play"));
-    expect(document.activeElement).toHaveTextContent("Resume 1 hr 34 min left");
+    expect(document.activeElement).toHaveTextContent("Resume 1h 34m left");
     // The packaged TV app can't open YouTube, so the Trailers row holds the folder's trailer alone.
     const row = (await screen.findByRole("heading", { name: "Trailers" })).closest("section");
     expect([...(row?.querySelectorAll<HTMLElement>('[data-part="card"]') ?? [])].map((c) => c.dataset.kind)).toEqual([
@@ -119,7 +119,7 @@ describe("Detail page on TV", () => {
     expect(within(shelf).getByText("10 episodes")).toBeInTheDocument();
     // The number and title, then the runtime before the synopsis.
     const cards = [...shelf.querySelectorAll('[data-part="episode-card"]')];
-    expect(cards[2]).toHaveTextContent(/^3\. Episode 3\d+ min left/);
+    expect(cards[2]).toHaveTextContent(/^3\. Episode 3\d+m left/);
     expect(cards[3]).toHaveTextContent("4. Reload44m · Holden races to stop an asteroid before it reaches Earth.");
     // A card's one link is the episode's page; its still's OK plays by the row's key handler.
     expect(within(cards[3] as HTMLElement).getByRole("link")).toHaveAttribute(

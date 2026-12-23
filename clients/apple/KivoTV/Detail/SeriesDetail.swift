@@ -204,7 +204,7 @@ struct EpisodeLockup: View {
         .contextMenu { WorkMenu(work: episode) }
     }
 
-    /// "Watched", "18 min left" or "49m".
+    /// "Watched", "18m left" or "49m".
     private var status: String? {
         if episode.userState?.played == true { return String(localized: "Watched") }
         if episode.resumeMs != nil, let left = episode.timeLeft { return left }

@@ -22,7 +22,7 @@ describe("Home", () => {
     ]);
     const continueRow = document.querySelector('[data-row="continueWatching"]') as HTMLElement;
     expect(within(continueRow).getByText("S3 · E3")).toBeInTheDocument();
-    expect(within(continueRow).queryByText(/14 min left/)).not.toBeInTheDocument();
+    expect(within(continueRow).queryByText(/14m left/)).not.toBeInTheDocument();
     // A series' next episode has its code, then the series and the episode.
     expect(within(continueRow).getByText("S1 · E1")).toBeInTheDocument();
     expect(within(continueRow).getAllByText("Severance")).not.toHaveLength(0);
