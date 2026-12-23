@@ -277,33 +277,78 @@ private struct ScrollableDescription: UIViewRepresentable {
     }
 }
 
-struct DetailActionStyle: ButtonStyle {
+/// A round button of a hero's row, white while it has focus.
+struct RoundActionStyle: ButtonStyle {
     @Environment(\.isFocused) private var focused
     @Environment(\.kivoPalette) private var palette
     var on = false
+    /// As tall as Play beside it.
+    private static let side: CGFloat = 66
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold))
+            .frame(width: Self.side, height: Self.side)
+            .foregroundStyle(focused ? palette.bg : on ? palette.accent : palette.text)
+            .background(focused ? palette.text : palette.text.opacity(0.12), in: Circle())
+            .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.1 : 1)
+            .animation(.easeOut(duration: 0.15), value: focused)
+    }
+}
+
+/// What the next play uses, "Audio English · Subtitles Off", in a line of
+/// text under a hero's buttons that lights while it has focus. Without
+/// [tracks] it keeps its line, and can't be pressed.
+struct ChoicesLine: View {
+    let tracks: ChosenTracks?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ChoicesLineLabel(tracks: tracks)
+        }
+        .buttonStyle(ChoicesLineStyle())
+        .disabled(tracks == nil)
+        .accessibilityIdentifier("playback-choices")
+        // As wide as the hero, so Down from any of the buttons over it comes here.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+    }
+}
+
+private struct ChoicesLineLabel: View {
+    let tracks: ChosenTracks?
+    @Environment(\.isFocused) private var focused
+    @Environment(\.kivoPalette) private var palette
+
+    var body: some View {
+        let value = focused ? palette.bg : palette.text
+        let muted = focused ? palette.bg.opacity(0.7) : palette.textMuted
+        HStack(alignment: .lastTextBaseline, spacing: KivoTokens.spacing * 4) {
+            Text(tracks?.words(muted: muted, value: value) ?? " ")
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(muted)
+                .opacity(tracks == nil ? 0 : 1)
+        }
+        .font(.caption)
+        .lineLimit(1)
+    }
+}
+
+/// The line's text starts at the hero's leading edge, with the platter that lights behind it past it.
+private struct ChoicesLineStyle: ButtonStyle {
+    @Environment(\.isFocused) private var focused
+    @Environment(\.kivoPalette) private var palette
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, KivoTokens.spacing * 6)
-            .padding(.vertical, KivoTokens.spacing * 4)
-            .foregroundStyle(focused ? palette.bg : on ? palette.accent : palette.text)
-            .background(focused ? palette.text : .clear, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
-            .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.05 : 1)
-    }
-}
-
-struct DetailActionLabel: View {
-    let title: String
-    let symbol: String
-
-    var body: some View {
-        HStack(spacing: KivoTokens.spacing * 4) {
-            Image(systemName: symbol)
-                .accessibilityHidden(true)
-            Text(title)
-        }
-        .font(.caption)
-        .accessibilityElement(children: .combine)
+            .padding(.vertical, KivoTokens.spacing * 3)
+            .background(focused ? palette.text : .clear, in: Capsule())
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.15), value: focused)
+            .padding(.horizontal, -KivoTokens.spacing * 6)
     }
 }
 
@@ -338,18 +383,18 @@ struct UserStateButtons: View {
         Button {
             if let myListId = page.myListId { marks.setOnList(listId: myListId, workId: work.id, on: !onMyList) }
         } label: {
-            DetailActionLabel(title: String(localized: "Watchlist"), symbol: Symbols.myList(onMyList))
+            Image(systemName: Symbols.myList(onMyList))
                 .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))
         }
-        .buttonStyle(DetailActionStyle(on: onMyList))
+        .buttonStyle(RoundActionStyle(on: onMyList))
         .disabled(page.myListId == nil)
         Button {
             marks.setPlayed(workId: work.id, played: !played)
         } label: {
-            DetailActionLabel(title: String(localized: "Watched"), symbol: Symbols.watched(played))
+            Image(systemName: Symbols.watched(played))
                 .accessibilityLabel(Text(Words.markPlayed(!played, kind: work.kind)))
         }
-        .buttonStyle(DetailActionStyle(on: played))
+        .buttonStyle(RoundActionStyle(on: played))
     }
 }
 
@@ -381,9 +426,10 @@ struct MoreMenu: View {
                     Button(String(localized: "File info"), systemImage: "info.circle", action: fileInfo)
                 }
             } label: {
-                DetailActionLabel(title: String(localized: "More"), symbol: Symbols.more)
+                Image(systemName: Symbols.more)
             }
-            .buttonStyle(DetailActionStyle())
+            .buttonStyle(RoundActionStyle())
+            .accessibilityLabel(Text("More"))
         }
     }
 }

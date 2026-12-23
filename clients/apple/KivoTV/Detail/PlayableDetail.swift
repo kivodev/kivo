@@ -3,8 +3,8 @@ import KivoUI
 import SwiftUI
 
 /// A movie, an episode or another video: its title, details and overview;
-/// Play or Resume; Watchlist, Watched, Audio & Subtitles, whose choices
-/// carry into playback, and ⋯. An episode has its series above its title,
+/// Play or Resume, Watchlist, Watched and ⋯ on one line; and Audio &
+/// Subtitles under it, whose choices carry into playback. An episode has its series above its title,
 /// which opens the series, and its season's episodes below, opening on it.
 /// Then the rows of ``DetailRows``.
 struct PlayableDetail: View {
@@ -55,8 +55,8 @@ struct PlayableDetail: View {
         }
         .defaultFocus($playFocused, true)
         .fullScreenCover(isPresented: $choosing) {
-            if let read = page.work, let version {
-                PlaybackChoices(tracks: ChosenTracks(work: read, version: version, choice: page.choice), model: model) { versionId, track in
+            if let tracks {
+                PlaybackChoices(tracks: tracks, model: model) { versionId, track in
                     downloaded.append((versionId, track))
                 }
             }
@@ -79,32 +79,33 @@ struct PlayableDetail: View {
         version == nil ? nil : { showingFileInfo = true }
     }
 
-    @ViewBuilder private var actions: some View {
-        if !work.available {
-            Text("This file is missing")
-                .kivoStyle(KivoTokens.TextSize.base, weight: KivoTokens.Weight.semibold)
-                .foregroundStyle(palette.danger)
-        } else {
-            PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play"), left: canResume ? work.timeLeft : nil) {
-                play(fromStart: false)
-            }
-            .focused($playFocused)
-        }
-        HStack(spacing: KivoTokens.spacing * 6) {
-            UserStateButtons(work: work, page: page)
-            if work.available {
-                Button {
-                    choosing = true
-                } label: {
-                    DetailActionLabel(title: String(localized: "Audio & Subtitles"), symbol: "slider.horizontal.3")
+    private var actions: some View {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 4) {
+            HStack(spacing: KivoTokens.spacing * 6) {
+                if work.available {
+                    PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play"), left: canResume ? work.timeLeft : nil) {
+                        play(fromStart: false)
+                    }
+                    .focused($playFocused)
+                } else {
+                    Text("This file is missing")
+                        .kivoStyle(KivoTokens.TextSize.base, weight: KivoTokens.Weight.semibold)
+                        .foregroundStyle(palette.danger)
                 }
-                .buttonStyle(DetailActionStyle())
-                .disabled(version == nil)
-                .accessibilityIdentifier("playback-choices")
+                UserStateButtons(work: work, page: page)
+                MoreMenu(work: work, restart: work.available && canResume ? { play(fromStart: true) } : nil, fileInfo: fileInfo)
             }
-            MoreMenu(work: work, restart: work.available && canResume ? { play(fromStart: true) } : nil, fileInfo: fileInfo)
+            .focusSection()
+            if work.available {
+                ChoicesLine(tracks: tracks) { choosing = true }
+            }
         }
-        .focusSection()
+    }
+
+    /// What the next play uses, once the page is read.
+    private var tracks: ChosenTracks? {
+        guard let read = page.work, let version else { return nil }
+        return ChosenTracks(work: read, version: version, choice: page.choice)
     }
 
     private var canResume: Bool {

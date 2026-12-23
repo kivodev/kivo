@@ -2,8 +2,8 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A series: its title, details and overview; Play or Resume of Next Up;
-/// Watchlist, Watched and ⋯; then the seasons as tabs, the open one lit,
+/// A series: its title, details and overview; Play or Resume of Next Up,
+/// Watchlist, Watched and ⋯ on one line; then the seasons as tabs, the open one lit,
 /// over the open season's episodes, a row of cards that opens on Next Up;
 /// then the rows of ``DetailRows``. It opens on the season the core's `WorkPage` opens it on.
 struct SeriesDetail: View {
@@ -23,17 +23,13 @@ struct SeriesDetail: View {
         DetailPage(art: series.images.backdrop ?? series.images.poster) {
             VStack(alignment: .leading, spacing: KivoTokens.spacing * 6) {
                 HeroTitle(work: series, details: DetailWords.seriesDetails(series), overview: page.work.map { $0.overview } ?? " ")
-                if let nextUp = series.series?.nextUp {
-                    Text(DetailWords.episodeTarget(nextUp))
-                        .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.semibold)
-                        .lineLimit(1)
-                        .frame(maxWidth: 1000, alignment: .leading)
-                    PlayButton(label: DetailWords.play(nextUp: nextUp), left: nextUp.resumeMs == nil ? nil : nextUp.timeLeft) {
-                        server.play(nextUp.id)
-                    }
-                    .focused($playFocused)
-                }
                 HStack(spacing: KivoTokens.spacing * 6) {
+                    if let nextUp = series.series?.nextUp {
+                        PlayButton(label: DetailWords.play(nextUp: nextUp), left: nextUp.resumeMs == nil ? nil : nextUp.timeLeft) {
+                            server.play(nextUp.id)
+                        }
+                        .focused($playFocused)
+                    }
                     UserStateButtons(work: series, page: page)
                     MoreMenu(work: series, restart: restart)
                 }

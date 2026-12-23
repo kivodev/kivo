@@ -2,8 +2,8 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// What the next play uses, "Audio English  Subtitles Off", in one row
-/// that opens a sheet of the versions and tracks to choose from.
+/// What the next play uses, "Audio English · Subtitles Off", in a line of
+/// text that opens a sheet of the versions and tracks to choose from.
 struct PlaybackChoices: View {
     /// Nil until the page is read.
     let work: WorkDetail?
@@ -12,7 +12,7 @@ struct PlaybackChoices: View {
     let model: WorkPage
     let downloaded: (_ versionId: String, _ track: Track) -> Void
     @Environment(\.kivoPalette) private var palette
-    @Environment(\.wide) private var wide
+    @Environment(\.detailLine) private var line
     @Environment(\.detailLoad) private var load
     @State private var choosing = false
 
@@ -22,34 +22,15 @@ struct PlaybackChoices: View {
             Button {
                 choosing = true
             } label: {
-                HStack(spacing: KivoTokens.spacing * 3) {
-                    Image(systemName: "slider.horizontal.3")
-                        .foregroundStyle(palette.textMuted)
-                        .frame(width: 24)
-                    FlowLayout(spacing: KivoTokens.spacing * 4, rowSpacing: KivoTokens.spacing) {
-                        ForEach(tracks.settings, id: \.name) { setting in
-                            HStack(alignment: .firstTextBaseline, spacing: KivoTokens.spacing * 1.5) {
-                                if let name = setting.name {
-                                    Text(name)
-                                        .foregroundStyle(palette.textMuted)
-                                }
-                                Text(setting.value)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(palette.text)
-                            }
-                        }
-                    }
-                    .font(.subheadline)
-                    .multilineTextAlignment(.leading)
+                HStack(alignment: .lastTextBaseline, spacing: KivoTokens.spacing * 2) {
+                    Text(tracks.words(muted: palette.textMuted, value: palette.text))
+                        .font(.subheadline)
+                        .multilineTextAlignment(line ? .leading : .center)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(palette.textMuted)
                 }
-                .padding(.horizontal, KivoTokens.spacing * 4)
-                .padding(.vertical, KivoTokens.spacing * 2)
-                .frame(minHeight: Self.height)
-                .background(palette.surfaceRaised, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.lg))
-                .contentShape(Rectangle())
+                .tapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
@@ -61,31 +42,22 @@ struct PlaybackChoices: View {
                 }
                 .presentationDetents([.medium, .large])
             }
-            .wideWidth(KivoTokens.Container.form, wide: wide)
-            .detailRow()
+            .choicesLine(line)
         } else if !load.loaded, load.problem == nil {
-            SkeletonBlock(height: Self.height, radius: KivoTokens.Radius.lg)
-                .detailRow()
+            Text(verbatim: " ").font(.subheadline)
+                .skeletonLine(width: 200)
+                .frame(width: 200)
+                .tapTarget()
+                .choicesLine(line)
         }
     }
-
-    private static let height: CGFloat = 60
 }
 
-private extension ChosenTracks {
-    /// What the row says: the version, with more than one and unnamed as
-    /// "4K" says what it is, the audio's language and the subtitles', or
-    /// that they're off.
-    var settings: [(name: String?, value: String)] {
-        let audio = (audio.first { $0.id == audioId } ?? audio.first).map { track in
-            track.commentary?.boolValue == true ? String(localized: "\(track.languageName) commentary") : track.languageName
-        }
-        let subtitle = subtitles.first { $0.id == subtitleId }?.languageName ?? String(localized: "Off")
-        return [
-            work.versionWords(version: version).map { (nil, $0) },
-            audio.map { (String(localized: "Audio"), $0) },
-            (String(localized: "Subtitles"), subtitle),
-        ].compactMap { $0 }
+private extension View {
+    /// Under the actions: at their leading edge when they're on one line, else centred.
+    func choicesLine(_ line: Bool) -> some View {
+        frame(maxWidth: .infinity, alignment: line ? .leading : .center)
+            .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 8, trailing: 20))
     }
 }
 

@@ -3,8 +3,8 @@
 enum Symbols {
     /// Watchlist: add, or on it.
     static func myList(_ on: Bool) -> String { on ? "bookmark.fill" : "plus" }
-    /// Mark as watched, filled once watched.
-    static func watched(_ played: Bool) -> String { played ? "checkmark.circle.fill" : "checkmark.circle" }
+    /// Mark as watched, a filled circle once watched.
+    static func watched(_ played: Bool) -> String { played ? "checkmark.circle.fill" : "checkmark" }
     static let play = "play.fill"
     static let playFromBeginning = "arrow.counterclockwise"
     static let more = "ellipsis"

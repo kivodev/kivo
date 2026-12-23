@@ -20,9 +20,9 @@ final class DetailWordsTests: XCTestCase {
         EpisodeInfo(seasonNumber: 1, number: 4, seriesId: "s", seriesTitle: "The Show", endNumber: nil, airDate: airDate, seasonId: nil, previousId: nil, nextId: nil, overview: nil)
     }
 
-    func testEpisodeTargetIsSeparateFromPlayback() {
+    func testASeriesPlaySaysItsEpisode() {
         let next = work(episode: episode(airDate: nil))
-        XCTAssertEqual(DetailWords.play(nextUp: next), "Play")
+        XCTAssertEqual(DetailWords.play(nextUp: next), "Play S1 E4")
         XCTAssertEqual(DetailWords.episodeTarget(next), "S1 E4 · Heat")
         XCTAssertEqual(DetailWords.episodeTarget(work()), "Heat")
         XCTAssertEqual(DetailWords.play(nextUp: work()), "Play")

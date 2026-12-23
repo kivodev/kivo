@@ -138,7 +138,7 @@ private struct DownloadGlyph: View {
     @Environment(\.kivoPalette) private var palette
 
     var body: some View {
-        DetailActionLabel(title: item?.status is DownloadStatusReady ? String(localized: "Downloaded") : String(localized: "Download")) {
+        RoundActionLabel {
             glyph
         }
     }
@@ -151,7 +151,7 @@ private struct DownloadGlyph: View {
                     .padding(2)
                     .accessibilityLabel(Text("Waiting on the server"))
             case nil:
-                Image(systemName: "arrow.down.circle")
+                Image(systemName: "arrow.down.to.line")
                     .accessibilityLabel(Text("Download"))
             case .ready:
                 Image(systemName: "arrow.down.circle.fill")

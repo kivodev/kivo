@@ -3,13 +3,11 @@ import SwiftUI
 /// Lays its views out in rows, starting a new row where the next doesn't fit.
 struct FlowLayout: Layout {
     let spacing: CGFloat
-    /// Between rows, else [spacing].
-    var rowSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let rows = rows(of: subviews, width: width)
-        let height = rows.map(\.height).reduce(0, +) + (rowSpacing ?? spacing) * CGFloat(max(rows.count - 1, 0))
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
         let widest = rows.map(\.width).max() ?? 0
         return CGSize(width: proposal.width ?? widest, height: height)
     }
@@ -22,7 +20,7 @@ struct FlowLayout: Layout {
                 subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
-            y += row.height + (rowSpacing ?? spacing)
+            y += row.height + spacing
         }
     }
 
