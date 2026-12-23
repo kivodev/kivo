@@ -114,7 +114,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | A season opens its series on it | The same | a | |
 | The details line: a movie's year, runtime, ★ rating, content rating and two genres; a series' years ("2016 to 2019"), seasons, rating and content rating; an episode's "S3 · E4 · Feb 4, 2017 · 44m · ★ 8.5 · TV-14" | The same | a | |
 | An episode's series' name over its title | The same | a | As a label; Go to series is in `*`. |
-| Play, or "Resume 12:34", and Play from beginning beside Resume | Play or Resume above the shelf, Play from beginning in `*` | b | Down from the last action enters the shelf. |
+| Play S1 E5, or "Resume S1 E5 · 32m left", and Play from beginning beside Resume | Play or Resume above the shelf, Play from beginning in `*` | b | Down from the last action enters the shelf. |
 | A series' Play is Next Up, "Play S1 E2", with "S3 · E4 · Reload · 30 min left" under it | The same | a | |
 | "This file is missing" in Play's place when no version can play | The same | a | |
 | Version, Audio and Subtitles pickers; Audio & Subtitles with Automatic heading each column | Audio & Subtitles opens Audio, Subtitles and Version, with Automatic and "Remembered for this show" | b | One menu panel; it saves a pick for the whole show as the web does (#164). |

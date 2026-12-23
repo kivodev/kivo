@@ -71,7 +71,7 @@ namespace KivoUi
         return KivoUi.inHours(ms, words.minutes, words.hours, words.hoursMinutes)
     end function
 
-    ' Time left in whole minutes, at least one: "18 min left", "1 hr 34 min left".
+    ' Time left in whole minutes, at least one: "18m left", "1h 34m left".
     function timeLeft(ms as dynamic) as string
         if ms = invalid then return ""
         words = KivoDisplay.tables().words.durations
