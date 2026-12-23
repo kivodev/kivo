@@ -2349,6 +2349,58 @@ POST /api/v1/libraries/<id35>/scan
 {}
 
 
+POST /api/v1/scan
+202
+{}
+
+
+POST /api/v1/scan
+400
+{
+  "code": "invalidRequest",
+  "detail": "the path isn't in a library folder",
+  "errors": [
+    {
+      "code": "invalid",
+      "field": "/paths/1"
+    }
+  ],
+  "requestId": "<request>",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank"
+}
+
+
+POST /api/v1/scan
+400
+{
+  "code": "invalidRequest",
+  "detail": "at least one path is required",
+  "errors": [
+    {
+      "code": "required",
+      "field": "/paths"
+    }
+  ],
+  "requestId": "<request>",
+  "status": 400,
+  "title": "Bad Request",
+  "type": "about:blank"
+}
+
+
+POST /api/v1/scan
+403
+{
+  "code": "forbidden",
+  "requestId": "<request>",
+  "status": 403,
+  "title": "Forbidden",
+  "type": "about:blank"
+}
+
+
 GET /api/v1/libraries/<id35>
 200
 {

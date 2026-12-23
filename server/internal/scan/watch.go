@@ -130,7 +130,7 @@ type watcher struct {
 	n       notifier
 	ctx     context.Context
 	cancel  context.CancelFunc
-	folders map[string]id.ID // folder path → folder
+	folders folderPaths
 	watched map[string]bool
 	timers  map[string]timer // directories with events, until they go quiet
 	armed   uint64           // how many timers have started, which numbers each one
@@ -158,7 +158,7 @@ func (w *watcher) sync(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	w.folders = map[string]id.ID{}
+	w.folders = folderPaths{}
 	paths := map[id.ID]string{}
 	for _, l := range libs {
 		for _, r := range l.Folders {
@@ -168,7 +168,7 @@ func (w *watcher) sync(ctx context.Context) {
 	}
 	var removed bool
 	for p := range w.watched {
-		if _, _, ok := w.folderOf(p); !ok {
+		if _, _, ok := w.folders.of(p); !ok {
 			_ = w.n.Remove(p)
 			delete(w.watched, p)
 			removed = true
@@ -241,10 +241,10 @@ func (w *watcher) event(ev fsnotify.Event) {
 	// Scan the directory the entry is in, or the entry itself if it is a
 	// library folder.
 	dir := filepath.Dir(ev.Name)
-	if _, _, ok := w.folderOf(dir); !ok {
+	if _, _, ok := w.folders.of(dir); !ok {
 		dir = ev.Name
 	}
-	if _, _, ok := w.folderOf(dir); ok {
+	if _, _, ok := w.folders.of(dir); ok {
 		w.wait(dir)
 	}
 }
@@ -274,7 +274,7 @@ func (w *watcher) requestScan(q quietDir) {
 		return // an event came after it fired, so a newer timer is waiting
 	}
 	delete(w.timers, q.dir)
-	folder, rel, ok := w.folderOf(q.dir)
+	folder, rel, ok := w.folders.of(q.dir)
 	if !ok {
 		return // the folder left its library in the meantime
 	}
@@ -305,23 +305,4 @@ func (w *watcher) trouble(err error) {
 		return
 	}
 	slog.Warn("scan: watcher", "err", err)
-}
-
-// folderOf returns the folder a path is in, and the path relative to it in
-// slash form ("." for the folder itself).
-func (w *watcher) folderOf(p string) (id.ID, string, bool) {
-	best, bestPath := id.ID{}, ""
-	for path, folder := range w.folders {
-		if (p == path || strings.HasPrefix(p, path+string(filepath.Separator))) && len(path) > len(bestPath) {
-			best, bestPath = folder, path
-		}
-	}
-	if bestPath == "" {
-		return id.ID{}, "", false
-	}
-	rel, err := filepath.Rel(bestPath, p)
-	if err != nil {
-		return id.ID{}, "", false
-	}
-	return best, filepath.ToSlash(rel), true
 }

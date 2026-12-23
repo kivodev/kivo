@@ -1410,6 +1410,37 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
+  /api/v1/scan:
+    post:
+      operationId: scanPaths
+      summary: Scan paths
+      description: |
+        Asks for a scan of only the given paths, for a tool that has just
+        added, replaced or removed media. Kivo finds the library each path is
+        in. A file, or a directory that is gone, is scanned as the nearest
+        directory above it. If any path is outside the library folders,
+        nothing is scanned.
+      tags: [libraries]
+      x-kivo-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ScanPathsRequest"}
+            example:
+              paths: [/media/tv/Severance]
+      responses:
+        "202":
+          description: Accepted for background processing.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Accepted"}
+              example: {}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        default: {$ref: "#/components/responses/Error"}
+
   /api/v1/home:
     get:
       operationId: getHome
@@ -5127,6 +5158,16 @@ components:
         rescanUnchangedDirectories:
           type: boolean
           description: Also enumerate directories whose timestamps did not change. Default false.
+
+    ScanPathsRequest:
+      type: object
+      required: [paths]
+      properties:
+        paths:
+          type: array
+          minItems: 1
+          description: Absolute paths of folders or files, as the server sees them.
+          items: {type: string}
 
     LibraryScanStatus:
       type: object
