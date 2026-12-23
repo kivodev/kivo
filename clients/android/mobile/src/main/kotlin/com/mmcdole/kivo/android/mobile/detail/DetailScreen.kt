@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -401,6 +402,9 @@ private fun episodeTarget(next: WorkSummary): String {
     return listOfNotNull(code, next.title).joinToString(" · ")
 }
 
+/** So Play alone still leads the round buttons beside it. */
+private val PlayMinWidth = 128.dp
+
 /** Play, or Resume and how much of [durationMs] is left from [positionMs], naming the [episode] a series' plays: "Resume S1 E5". */
 @Composable
 internal fun PlayButton(episode: EpisodeInfo?, durationMs: Int?, positionMs: Int?, modifier: Modifier = Modifier, onPlay: () -> Unit) {
@@ -408,7 +412,7 @@ internal fun PlayButton(episode: EpisodeInfo?, durationMs: Int?, positionMs: Int
         episode == null -> stringResource(if (positionMs != null) R.string.mobile_resume else R.string.mobile_play)
         else -> stringResource(if (positionMs != null) R.string.mobile_resume_episode else R.string.mobile_play_episode, Display.compactEpisodeCode(episode))
     }
-    Button(onClick = onPlay, modifier = modifier.heightIn(min = 48.dp).testTag("play"), shape = CircleShape) {
+    Button(onClick = onPlay, modifier = modifier.widthIn(min = PlayMinWidth).heightIn(min = 48.dp).testTag("play"), shape = CircleShape) {
         Icon(Icons.Default.PlayArrow, null)
         Spacer(Modifier.width(space(2)))
         Text(label, style = MaterialTheme.typography.titleSmall)

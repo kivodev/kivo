@@ -107,7 +107,8 @@ struct PlayButton: View {
             // A list tints its buttons' text with the accent, which is this button's fill.
             .foregroundStyle(palette.onAccent)
             .padding(.horizontal, KivoTokens.spacing * 2)
-            .frame(maxWidth: .infinity, minHeight: 34)
+            // At least 128 points with the button's own padding, so Play alone still leads the round buttons beside it.
+            .frame(minWidth: 104, maxWidth: .infinity, minHeight: 34)
         }
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(left ?? ""))

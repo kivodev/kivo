@@ -367,6 +367,8 @@ struct PlayButton: View {
                 }
             }
             .fixedSize()
+            // So Play alone still leads the round buttons beside it.
+            .frame(minWidth: 120)
         }
     }
 }
