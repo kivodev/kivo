@@ -190,7 +190,7 @@ private fun EpisodeStill(episode: WorkSummary, width: Dp) {
     }
 }
 
-/** An episode's number and title, in the accent when it's the [current] one, then "Watched", "18 min left" or "49m". */
+/** An episode's number and title, in the accent when it's the [current] one, then "Watched", "18m left" or "49m". */
 @Composable
 private fun EpisodeLines(episode: WorkSummary, current: Boolean, modifier: Modifier = Modifier) {
     val played = episode.userState?.played == true

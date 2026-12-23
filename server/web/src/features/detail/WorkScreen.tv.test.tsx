@@ -11,15 +11,15 @@ const press = (key: string) => {
   fireEvent.keyUp(document.activeElement ?? window, { key });
 };
 
-// jsdom lays nothing out, so the hero's buttons sit in two rows and the
-// season strip and episodes below, by focus key.
+// jsdom lays nothing out, so the hero's buttons sit on one line, with
+// Audio & Subtitles under it, and the season strip and episodes below, by focus key.
 function layOut() {
   const places: Record<string, [number, number, number, number]> = {
     play: [250, 400, 180, 70],
-    "my-list": [250, 490, 110, 70],
-    played: [370, 490, 80, 70],
-    "playback-choices": [460, 490, 80, 70],
-    more: [550, 490, 80, 70],
+    "my-list": [450, 400, 70, 70],
+    played: [540, 400, 70, 70],
+    more: [630, 400, 70, 70],
+    "playback-choices": [250, 490, 300, 50],
   };
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const el = this as HTMLElement;
@@ -36,19 +36,19 @@ describe("Detail page on TV", () => {
     stopTv();
   });
 
-  it("focuses Play first, and Down reaches the My List and watched buttons and the menu", async () => {
+  it("focuses Play first, with its actions to the right and Audio & Subtitles below", async () => {
     serveMockApi();
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
+    for (const key of ["my-list", "played", "more"]) {
+      press("ArrowRight");
+      await waitFor(() => expect(focused()).toBe(key));
+    }
     press("ArrowDown");
-    await waitFor(() => expect(focused()).toBe("my-list"));
-    press("ArrowRight");
-    await waitFor(() => expect(focused()).toBe("played"));
-    expect(screen.getByRole("button", { name: "Mark as unwatched" })).toHaveTextContent(/^Watched$/);
-    press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("playback-choices"));
-    expect(document.activeElement).toHaveTextContent(/^Audio & Subtitles$/);
-    press("ArrowRight");
+    expect(document.activeElement).toHaveTextContent(/Audio English · Subtitles Off$/);
+    // Up goes back to the button it came from.
+    press("ArrowUp");
     await waitFor(() => expect(focused()).toBe("more"));
   });
 
@@ -59,7 +59,7 @@ describe("Detail page on TV", () => {
     focusTv("playback-choices");
     await waitFor(() => expect(focused()).toBe("playback-choices"));
     press("Enter");
-    const menu = await screen.findByRole("menu", { name: "Audio & Subtitles" });
+    const menu = await screen.findByRole("menu", { name: /Subtitles Off$/ });
     // The remote can't move in subtitle search's dialog.
     expect(within(menu).queryByText("Search subtitles…")).not.toBeInTheDocument();
     fireEvent.click(within(menu).getAllByRole("menuitemradio", { name: /^French/ })[0] as HTMLElement);
@@ -73,8 +73,8 @@ describe("Detail page on TV", () => {
     serveMockApi();
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
-    for (const key of ["my-list", "played", "playback-choices", "more"]) {
-      press(key === "my-list" ? "ArrowDown" : "ArrowRight");
+    for (const key of ["my-list", "played", "more"]) {
+      press("ArrowRight");
       await waitFor(() => expect(focused()).toBe(key));
     }
     press("Enter");
@@ -90,7 +90,7 @@ describe("Detail page on TV", () => {
     serveMockApi();
     const { router } = renderApp(`/works/${mockIds.dunePartTwo}`);
     await waitFor(() => expect(focused()).toBe("play"));
-    expect(document.activeElement).toHaveTextContent("Resume 1 hr 34 min left");
+    expect(document.activeElement).toHaveTextContent("Resume 1h 34m left");
     // The packaged TV app can't open YouTube, so the Trailers row holds the folder's trailer alone.
     const row = (await screen.findByRole("heading", { name: "Trailers" })).closest("section");
     expect([...(row?.querySelectorAll<HTMLElement>('[data-part="card"]') ?? [])].map((c) => c.dataset.kind)).toEqual([
@@ -119,7 +119,7 @@ describe("Detail page on TV", () => {
     expect(within(shelf).getByText("10 episodes")).toBeInTheDocument();
     // The number and title, then the runtime before the synopsis.
     const cards = [...shelf.querySelectorAll('[data-part="episode-card"]')];
-    expect(cards[2]).toHaveTextContent(/^3\. Episode 3\d+ min left/);
+    expect(cards[2]).toHaveTextContent(/^3\. Episode 3\d+m left/);
     expect(cards[3]).toHaveTextContent("4. Reload44m · Holden races to stop an asteroid before it reaches Earth.");
     // A card's one link is the episode's page; its still's OK plays by the row's key handler.
     expect(within(cards[3] as HTMLElement).getByRole("link")).toHaveAttribute(

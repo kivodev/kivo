@@ -115,7 +115,7 @@ struct SeriesDetail: View {
             ActionRowSkeleton()
         } else {
             let next = series.series?.nextUp
-            ActionRow(work: series, page: page, target: next.map(DetailWords.episodeTarget)) {
+            ActionRow(work: series, page: page) {
                 if let next {
                     PlayButton(label: DetailWords.play(nextUp: next), left: next.resumeMs == nil ? nil : next.timeLeft) {
                         server.player.play(PlayChoice(workId: next.id))
@@ -150,8 +150,8 @@ struct SeriesDetail: View {
             }
             .disabled(seasons.isEmpty)
         } label: {
-            DetailActionLabel(title: String(localized: "Download")) {
-                Image(systemName: "arrow.down.circle").roundButtonSymbol()
+            RoundActionLabel {
+                Image(systemName: "arrow.down.to.line").roundButtonSymbol()
             }
         }
         .buttonStyle(.plain)

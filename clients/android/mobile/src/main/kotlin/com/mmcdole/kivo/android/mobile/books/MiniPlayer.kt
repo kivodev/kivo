@@ -38,7 +38,7 @@ import watch.kivo.player.core.display.timeLeft
 
 /**
  * The mini player above the navigation bar while a book is loaded: its
- * cover, title and "Chapter 12 · 4 hr 21 min left", Back 10 seconds and Play
+ * cover, title and "Chapter 12 · 4h 21m left", Back 10 seconds and Play
  * or Pause, with the book's progress as a line along its foot. A tap opens
  * Now Playing.
  */

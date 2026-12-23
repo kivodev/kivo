@@ -27,7 +27,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -61,7 +60,6 @@ import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
-import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.rating
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
@@ -148,19 +146,19 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                     Spacer(Modifier.height(HeroGap))
-                    nextUp?.let { next ->
-                        val code = next.episode?.let(Display::compactEpisodeCode)
-                        Text(listOfNotNull(code, next.title).joinToString(" · "), style = TvType.smallStrong, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(HeroGapTight))
-                    }
-                    Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
-                        // Keep Play focused while Next Up loads.
-                        if (nextUp != null || work == null) {
-                            PlayButton(hero, nextUp?.durationMs, nextUp?.userState?.positionMs) {
-                                nextUp?.let { navigator.push(Screen.Player(it.id)) }
-                            }
-                        }
-                        WorkActionsRow(model, page, hero, navigator, more = more) {
+                    Box(Modifier.heroButtons(hero)) {
+                        WorkActionsRow(
+                            model, page, hero, navigator,
+                            more = more,
+                            primary = {
+                                // Keep Play focused while Next Up loads.
+                                if (nextUp != null || work == null) {
+                                    PlayButton(hero, nextUp?.episode, nextUp?.durationMs, nextUp?.userState?.positionMs) {
+                                        nextUp?.let { navigator.push(Screen.Player(it.id)) }
+                                    }
+                                }
+                            },
+                        ) {
                             if (state.played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
                         }
                     }

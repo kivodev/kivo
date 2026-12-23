@@ -24,7 +24,7 @@ internal fun returningButton(last: String, offered: Set<String>): String = when 
     else -> "myList"
 }
 
-/** Play and the actions under it form one group that remembers its last button. */
+/** Play, the actions beside it and what plays under them form one group that remembers its last button. */
 @Stable
 internal class HeroLevels(val memory: FocusMemory, private val last: MutableState<String>) {
     val buttons = FocusRequester()

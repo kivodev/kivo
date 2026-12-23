@@ -14,7 +14,7 @@ enum BookWords {
         return String(localized: "Chapter \(index + 1)")
     }
 
-    /// "Chapter 12 · 4 hr 21 min left", under the mini player's title.
+    /// "Chapter 12 · 4h 21m left", under the mini player's title.
     static func miniLine(_ progress: BookProgress, speed: Double) -> String {
         "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.app.timeLeft(ms: progress.listeningTimeMs(speed: speed)))"
     }

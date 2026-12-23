@@ -6,9 +6,9 @@ import { formatCommunityRating, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup } from "@/tv/focus";
 import { tvMotion } from "@/tv/motion";
-import { DetailMenu, type SeasonMark } from "./DetailMenu";
+import { DetailControls } from "./DetailControls";
+import type { SeasonMark } from "./DetailMenu";
 import { Overview } from "./Overview";
-import { WatchToggles } from "./WatchToggles";
 
 type Props = {
   work: WorkDetail;
@@ -20,13 +20,11 @@ type Props = {
   meta?: ReactNode;
   /** The primary button, with a short label such as Play or Resume. */
   primary?: ReactNode;
-  /** What the primary button plays, shown above Play or Resume. */
-  playing?: ReactNode;
   /** Restart, in the ⋯ menu once there's progress. */
   onRestart?: () => void;
   /** Marking the open season watched, in the ⋯ menu of a series with several. */
   season?: SeasonMark;
-  /** Audio & Subtitles: under the actions, or on TV one of them. */
+  /** Audio & Subtitles, under Play and its actions. */
   children?: ReactNode;
   /**
    * On TV, a hero as wide as the screen with room for a long overview, as
@@ -100,7 +98,6 @@ export function DetailHeader({
   eyebrow,
   meta,
   primary,
-  playing,
   onRestart,
   season,
   children,
@@ -146,30 +143,15 @@ export function DetailHeader({
           {meta ?? <MetaLine work={work} />}
           {/* On a phone the description follows the buttons, so they show on the first screen. */}
           {overview}
-          <div className="flex flex-col gap-2 tv:w-fit">
-            {playing && (
-              <p data-part="playing" className="line-clamp-2 font-semibold text-text tv:line-clamp-1">
-                {playing}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 phone:flex-col phone:items-stretch tv:flex-col tv:items-start">
-              {primary && (
-                <TvFocusGroup focusKey="hero-playback" enterOn="play" returns line>
-                  <div className="flex items-center tv:min-w-72 [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:min-w-40 [&_[data-part=play]]:grow [&_[data-part=play]]:rounded-full [&_[data-part=play]]:px-6">
-                    {primary}
-                  </div>
-                </TvFocusGroup>
-              )}
-              <TvFocusGroup focusKey="hero-actions" enterOn="my-list" returns line>
-                <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0 tv:flex-nowrap">
-                  <WatchToggles work={work} cascadeCount={cascadeCount} />
-                  {isTv && children}
-                  <DetailMenu work={work} onRestart={onRestart} season={season} />
-                </div>
-              </TvFocusGroup>
-            </div>
-          </div>
-          {!isTv && children && <div className="phone:order-2">{children}</div>}
+          <DetailControls
+            work={work}
+            primary={primary}
+            onRestart={onRestart}
+            season={season}
+            cascadeCount={cascadeCount}
+          >
+            {children}
+          </DetailControls>
         </div>
       </TvFocusGroup>
     </section>

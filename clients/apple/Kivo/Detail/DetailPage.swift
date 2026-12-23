@@ -6,7 +6,7 @@ import SwiftUI
 /// full bleed to the top edge, under the status bar and the floating back,
 /// Cast and ⋯ buttons (no Cast on a book's), darkening into the page below
 /// it, with the title and the details line over its foot, then [actions],
-/// the overview, [choices] and [content]. The art follows the scroll and
+/// [choices], the overview and [content]. The art follows the scroll and
 /// stretches when pulled down, and the title comes into the top bar once the
 /// hero has scrolled away.
 ///
@@ -88,6 +88,7 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                 }
             }
         }
+        .environment(\.detailLine, wide)
         .navigationTitle(work?.labelledTitle ?? "")
         .toolbarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -115,8 +116,8 @@ struct DetailPage<Actions: View, Choices: View, Header: View, Content: View, Men
                         .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
                     failure
                     actions().actionRowInsets()
-                    Overview(text: overview)
                     choices()
+                    Overview(text: overview)
                 }
             }
             .environment(\.detailRows, landscape)
@@ -366,6 +367,9 @@ extension EnvironmentValues {
     @Entry var detailSplit = false
     /// Whether what a detail page's tabs hold is in rows, one under another.
     @Entry var detailRows = false
+    /// Whether a detail page's actions go on one line, as they do in a wide
+    /// window, whatever the width of the column they're in.
+    @Entry var detailLine = false
     /// Scrolls a detail page's content.
     @Entry var detailScroll: ScrollViewProxy?
 }

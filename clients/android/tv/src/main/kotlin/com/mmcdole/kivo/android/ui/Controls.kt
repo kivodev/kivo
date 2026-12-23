@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +69,7 @@ internal fun KivoButton(
     primary: Boolean = false,
     enabled: Boolean = true,
     contentPadding: PaddingValues,
+    radius: Dp = KivoTokens.Radius.md,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = Kivo.colors
@@ -78,7 +77,7 @@ internal fun KivoButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = ButtonDefaults.shape(RoundedCornerShape(KivoTokens.Radius.md)),
+        shape = ButtonDefaults.shape(RoundedCornerShape(radius)),
         colors = ButtonDefaults.colors(
             containerColor = if (primary) colors.accent else colors.surfaceRaised,
             contentColor = if (primary) colors.onAccent else colors.text,
@@ -130,32 +129,6 @@ fun IconButton(
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             KivoIconView(icon, size = size / 2, contentDescription = label)
-        }
-    }
-}
-
-/**
- * A quiet button with its [icon] beside its [caption], such as a detail
- * page's Watchlist, read out as [label] and marked in the accent when on.
- */
-@Composable
-fun ActionButton(icon: KivoIcon, caption: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, label: String = caption) {
-    val colors = Kivo.colors
-    Surface(
-        onClick = onClick,
-        modifier = modifier.testTag(label),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(KivoTokens.Radius.md)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = if (on) colors.accent else colors.text,
-            focusedContainerColor = Lit.container,
-            focusedContentColor = if (on) KivoTokens.light.accent else Lit.content,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = KivoTokens.Tv.focusScale),
-    ) {
-        Row(Modifier.fillMaxHeight().padding(horizontal = Kivo.space(3)), verticalAlignment = Alignment.CenterVertically) {
-            KivoIconView(icon, size = 18.dp, contentDescription = label)
-            Text(caption, style = SmallControlLabel, maxLines = 1, modifier = Modifier.padding(start = Kivo.space(2)).clearAndSetSemantics {})
         }
     }
 }

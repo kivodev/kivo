@@ -23,7 +23,7 @@ final class DetailPageTests: XCTestCase {
 
         let choices = app.buttons["playback-choices"]
         if !choices.isHittable { scrollDown() }
-        XCTAssert(choices.label.contains("Subtitles, Off"), "the row says \(choices.label)")
+        XCTAssert(choices.label.contains("Subtitles Off"), "the row says \(choices.label)")
         choices.tap()
         let spanish = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spanish")).firstMatch
         let english = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "English")).firstMatch
@@ -48,7 +48,7 @@ final class DetailPageTests: XCTestCase {
 
     func testShowAndEpisode() throws {
         try open(environment["KIVO_SERIES"] ?? "Saltmarsh")
-        XCTAssert(app.staticTexts["episode-target"].exists, "the show doesn't say what Resume plays")
+        XCTAssert(app.buttons["play"].label.hasPrefix("Resume S"), "the show doesn't say what Resume plays")
         XCTAssert(app.buttons.matching(identifier: "episode").firstMatch.waitForExistence(timeout: 10), "the show has no episodes")
         keep("show")
         scrollDown()

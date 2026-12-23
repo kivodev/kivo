@@ -46,7 +46,7 @@ private fun Display.unitOf(bytes: Long): Pair<String, Long> {
 fun Display.runtime(ms: Long): String =
     table.durations.run { inHours(ms, minutes, hours, hoursMinutes) }
 
-/** Time left in whole minutes, at least one: "18 min left", "1 hr 34 min left", "2 hr left". */
+/** Time left in whole minutes, at least one: "18m left", "1h 34m left", "2h left". */
 fun Display.timeLeft(ms: Long): String =
     table.durations.run { inHours(ms, minutesLeft, hoursLeft, hoursMinutesLeft) }
 

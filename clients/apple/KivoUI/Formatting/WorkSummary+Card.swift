@@ -30,7 +30,7 @@ public extension WorkSummary {
         year.map { String($0.intValue) }
     }
 
-    /// "18 min left", for an item in progress.
+    /// "18m left", for an item in progress.
     var timeLeft: String? {
         guard progress != nil, let position = userState?.positionMs?.intValue, let duration = durationMs?.intValue else { return nil }
         return Display.app.timeLeft(ms: Int64(duration - position))

@@ -33,23 +33,21 @@ export function WatchToggles({ work, cascadeCount = 0 }: Props) {
     <>
       <TvFocusable focusKey="my-list">
         <DetailAction
-          aria-label={onMyList ? t`Remove from Watchlist` : t`Add to Watchlist`}
+          label={onMyList ? t`Remove from Watchlist` : t`Add to Watchlist`}
           aria-pressed={onMyList}
           isDisabled={myList === undefined}
           onPress={() => myList && setInList.mutate({ listId: myList.id, workId: id, inList: !onMyList })}
         >
           {onMyList ? <Icon name="bookmark" className="size-5 fill-current" /> : <Icon name="plus" />}
-          {t`Watchlist`}
         </DetailAction>
       </TvFocusable>
       <TvFocusable focusKey="played">
         <DetailAction
-          aria-label={markLabel}
+          label={markLabel}
           aria-pressed={played}
           onPress={() => (!played && cascadeCount > 1 ? setConfirming(true) : setPlayed(!played))}
         >
-          <Icon name={played ? "checkCircleFill" : "checkCircle"} />
-          {work.kind === "book" ? markLabel : t`Watched`}
+          <Icon name={played ? "checkCircleFill" : "check"} />
         </DetailAction>
       </TvFocusable>
       <ConfirmDialog

@@ -11,7 +11,6 @@ import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
 import { usePhoneLayout } from "@/components/phoneLayout";
-import { formatEpisodeCode } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { communityRating, DetailHeader } from "./DetailHeader";
@@ -117,11 +116,7 @@ export function SeriesDetail({ work }: Props) {
             {work.contentRating ? ` · ${work.contentRating}` : ""}
           </p>
         }
-        primary={nextUp && <PlayButton work={nextUp} positionMs={nextPosition} />}
-        playing={
-          nextUp &&
-          [nextUp.episode && formatEpisodeCode(nextUp.episode, "compact"), nextUp.title].filter(Boolean).join(" · ")
-        }
+        primary={nextUp && <PlayButton work={nextUp} positionMs={nextPosition} episode={nextUp.episode} />}
         season={
           open && several
             ? {

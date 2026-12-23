@@ -3,7 +3,7 @@ import KivoUI
 import SwiftUI
 
 /// The mini player while a book is loaded: its cover, title
-/// and "Chapter 12 · 4 hr 21 min left", Back 10 seconds, Play or Pause and
+/// and "Chapter 12 · 4h 21m left", Back 10 seconds, Play or Pause and
 /// Forward 30 seconds. A tap or a swipe up opens Now Playing. On iOS 26 it's
 /// the tab bar's accessory, and with the tab bar minimised only the cover,
 /// title and Play or Pause; earlier, a bar above the tab bar.

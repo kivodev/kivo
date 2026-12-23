@@ -89,9 +89,9 @@
     "hours": "{hours}h",
     "minutes": "{minutes}m",
     "hoursMinutes": "{hours}h {minutes}m",
-    "minutesLeft": "{minutes} min left",
-    "hoursLeft": "{hours} hr left",
-    "hoursMinutesLeft": "{hours} hr {minutes} min left"
+    "minutesLeft": "{minutes}m left",
+    "hoursLeft": "{hours}h left",
+    "hoursMinutesLeft": "{hours}h {minutes}m left"
   },
   "compactEpisodeCode": {
     "one": "S{season} E{episode}",

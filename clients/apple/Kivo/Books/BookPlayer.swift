@@ -30,7 +30,7 @@ final class BookPlayer {
     private(set) var loading = false
     /// The chapter playing, from 0.
     private(set) var chapterIndex: Int32?
-    /// "Chapter 12 · 4 hr 21 min left", or why it isn't playing.
+    /// "Chapter 12 · 4h 21m left", or why it isn't playing.
     private(set) var miniLine: String?
     /// How far through the book, to a thousandth.
     private(set) var fraction: Double = 0

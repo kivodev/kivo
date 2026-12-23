@@ -329,7 +329,7 @@ private struct EpisodeStill: View {
     }
 }
 
-/// An episode's number and title, then "Watched", "18 min left" or "49m" and a provisional match's badge.
+/// An episode's number and title, then "Watched", "18m left" or "49m" and a provisional match's badge.
 private struct EpisodeWords: View {
     let episode: WorkSummary
     let current: Bool

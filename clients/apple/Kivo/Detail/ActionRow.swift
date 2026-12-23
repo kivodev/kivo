@@ -2,56 +2,79 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// What a page does with its work: what Play starts, where that names more
-/// than the page, Play or Resume, and Watchlist, Watched and [extra]. A
-/// missing file has no Play.
+/// What a page does with its work: Play or Resume, and Watchlist, Watched
+/// and [extra] as round buttons. They're beside Play in a wide window, where
+/// they fit, else centred under a Play as wide as the page. A missing file
+/// has no Play.
 struct ActionRow<Primary: View, Extra: View>: View {
     let work: WorkSummary
     let page: WorkPageState
-    /// The episode Play plays, on a series' page.
-    var target: String?
     @ViewBuilder let primary: () -> Primary
     @ViewBuilder let extra: () -> Extra
     @Environment(\.kivoPalette) private var palette
-    @Environment(\.wide) private var wide
 
     var body: some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
+        ActionRowLayout {
             if work.available {
-                if let target {
-                    Text(target).font(.headline)
-                        .foregroundStyle(palette.text)
-                        .lineLimit(2)
-                        .accessibilityIdentifier("episode-target")
-                }
                 primary()
             } else {
                 Text("This file is missing")
                     .font(.headline)
                     .foregroundStyle(palette.danger)
             }
-            HStack(alignment: .top, spacing: KivoTokens.spacing * 2) {
-                UserStateButtons(work: work, page: page)
-                if work.available { extra() }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        } buttons: {
+            UserStateButtons(work: work, page: page)
+            if work.available { extra() }
         }
-        .wideWidth(KivoTokens.Container.form, wide: wide)
     }
 }
 
-/// A full-width tap target within one column of the detail actions.
-struct DetailActionLabel<Glyph: View>: View {
-    let title: String
-    @ViewBuilder let glyph: () -> Glyph
+/// Play and the round [buttons], on one line or stacked.
+private struct ActionRowLayout<Primary: View, Buttons: View>: View {
+    @ViewBuilder let primary: () -> Primary
+    @ViewBuilder let buttons: () -> Buttons
+    @Environment(\.detailLine) private var line
 
     var body: some View {
-        VStack(spacing: 5) {
-            glyph()
-            Text(title).font(.caption.weight(.medium)).multilineTextAlignment(.center).accessibilityHidden(true)
+        if line {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: KivoTokens.spacing * 3) {
+                    primary().fixedSize(horizontal: true, vertical: false)
+                    row(spacing: 3)
+                }
+                stack(alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            stack(alignment: .center)
         }
-        .frame(maxWidth: .infinity, minHeight: 52)
-        .contentShape(Rectangle())
+    }
+
+    private func stack(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: KivoTokens.spacing * 3) {
+            primary()
+            row(spacing: 5)
+        }
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+    }
+
+    private func row(spacing: CGFloat) -> some View {
+        HStack(spacing: KivoTokens.spacing * spacing) { buttons() }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+/// A round button of a page's actions: its symbol, whose own label says what it does.
+struct RoundActionLabel<Glyph: View>: View {
+    @ViewBuilder let glyph: () -> Glyph
+    @ScaledMetric(relativeTo: .headline) private var side = 44.0
+    @Environment(\.kivoPalette) private var palette
+
+    var body: some View {
+        glyph()
+            .frame(width: max(44, side), height: max(44, side))
+            .background(palette.text.opacity(0.12), in: Circle())
+            .contentShape(Circle())
     }
 }
 
@@ -83,7 +106,9 @@ struct PlayButton: View {
             .font(.headline)
             // A list tints its buttons' text with the accent, which is this button's fill.
             .foregroundStyle(palette.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 36)
+            .padding(.horizontal, KivoTokens.spacing * 2)
+            // At least 128 points with the button's own padding, so Play alone still leads the round buttons beside it.
+            .frame(minWidth: 104, maxWidth: .infinity, minHeight: 34)
         }
         .accessibilityLabel(Text(label))
         .accessibilityValue(Text(left ?? ""))
@@ -130,7 +155,7 @@ private struct UserStateButtons: View {
             askedOnList = !onMyList
             server.session.workActions.setOnList(listId: myListId, workId: work.id, on: !onMyList)
         } label: {
-            DetailActionLabel(title: String(localized: "Watchlist")) {
+            RoundActionLabel {
                 Image(systemName: Symbols.myList(onMyList))
                     .roundButtonSymbol()
                     .symbolReplace(animated: askedOnList == onMyList)
@@ -146,7 +171,7 @@ private struct UserStateButtons: View {
             askedPlayed = !played
             server.session.workActions.setPlayed(workId: work.id, played: !played)
         } label: {
-            DetailActionLabel(title: work.kind == .book ? Words.markPlayed(!played, kind: work.kind) : String(localized: "Watched")) {
+            RoundActionLabel {
                 Image(systemName: Symbols.watched(played))
                     .roundButtonSymbol()
                     .symbolReplace(animated: askedPlayed == played)
@@ -192,16 +217,15 @@ extension View {
 
 struct ActionRowSkeleton: View {
     var body: some View {
-        VStack(spacing: 8) {
+        ActionRowLayout {
             PlayButton(label: String(localized: "Play")) {}
                 .skeleton(Capsule())
-            HStack {
-                ForEach(0..<3, id: \.self) { _ in
-                    DetailActionLabel(title: String(localized: "Download")) {
-                        Image(systemName: "plus").roundButtonSymbol()
-                    }
-                    .skeleton(RoundedRectangle(cornerRadius: 8))
+        } buttons: {
+            ForEach(0..<3, id: \.self) { _ in
+                RoundActionLabel {
+                    Image(systemName: "plus").roundButtonSymbol()
                 }
+                .skeleton(Circle())
             }
         }
     }

@@ -136,32 +136,31 @@ class DetailSeedTest {
 
         seriesAnswers.complete(Unit)
         waitFor { shows(text("Baltimore.")) }
-        assertTrue(shows(text("S1 E1 · The Target")))
-        assertTrue(shows(text("Play")))
+        assertTrue(shows(text("Play S1 E1")))
         assertTrue(focused(node("play")), "Play kept focus")
         assertFalse("GET /api/v1/works/season" in requests)
 
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
         waitFor { focused(node("Add to Watchlist")) }
     }
 
     @Test
-    fun anEpisodesActionsAreOnOneLineUnderResumeWithRestartInMore() {
+    fun anEpisodesActionsAreOnResumesLineWithRestartInMoreAndItsTracksUnder() {
         open("episode")
         waitFor { focused(node("play")) && shows(text(" left", substring = true)) }
         assertFalse(shows(text("Restart")))
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
         waitFor { focused(node("Add to Watchlist")) }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         waitFor { focused(node("Mark as unwatched")) }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        waitFor { focused(node("Audio & Subtitles")) }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         waitFor { focused(node("More actions")) }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor { shows(text("Restart")) }
         press(KeyEvent.KEYCODE_BACK)
         waitFor { focused(node("More actions")) }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitFor { focused(node("tracks")) }
         press(KeyEvent.KEYCODE_DPAD_UP)
         waitFor { focused(node("play")) }
     }

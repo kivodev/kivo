@@ -1,13 +1,20 @@
 import type { ComponentProps } from "react";
 import { Button } from "@/components/Button";
+import { Tooltip } from "@/components/Tooltip";
+import { isTv } from "@/tv/flag";
 
-export function DetailAction(props: Omit<ComponentProps<typeof Button>, "size" | "variant" | "className">) {
+type Props = Omit<ComponentProps<typeof Button>, "size" | "variant" | "className" | "aria-label"> & {
+  /** What it does, its accessible name. */
+  label: string;
+  /** What the pointer shows, when it's shorter than the label. */
+  tip?: string;
+};
+
+/** One of the round icons beside a detail page's Play. */
+export function DetailAction({ label, tip = label, ...props }: Props) {
   return (
-    <Button
-      {...props}
-      variant="ghost"
-      size="custom"
-      className="min-h-11 gap-2 px-2 text-sm font-medium phone:flex-col phone:gap-1 phone:px-1 phone:text-xs tv:px-3"
-    />
+    <Tooltip label={tip} isDisabled={isTv}>
+      <Button {...props} aria-label={label} variant="ghost" size="custom" className="size-11 bg-text/12" />
+    </Tooltip>
   );
 }

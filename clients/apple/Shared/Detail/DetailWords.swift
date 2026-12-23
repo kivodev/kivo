@@ -64,8 +64,13 @@ enum DetailWords {
         return position == nil ? nil : String(localized: "Resume")
     }
 
+    /// A series' Play, which says the episode it plays: "Play S1 E1", or "Resume S1 E5".
     static func play(nextUp: WorkSummary) -> String {
-        nextUp.resumeMs == nil ? String(localized: "Play") : String(localized: "Resume")
+        guard let episode = nextUp.episode else {
+            return nextUp.resumeMs == nil ? String(localized: "Play") : String(localized: "Resume")
+        }
+        let code = Display.app.compactEpisodeCode(episode: episode)
+        return nextUp.resumeMs == nil ? String(localized: "Play \(code)") : String(localized: "Resume \(code)")
     }
 
     static func episodeTarget(_ work: WorkSummary) -> String {
