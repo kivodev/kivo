@@ -85,7 +85,7 @@ import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.PersonCard
 import com.mmcdole.kivo.android.ui.roleLabel
 import com.mmcdole.kivo.android.ui.PosterWidth
-import com.mmcdole.kivo.android.ui.ActionButton
+import com.mmcdole.kivo.android.ui.IconButton
 import com.mmcdole.kivo.android.ui.RowTitle
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SafeTop
@@ -118,6 +118,7 @@ import watch.kivo.player.core.catalog.selectedVersion
 import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.runtime
@@ -274,9 +275,11 @@ internal val HeroGap = 14.dp
 internal val HeroGapTight = 7.dp
 
 /** A hero's buttons. */
-internal val ButtonHeight = 35.dp
-private val PlayWidth = 288.dp
-private val ButtonPadding = PaddingValues(horizontal = 14.dp)
+private val ButtonHeight = 42.dp
+private val ButtonPadding = PaddingValues(horizontal = 21.dp)
+
+/** The narrowest Play's icon and label are laid out, in the middle, inside [ButtonPadding]. */
+private val PlayMinWidth = 84.dp
 
 /** A line of a hero's details. */
 private val MetaHeight = 16.dp
@@ -388,7 +391,7 @@ private fun playable(head: WorkSummary, work: WorkDetail?, choices: PlayChoice) 
     work.available && work.selectedVersion(choices.versionId)?.available == true
 }
 
-/** Play over a work's own actions, using the card until the page loads. */
+/** Play and a work's own actions on one line, over what plays, using the card until the page loads. */
 @Composable
 private fun PlayableActions(
     model: DetailViewModel,
@@ -405,26 +408,28 @@ private fun PlayableActions(
         Screen.Player(choices.copy(versionId = read?.selectedVersion(choices.versionId)?.id ?: choices.versionId), fromStart),
     )
     Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
-        if (playable) {
-            PlayButton(hero, work.durationMs, position) { play(false) }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KivoIconView(KivoIcon.Alert, tint = Kivo.colors.warning)
-                Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
-            }
-        }
         WorkActionsRow(
             model, page, hero, navigator,
             more = if (playable && position != null) listOf(MoreAction(stringResource(R.string.restart)) { play(true) }) else emptyList(),
-            tracks = { if (playable || read?.versions.orEmpty().size > 1) PlaybackChoices(read, choices, model.page, hero) },
+            primary = {
+                if (playable) {
+                    PlayButton(hero, null, work.durationMs, position) { play(false) }
+                } else {
+                    Row(Modifier.padding(end = Kivo.space(2)), verticalAlignment = Alignment.CenterVertically) {
+                        KivoIconView(KivoIcon.Alert, tint = Kivo.colors.warning)
+                        Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
+                    }
+                }
+            },
         ) { model.setPlayed(work.id, !page.state.played) }
+        if (playable || read?.versions.orEmpty().size > 1) PlaybackChoices(read, choices, model.page, hero)
     }
 }
 
 /** An action a page puts first in its hero's More. */
 internal class MoreAction(val label: String, val run: () -> Unit)
 
-/** A hero's actions on one line: Watchlist, Watched, the page's own [tracks], and More, which starts with [more]. */
+/** A hero's actions on one line: the page's [primary], Play, then Watchlist, Watched and More, which starts with [more]. */
 @Composable
 internal fun WorkActionsRow(
     model: DetailViewModel,
@@ -432,50 +437,51 @@ internal fun WorkActionsRow(
     hero: HeroLevels,
     navigator: Navigator,
     more: List<MoreAction>,
-    tracks: @Composable () -> Unit = {},
+    primary: @Composable () -> Unit,
     togglePlayed: () -> Unit,
 ) {
     val work = page.head
     val onMyList = page.state.onMyList
     val played = page.state.played
-    Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(HeroGap), verticalAlignment = Alignment.CenterVertically) {
+        primary()
         HeroAction(
             if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
-            stringResource(R.string.watchlist),
+            stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
             hero, "myList", onMyList,
-            label = stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
         ) { model.setOnMyList(work.id, !onMyList) }
         HeroAction(
-            if (played) KivoIcon.WatchedFilled else KivoIcon.Watched,
-            stringResource(R.string.watched),
+            if (played) KivoIcon.WatchedFilled else KivoIcon.Check,
+            stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
             hero, "played", played,
-            label = stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
             onClick = togglePlayed,
         )
-        tracks()
         MoreButton(work, hero, navigator, more)
     }
 }
 
-/** Play, or Resume and how much of [durationMs] is left from [positionMs]. */
+/** Play, or Resume and how much of [durationMs] is left from [positionMs], naming the [episode] a series' plays: "Resume S1 E5". */
 @Composable
-internal fun PlayButton(hero: HeroLevels, durationMs: Int?, positionMs: Int?, onPlay: () -> Unit) {
+internal fun PlayButton(hero: HeroLevels, episode: EpisodeInfo?, durationMs: Int?, positionMs: Int?, onPlay: () -> Unit) {
+    val label = when {
+        episode == null -> stringResource(if (positionMs != null) R.string.resume else R.string.play)
+        else -> stringResource(if (positionMs != null) R.string.resume_episode else R.string.play_episode, Display.compactEpisodeCode(episode))
+    }
     OfferButton(hero, "play")
     KivoButton(
         onClick = onPlay,
         primary = true,
         modifier = Modifier
             .heroButton(hero, "play")
-            .focusProperties { down = hero.memory.requester("myList") }
-            .width(PlayWidth)
-            .height(42.dp)
+            .height(ButtonHeight)
             .testTag("play"),
         contentPadding = ButtonPadding,
+        radius = KivoTokens.Radius.full,
     ) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.widthIn(min = PlayMinWidth), Arrangement.Center, Alignment.CenterVertically) {
             KivoIconView(KivoIcon.Play, size = 20.dp)
             Spacer(Modifier.width(Kivo.space(2)))
-            Text(stringResource(if (positionMs != null) R.string.resume else R.string.play), style = ControlLabel)
+            Text(label, style = ControlLabel, maxLines = 1)
             if (positionMs != null && durationMs != null) {
                 Text(Display.timeLeft((durationMs - positionMs).toLong()), style = TvType.smallStrong, maxLines = 1, modifier = Modifier.padding(start = Kivo.space(2)))
             }
@@ -483,19 +489,11 @@ internal fun PlayButton(hero: HeroLevels, durationMs: Int?, positionMs: Int?, on
     }
 }
 
-/** One of a hero's actions, the button [key] of its row. */
+/** One of a hero's actions, the round button [key] of its row, read out as [label]. */
 @Composable
-internal fun HeroAction(
-    icon: KivoIcon,
-    caption: String,
-    hero: HeroLevels,
-    key: String,
-    on: Boolean = false,
-    label: String = caption,
-    onClick: () -> Unit,
-) {
+private fun HeroAction(icon: KivoIcon, label: String, hero: HeroLevels, key: String, on: Boolean = false, onClick: () -> Unit) {
     OfferButton(hero, key)
-    ActionButton(icon, caption, onClick, Modifier.heroButton(hero, key).height(ButtonHeight), on = on, label = label)
+    IconButton(icon, label, onClick, Modifier.heroButton(hero, key), on = on, size = ButtonHeight)
 }
 
 /** The hero's More: the page's own [actions], Go to series for an episode, and Go to library. */
@@ -510,7 +508,7 @@ private fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator
         work.libraryId?.let { add(MoreAction(goToLibrary) { navigator.open(Screen.Library(it)) }) }
     }
     if (all.isEmpty()) return
-    HeroAction(KivoIcon.More, stringResource(R.string.more), hero, "more", label = stringResource(R.string.more_actions)) { open = true }
+    HeroAction(KivoIcon.More, stringResource(R.string.more_actions), hero, "more") { open = true }
     if (open) {
         ChoicePanel(
             title = work.title,
@@ -681,7 +679,7 @@ private fun SeriesLink(episode: EpisodeInfo, hero: HeroLevels, navigator: Naviga
     Surface(
         onClick = { navigator.push(Screen.Work(episode.seriesId, episode)) },
         modifier = Modifier
-            .offset(x = -SeriesLinkPadding)
+            .offset(x = -TextLinkPadding)
             .focusProperties { down = hero.buttons }
             .focusKey(hero.memory, "series"),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(KivoTokens.Radius.sm)),
@@ -693,12 +691,12 @@ private fun SeriesLink(episode: EpisodeInfo, hero: HeroLevels, navigator: Naviga
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Text(episode.seriesTitle, style = ControlLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = SeriesLinkPadding))
+        Text(episode.seriesTitle, style = ControlLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = TextLinkPadding))
     }
 }
 
-/** How far the series' name's focus reaches past its text, which lines up with the title. */
-private val SeriesLinkPadding = 6.dp
+/** How far a hero's line of text's focus reaches past the text, which lines up with the title. */
+internal val TextLinkPadding = 6.dp
 
 /** An episode's details, "S3 · E4 · Feb 4, 2017 · 44m · ★ 8.5 · TV-14". */
 @Composable

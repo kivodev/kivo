@@ -1,7 +1,8 @@
 package com.mmcdole.kivo.android.mobile.detail
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,14 +15,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,17 +29,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.mobile.theme.space
+import com.mmcdole.kivo.android.mobile.ui.LocalWide
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import watch.kivo.player.api.models.Track
 import watch.kivo.player.api.models.TrackType
@@ -56,7 +59,7 @@ import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.SUBTITLES_OFF
 
 /**
- * What the next play uses, "Audio English  Subtitles Off", in one row that
+ * What the next play uses, "Audio English · Subtitles Off", in a line that
  * opens a sheet of the versions and tracks to choose from, the ones that play
  * checked. A choice applies at once, and another version's tracks start at
  * the server's choice. A [downloaded] work plays its file, so only its
@@ -77,7 +80,7 @@ internal fun PlaybackChoices(work: WorkDetail, choices: PlayChoice, model: Detai
         (audio.firstOrNull { it.id == audioId } ?: audio.firstOrNull())?.takeUnless { downloaded }?.let { stringResource(R.string.mobile_audio) to audioWords(it) },
         stringResource(R.string.mobile_subtitles) to (subtitles.firstOrNull { it.id == subtitleId }?.languageName ?: stringResource(R.string.mobile_off)),
     )
-    ChoicesRow(settings) { open = true }
+    ChoicesLine(settings) { open = true }
     if (!open) return
     ChoicesSheet(stringResource(R.string.mobile_audio_and_subtitles), onDismiss = { open = false }) {
         if (!downloaded && work.versions.size > 1) {
@@ -110,31 +113,37 @@ private fun versionNote(version: Version): String {
     return listOfNotNull(codec, Display.size(version.sizeBytes)).joinToString(" · ")
 }
 
-/** The row of [settings], each a name, where it needs one, and its value. */
+/** The line of [settings], each a name, where it needs one, and its value: centered, or at the leading edge of a wide window. */
 @Composable
-private fun ChoicesRow(settings: List<Pair<String?, String>>, onClick: () -> Unit) {
+private fun ChoicesLine(settings: List<Pair<String?, String>>, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = space(4), vertical = space(2)).wideWidth(KivoTokens.Container.form).fillMaxWidth().testTag("playbackChoices"),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    val name = SpanStyle(color = muted)
+    val value = SpanStyle(fontWeight = FontWeight.SemiBold)
+    Box(
+        Modifier.padding(horizontal = space(2), vertical = space(1)).wideWidth().fillMaxWidth(),
+        contentAlignment = if (LocalWide.current) Alignment.CenterStart else Alignment.Center,
     ) {
         Row(
-            Modifier.heightIn(min = 60.dp).padding(horizontal = space(4), vertical = space(2)),
-            horizontalArrangement = Arrangement.spacedBy(space(3)),
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = space(2))
+                .testTag("playbackChoices"),
+            horizontalArrangement = Arrangement.spacedBy(space(1)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.Tune, null, tint = muted)
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(space(4)), verticalArrangement = Arrangement.spacedBy(space(1))) {
-                for ((name, value) in settings) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (name != null) Text(name, style = MaterialTheme.typography.bodyMedium, color = muted)
-                        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                buildAnnotatedString {
+                    settings.forEachIndexed { index, setting ->
+                        if (index > 0) withStyle(name) { append(" · ") }
+                        setting.first?.let { withStyle(name) { append("$it ") } }
+                        withStyle(value) { append(setting.second) }
                     }
-                }
-            }
+                },
+                Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Icon(Icons.Default.KeyboardArrowDown, null, tint = muted)
         }
     }

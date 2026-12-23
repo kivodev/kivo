@@ -34,8 +34,6 @@ enum class KivoIcon(val path: String, val stroke: Float = 2f) {
     Previous("M6 5v14M18 5 9 12l9 7z"),
     Next("M18 5v14M6 5l9 7-9 7z"),
     SpeechBubble("M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"),
-    Sliders("M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"),
-    Watched("M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 12l3 3 5-6"),
     WatchedFilled("M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM6.5 12l4 4 7-7-1.5-1.5-5.5 5.5L8 10.5Z", stroke = 0f),
     Check("M5 12.5 10 17.5 19 7"),
     List("M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"),

@@ -61,6 +61,9 @@
     <!-- A card's actions -->
     <string name="mobile_play">Play</string>
     <string name="mobile_resume">Resume</string>
+    <!-- A series' button, naming the episode it plays: "Play S1 E1". -->
+    <string name="mobile_play_episode">Play %1$s</string>
+    <string name="mobile_resume_episode">Resume %1$s</string>
     <string name="mobile_play_from_beginning">Play from beginning</string>
     <string name="mobile_restart">Restart</string>
     <string name="mobile_mark_watched">Mark as watched</string>
@@ -211,7 +214,6 @@
     <string name="mobile_ends_at">Ends at %1$s</string>
     <string name="mobile_file_missing">This file is missing</string>
     <string name="mobile_download">Download</string>
-    <string name="mobile_my_list">Watchlist</string>
     <string name="mobile_add_to_my_list">Add to Watchlist</string>
     <string name="mobile_remove_from_my_list">Remove from Watchlist</string>
     <string name="mobile_version">Version</string>

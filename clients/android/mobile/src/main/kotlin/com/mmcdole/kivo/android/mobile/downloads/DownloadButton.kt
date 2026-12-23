@@ -9,12 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -53,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.android.mobile.ui.ActionLabel
+import com.mmcdole.kivo.android.mobile.ui.RoundAction
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.size
 import watch.kivo.player.core.downloads.DownloadStage
@@ -84,35 +82,28 @@ class DownloadActions(
  * what can be done with it. The first download asks to show its notification.
  */
 @Composable
-fun DownloadButton(state: DownloadUiState, book: Boolean, actions: DownloadActions, modifier: Modifier = Modifier) {
+fun DownloadButton(state: DownloadUiState, book: Boolean, actions: DownloadActions) {
     var sheet by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf<String?>(null) }
     val ask = rememberNotificationAsk()
     val item = state.item
     val estimate = state.estimate
-    val label = stringResource(R.string.mobile_download)
-    Column(
-        modifier
-            .widthIn(min = 72.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = !state.asking) {
-                when {
-                    item != null -> sheet = true
-                    estimate != null && !estimate.playable -> refused = estimate.reason?.let { Display.reason(it) } ?: Display.downloadProblem(DownloadStart.Refused(DownloadStatus.NOT_PLAYABLE))
-                    book -> {
-                        ask()
-                        actions.download(DownloadQuality.Original)
-                    }
-                    else -> sheet = true
+    RoundAction(
+        stringResource(R.string.mobile_download),
+        onClick = {
+            when {
+                item != null -> sheet = true
+                estimate != null && !estimate.playable -> refused = estimate.reason?.let { Display.reason(it) } ?: Display.downloadProblem(DownloadStart.Refused(DownloadStatus.NOT_PLAYABLE))
+                book -> {
+                    ask()
+                    actions.download(DownloadQuality.Original)
                 }
+                else -> sheet = true
             }
-            .padding(vertical = space(2))
-            .testTag("download"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Glyph(state) }
-        ActionLabel(label, MaterialTheme.colorScheme.onSurface, Modifier.padding(top = space(1)))
-    }
+        },
+        modifier = Modifier.testTag("download"),
+        enabled = !state.asking,
+    ) { Glyph(state) }
     if (sheet) {
         if (item == null) {
             QualitySheet(state, onDismiss = { sheet = false }) { quality ->

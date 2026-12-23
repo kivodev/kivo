@@ -51,7 +51,6 @@
     <string name="list_nothing_matches">Nothing matches these rules.</string>
     <string name="list_rules_broken">These rules no longer work.</string>
     <string name="lists_empty_sentence">Add something to Watchlist from its page.</string>
-    <string name="watchlist">Watchlist</string>
     <string name="add_to_my_list">Add to Watchlist</string>
     <string name="remove_from_my_list">Remove from Watchlist</string>
     <string name="remove_from_list">Remove from %1$s</string>
@@ -150,6 +149,9 @@
     <!-- Detail pages -->
     <string name="play">Play</string>
     <string name="resume">Resume</string>
+    <!-- A series' button, naming the episode it plays: "Play S1 E1". -->
+    <string name="play_episode">Play %1$s</string>
+    <string name="resume_episode">Resume %1$s</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="restart">Restart</string>
     <string name="watched">Watched</string>
@@ -168,6 +170,8 @@
     <string name="version">Version</string>
     <string name="version_missing">%1$s (missing)</string>
     <string name="audio">Audio</string>
+    <!-- The audio a detail page plays, by language: "English commentary". -->
+    <string name="audio_commentary">%1$s commentary</string>
     <string name="subtitles">Subtitles</string>
     <string name="audio_and_subtitles">Audio &amp; Subtitles</string>
     <string name="dialogue_boost">Dialogue boost</string>
