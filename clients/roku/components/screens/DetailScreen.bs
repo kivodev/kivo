@@ -15,7 +15,6 @@ sub init()
     m.eyebrow = m.top.FindNode("eyebrow")
     m.title = m.top.FindNode("title")
     m.details = m.top.FindNode("details")
-    m.nextLine = m.top.FindNode("nextLine")
     m.overview = m.top.FindNode("overview")
     m.actions = m.top.FindNode("actions")
     KivoUi.styleList(m.actions)
@@ -31,7 +30,6 @@ sub init()
     KivoUi.style(m.eyebrow, KivoTokens.TextSize.sm, KivoTokens.Color.accentHover, true)
     KivoUi.style(m.title, KivoTokens.TextSize.title, KivoTokens.Color.text, true)
     KivoUi.style(m.details, KivoTokens.TextSize.base, KivoTokens.Color.text)
-    KivoUi.style(m.nextLine, KivoTokens.TextSize.base, KivoTokens.Color.text)
     KivoUi.style(m.overview, KivoTokens.TextSize.base, KivoTokens.Color.text)
     KivoUi.style(m.missing, KivoTokens.TextSize.base, KivoTokens.Color.warning, true)
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
@@ -169,22 +167,18 @@ end sub
 
 sub showActions(work as KivoApi.WorkDetail)
     choices = []
-    m.nextLine.text = ""
     target = playTarget(work)
     m.missing.visible = target = invalid and work.kind <> KivoApi.WorkKind.series
     if target <> invalid
-        label = "Play"
         resume = target.positionMs <> invalid and target.positionMs > 0
+        label = "Play"
+        if resume then label = "Resume"
+        ' A series' page says which episode it plays.
+        if target.id <> work.id then label = (label + " " + KivoUi.episodeCode(target.episode, true)).Trim()
         if resume
-            label = "Resume"
             if target.durationMs <> invalid then label = label + "  ·  " + KivoUi.timeLeft(target.durationMs - target.positionMs)
         end if
         choices.Push({ id: "play", label: label })
-        if target.id <> work.id
-            code = KivoUi.episodeCode(target.episode, true)
-            m.nextLine.text = target.title
-            if code <> "" then m.nextLine.text = code + " · " + target.title
-        end if
     end if
     if target <> invalid and target.id = work.id and picksTracks(work)
         choices.Push({ id: "tracks", label: "Audio & Subtitles" })
@@ -195,10 +189,7 @@ sub showActions(work as KivoApi.WorkDetail)
     if choices.Count() = 0 then choices.Push({ id: "more", label: "Options" })
     m.actions.numRows = choices.Count()
     KivoUi.actions(m.actions, choices)
-    top = 0
-    if m.nextLine.text <> "" then top = 58
-    m.actions.translation = [1304, 121 + top]
-    m.panel.height = 16 + top + choices.Count() * 82
+    m.panel.height = 16 + choices.Count() * 82
     m.panel.visible = true
     updateHint()
 end sub
@@ -410,7 +401,7 @@ sub showRows()
     updateHint()
 end sub
 
-' Under an episode's title: "Watched", "18 min left" or its runtime.
+' Under an episode's title: "Watched", "18m left" or its runtime.
 function episodeStatus(episode as KivoApi.WorkSummary) as string
     if episode.userState <> invalid
         if episode.userState.played = true then return "Watched"
