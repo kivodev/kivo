@@ -25,7 +25,7 @@ final class GoogleCastLink: NSObject, KivoCore.CastLink {
         GCKCastContext.sharedInstance().presentCastDialog()
     }
 
-    var positionMs: Int64 { Int64((client?.approximateStreamPosition() ?? 0) * 1000) }
+    var positionMs: Int64 { Self.milliseconds(client?.approximateStreamPosition() ?? 0) }
 
     func start(events: any CastLinkEvents) {
         self.events = events
@@ -161,11 +161,17 @@ final class GoogleCastLink: NSObject, KivoCore.CastLink {
         events?.onMedia(media: CastMedia(
             workId: workId,
             state: state,
-            positionMs: Int64(status.streamPosition * 1000),
-            durationMs: Int64(max(info.streamDuration, 0) * 1000),
+            positionMs: Self.milliseconds(status.streamPosition),
+            durationMs: Self.milliseconds(info.streamDuration),
             speed: status.playbackRate,
             status: custom
         ))
+    }
+
+    /// The SDK's seconds in milliseconds; 0 for a time it doesn't know,
+    /// which it can give as infinity or NaN, neither of which an Int64 holds.
+    static func milliseconds(_ seconds: TimeInterval) -> Int64 {
+        seconds.isFinite ? Int64(max(seconds, 0) * 1000) : 0
     }
 }
 
