@@ -12,7 +12,6 @@ import { languageName, trackOptions, versionOption, versionWords } from "@/compo
 import { isTv } from "@/tv/flag";
 import { TvFocusable } from "@/tv/focus";
 import { useTvDialog } from "@/tv/forms/dialog";
-import { DetailAction } from "./DetailAction";
 import { useDetailSearch } from "./detailSearch";
 import { canPlay } from "./PlaybackControls";
 import { selectedVersion } from "./versions";
@@ -26,11 +25,10 @@ const SubtitleSearch = lazy(() =>
 const automatic = "automatic";
 
 /**
- * Audio & Subtitles: a button saying what the next play uses, "Audio
- * English  Subtitles Off", that opens the versions, with more than one, and the
+ * Audio & Subtitles: a line saying what the next play uses, "Audio
+ * English · Subtitles Off", that opens the versions, with more than one, and the
  * version's tracks. Choices live in the URL and carry into playback. The
- * menu stays open through them. On TV the button is one of the hero's
- * actions, with its name alone, and the lists stand side by side.
+ * menu stays open through them. On TV the lists stand side by side.
  */
 export function PlaybackChoices({ work }: { work: WorkDetail }) {
   const { t } = useLingui();
@@ -72,19 +70,11 @@ export function PlaybackChoices({ work }: { work: WorkDetail }) {
   return (
     <>
       <MenuTrigger isOpen={open} onOpenChange={setOpen}>
-        {isTv ? (
-          <TvFocusable focusKey="playback-choices">
-            <DetailAction>
-              <Icon name="sliders" />
-              {name}
-            </DetailAction>
-          </TvFocusable>
-        ) : (
+        <TvFocusable focusKey="playback-choices">
           <Button
             data-part="playback-choices"
-            className="flex min-h-14 w-full max-w-form cursor-pointer items-center gap-3 rounded-lg bg-surface-raised px-4 py-2 text-left phone:max-w-none hover:bg-surface-hover"
+            className="-mx-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-surface-hover phone:mx-auto phone:text-center"
           >
-            <Icon name="sliders" className="size-5 shrink-0 text-text-muted" />
             <ChosenSettings
               work={work}
               version={version}
@@ -93,7 +83,7 @@ export function PlaybackChoices({ work }: { work: WorkDetail }) {
             />
             <Icon name="chevronDown" className="size-4 shrink-0 text-text-muted" />
           </Button>
-        )}
+        </TvFocusable>
         <Popover className={`w-96 phone:w-80 ${tvWidth}`} placement="bottom start">
           {/* The columns' own arrows go before the menu's, which would go through them as one list. */}
           <div className="contents" onKeyDownCapture={moveInColumns}>
@@ -185,19 +175,16 @@ function ChosenSettings({
     { key: "subtitles", name: t`Subtitles`, value: subtitle ? languageName(subtitle.language) : t`Off` },
   ];
   return (
-    <span className="flex min-w-0 grow flex-wrap gap-x-4 gap-y-1 text-sm">
-      {settings.map(
-        ({ key, name, value }) =>
-          value && (
-            // The space keeps the button's name in separate words.
-            <Fragment key={key}>
-              <span>
-                {name && <span className="mr-0.5 text-text-muted">{name}</span>}{" "}
-                <span className="font-semibold text-text">{value}</span>
-              </span>{" "}
-            </Fragment>
-          ),
-      )}
+    <span className="min-w-0 text-text-muted">
+      {settings
+        .filter(({ value }) => value)
+        .map(({ key, name, value }, i) => (
+          <Fragment key={key}>
+            {i > 0 && " · "}
+            {name && `${name} `}
+            <span className="font-semibold text-text">{value}</span>
+          </Fragment>
+        ))}
     </span>
   );
 }

@@ -11,15 +11,15 @@ const press = (key: string) => {
   fireEvent.keyUp(document.activeElement ?? window, { key });
 };
 
-// jsdom lays nothing out, so the hero's buttons sit in two rows and the
-// season strip and episodes below, by focus key.
+// jsdom lays nothing out, so the hero's buttons sit on one line, with
+// Audio & Subtitles under it, and the season strip and episodes below, by focus key.
 function layOut() {
   const places: Record<string, [number, number, number, number]> = {
     play: [250, 400, 180, 70],
-    "my-list": [250, 490, 110, 70],
-    played: [370, 490, 80, 70],
-    "playback-choices": [460, 490, 80, 70],
-    more: [550, 490, 80, 70],
+    "my-list": [450, 400, 70, 70],
+    played: [540, 400, 70, 70],
+    more: [630, 400, 70, 70],
+    "playback-choices": [250, 490, 300, 50],
   };
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const el = this as HTMLElement;
@@ -36,19 +36,19 @@ describe("Detail page on TV", () => {
     stopTv();
   });
 
-  it("focuses Play first, and Down reaches the My List and watched buttons and the menu", async () => {
+  it("focuses Play first, with its actions to the right and Audio & Subtitles below", async () => {
     serveMockApi();
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
+    for (const key of ["my-list", "played", "more"]) {
+      press("ArrowRight");
+      await waitFor(() => expect(focused()).toBe(key));
+    }
     press("ArrowDown");
-    await waitFor(() => expect(focused()).toBe("my-list"));
-    press("ArrowRight");
-    await waitFor(() => expect(focused()).toBe("played"));
-    expect(screen.getByRole("button", { name: "Mark as unwatched" })).toHaveTextContent(/^Watched$/);
-    press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("playback-choices"));
-    expect(document.activeElement).toHaveTextContent(/^Audio & Subtitles$/);
-    press("ArrowRight");
+    expect(document.activeElement).toHaveTextContent(/Audio English · Subtitles Off$/);
+    // Up goes back to the button it came from.
+    press("ArrowUp");
     await waitFor(() => expect(focused()).toBe("more"));
   });
 
@@ -59,7 +59,7 @@ describe("Detail page on TV", () => {
     focusTv("playback-choices");
     await waitFor(() => expect(focused()).toBe("playback-choices"));
     press("Enter");
-    const menu = await screen.findByRole("menu", { name: "Audio & Subtitles" });
+    const menu = await screen.findByRole("menu", { name: /Subtitles Off$/ });
     // The remote can't move in subtitle search's dialog.
     expect(within(menu).queryByText("Search subtitles…")).not.toBeInTheDocument();
     fireEvent.click(within(menu).getAllByRole("menuitemradio", { name: /^French/ })[0] as HTMLElement);
@@ -73,8 +73,8 @@ describe("Detail page on TV", () => {
     serveMockApi();
     renderApp(`/works/${mockIds.dune}`);
     await waitFor(() => expect(focused()).toBe("play"));
-    for (const key of ["my-list", "played", "playback-choices", "more"]) {
-      press(key === "my-list" ? "ArrowDown" : "ArrowRight");
+    for (const key of ["my-list", "played", "more"]) {
+      press("ArrowRight");
       await waitFor(() => expect(focused()).toBe(key));
     }
     press("Enter");

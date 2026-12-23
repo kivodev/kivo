@@ -826,6 +826,10 @@ msgstr "Setting a password signs you out everywhere else."
 msgid "Cover images next to the books."
 msgstr "Cover images next to the books."
 
+#: src/features/detail/PlaybackControls.tsx
+msgid "Resume {code}"
+msgstr "Resume {code}"
+
 #: src/features/detail/EpisodeDetail.tsx
 #: src/features/detail/SeriesDetail.tsx
 msgid "Specials"
@@ -1030,10 +1034,6 @@ msgstr "Add Rule"
 #: src/features/auth/LinkScreen.tsx
 msgid "{name} is signed in as {username}. You can close this page."
 msgstr "{name} is signed in as {username}. You can close this page."
-
-#: src/features/detail/WatchToggles.tsx
-msgid "Watchlist"
-msgstr "Watchlist"
 
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Every 90 days"
@@ -2251,7 +2251,6 @@ msgstr "Server default"
 #: src/features/browse/useBrowseLabels.ts
 #: src/features/detail/EpisodeList.tsx
 #: src/features/detail/SeriesDetail.tsx
-#: src/features/detail/WatchToggles.tsx
 #: src/features/history/HistoryScreen.tsx
 msgid "Watched"
 msgstr "Watched"
@@ -3776,6 +3775,10 @@ msgstr "Couldn't connect securely to {0}. Check the address, that the server is 
 #: src/features/admin/PlayCards.tsx
 msgid "Remote quality limit"
 msgstr "Remote quality limit"
+
+#: src/features/detail/PlaybackControls.tsx
+msgid "Play {code}"
+msgstr "Play {code}"
 
 #: src/features/admin/PlayCards.tsx
 msgid "Can't play this frame size"

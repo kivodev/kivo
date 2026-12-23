@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatchRoute, useParams } from "@tanstack/react-router";
 import { type ReactElement, type ReactNode, useEffect } from "react";
-import { Button as AriaButton, Focusable, Header, MenuSection, Tooltip, TooltipTrigger } from "react-aria-components";
+import { Button as AriaButton, Focusable, Header, MenuSection } from "react-aria-components";
 import { libraryQueries } from "@/api/libraries";
 import { useLiveEvents } from "@/api/live";
 import { errorCode } from "@/api/problem";
@@ -17,6 +17,7 @@ import { LibraryKindIcon } from "@/components/LibraryKindIcon";
 import { Logo } from "@/components/Logo";
 import { Menu, MenuItem } from "@/components/Menu";
 import { useSidebarRail } from "@/components/phoneLayout";
+import { Tooltip } from "@/components/Tooltip";
 import { listsKey } from "@/features/browse/LibrarySwitcher";
 import { BookDock } from "@/features/player/book/BookPlayer";
 import { useBookPlayer } from "@/features/player/book/useBookPlayer";
@@ -61,17 +62,10 @@ function NavLink({ to, icon, under = false, className = "", children }: NavLinkP
 function RailTooltip({ label, children }: { label: ReactNode; children: ReactElement }) {
   const rail = useSidebarRail();
   return (
-    <TooltipTrigger isDisabled={!rail} delay={500}>
+    // Clear of the rail: past its padding, then a gap.
+    <Tooltip label={label} isDisabled={!rail} placement="end" offset={20}>
       {children}
-      {/* Clear of the rail: past its padding, then a gap. */}
-      <Tooltip
-        placement="end"
-        offset={20}
-        className="rounded-md border border-border bg-surface-raised px-2 py-1 text-sm font-medium text-text shadow-overlay"
-      >
-        {label}
-      </Tooltip>
-    </TooltipTrigger>
+    </Tooltip>
   );
 }
 

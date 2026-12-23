@@ -71,7 +71,7 @@ function groupOf(el: Element, groupKey: string): Element | null {
   return el.closest(`[data-tv-group="${groupKey}"]`);
 }
 
-type Candidate = { key: string; dy: number; dx: number; stops?: boolean };
+type Candidate = { key: string; dy: number; dx: number; height: number; stops?: boolean };
 
 // The focusables in a group that show, by how far below (Down) or above
 // (Up) the focused item they are, and how far from its column. The focused
@@ -106,6 +106,7 @@ function candidatesIn(group: Element | null, from: HTMLElement, r: DOMRect, key:
       key: el.dataset.tvFocusKey as string,
       dy: below,
       dx: Math.abs(e.left + e.width / 2 - centre),
+      height: e.height,
       // Up lands on it from anywhere along the row below, as Down passes over it.
       stops: key === "up" && el.hasAttribute("data-tv-skip-down"),
     });
@@ -143,13 +144,16 @@ function candidatesIn(group: Element | null, from: HTMLElement, r: DOMRect, key:
   return candidates;
 }
 
-// The nearest line, then the item in it nearest the focused one's column.
+// The nearest line, then the item in it nearest the focused one's column. A
+// line is as deep as half the smaller of the two items, so a tall card going
+// up to a short button doesn't also reach the buttons above that one.
 function nearest(candidates: Candidate[], r: DOMRect): string | undefined {
   if (candidates.length === 0) return undefined;
-  const closest = Math.min(...candidates.map((c) => c.dy));
+  const first = candidates.reduce((a, b) => (b.dy < a.dy ? b : a));
+  const closest = first.dy;
   const stop = candidates.find((c) => c.stops && c.dy === closest);
   if (stop) return stop.key;
-  const line = closest + r.height / 2;
+  const line = closest + Math.min(r.height, first.height) / 2;
   return candidates.filter((c) => c.dy <= line).sort((a, b) => a.dx - b.dx)[0]?.key;
 }
 

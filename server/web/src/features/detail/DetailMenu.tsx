@@ -84,9 +84,8 @@ export function DetailMenu({
   );
   const trigger = (
     <TvFocusable focusKey="more">
-      <DetailAction aria-label={t`More actions for ${work.title}`}>
+      <DetailAction label={t`More actions for ${work.title}`} tip={t`More`}>
         <Icon name="more" />
-        {t`More`}
       </DetailAction>
     </TvFocusable>
   );

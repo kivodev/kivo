@@ -177,7 +177,7 @@ describe("Movie page", () => {
     expect(screen.queryByRole("link", { name: /from the start/ })).not.toBeInTheDocument();
     // Nothing played yet, so the first version is selected, with the
     // tracks the server chose.
-    expect(screen.getByRole("button", { name: "4K Audio English Subtitles Off" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "4K · Audio English · Subtitles Off" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cast & Crew" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Trailers" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Part of Dune Collection" })).toBeInTheDocument();
@@ -203,14 +203,14 @@ describe("Movie page", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ subtitle: "4k-sub-en-sdh" }));
     expect(choice(/^English · SDH/)).toBeChecked();
     await user.click(choice(/^French/));
-    await waitFor(() => expect(button).toHaveTextContent("4K Audio French Subtitles English"));
+    await waitFor(() => expect(button).toHaveTextContent("4K · Audio French · Subtitles English"));
     expect(menu).toBeInTheDocument();
 
     // Track IDs belong to one file, so changing version resets them. The
     // 1080p version has one audio track and no subtitles.
     await user.click(choice(/^1080p/));
     await waitFor(() => expect(router.state.location.search).toEqual({ version: dune1080 }));
-    expect(button).toHaveTextContent("1080p Audio English Subtitles Off");
+    expect(button).toHaveTextContent("1080p · Audio English · Subtitles Off");
     expect(within(menu).queryByRole("menuitemradio", { name: /^French/ })).not.toBeInTheDocument();
     expect(choice("Off")).toBeChecked();
     expect(within(menu).getByRole("menuitem", { name: "Search subtitles…" })).toBeInTheDocument();
@@ -251,7 +251,7 @@ describe("Movie page", () => {
       `/watch/${mockIds.dunePartTwo}?version=${dune1080}`,
     );
     const { button, choice } = await openChoices(user);
-    expect(button).toHaveTextContent(/^1080p Audio /);
+    expect(button).toHaveTextContent(/^1080p · Audio /);
     expect(choice(/^1080p/)).toBeChecked();
     expect(choice(/^4K/)).not.toBeChecked();
   });
@@ -267,7 +267,7 @@ describe("Movie page", () => {
       expect.stringMatching(/^Final Cut · 1080p/),
     ]);
     await user.click(versions[1] as HTMLElement);
-    await waitFor(() => expect(button).toHaveTextContent("Final Cut · 4K Audio English"));
+    await waitFor(() => expect(button).toHaveTextContent("Final Cut · 4K · Audio English"));
   });
 
   it("starts a version of another edition from the beginning", async () => {
@@ -343,14 +343,10 @@ describe("Series page", () => {
   it("plays Next Up and opens on its season", async () => {
     serveMockApi();
     const { user } = renderApp(`/works/${mockIds.expanse}`);
-    expect(await screen.findByRole("link", { name: /^Resume \d+m left$/ })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /^Resume S3 E3 \d+m left$/ })).toHaveAttribute(
       "href",
       `/watch/${mockId(1303)}`,
     );
-    const target = screen.getByText("S3 E3 · Episode 3");
-    const resume = screen.getByRole("link", { name: /^Resume \d+m left$/ });
-    expect(target.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(resume).not.toHaveTextContent("Episode 3");
     expect(screen.getByText("2015 to 2022 · 4 seasons · ★ 8.5 · TV-14")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Season 3" }));
     // Specials come last.
@@ -370,8 +366,7 @@ describe("Series page", () => {
     await user.click(await screen.findByRole("button", { name: "Season 3" }));
     await user.click(await screen.findByRole("menuitem", { name: /^Season 2/ }));
     expect(await screen.findByRole("button", { name: "Season 2" })).toBeInTheDocument();
-    expect(screen.getByText("S3 E3 · Episode 3")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Resume \d+m left$/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Resume S3 E3 \d+m left$/ })).toHaveAttribute(
       "href",
       `/watch/${mockId(1303)}`,
     );
@@ -541,7 +536,7 @@ describe("Episode page", () => {
     const { router, user } = renderApp(`/works/${mockIds.expanseReload}`);
     const { button, menu, choice } = await openChoices(user);
     // One version, so the button doesn't name it.
-    expect(button).toHaveTextContent(/^Audio (English|Unknown language) Subtitles Off$/);
+    expect(button).toHaveTextContent(/^Audio (English|Unknown language) · Subtitles Off$/);
     const remembered = () => within(menu).queryByText(/Remembered for this show/);
     expect(remembered()).not.toBeInTheDocument();
 

@@ -60,6 +60,6 @@ test("remote Back leaves a playback failure and restores working navigation", as
   await expect(page).toHaveURL(/\/works\//);
   await expectFocus(page, { key: "play" });
   // The very first key, sent the instant the page shows, moves focus.
-  await press(page, "ArrowDown");
+  await press(page, "ArrowRight");
   await expectFocus(page, { key: "my-list" });
 });

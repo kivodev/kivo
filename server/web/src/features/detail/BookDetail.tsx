@@ -11,11 +11,10 @@ import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { BookNumber } from "./BookShelf";
 import { primarySeries } from "./bookSeries";
-import { DetailMenu } from "./DetailMenu";
+import { DetailControls } from "./DetailControls";
 import { Overview } from "./Overview";
 import { PlayLabel } from "./PlaybackControls";
 import { defaultVersion } from "./versions";
-import { WatchToggles } from "./WatchToggles";
 import { SimilarRow } from "./WorkRows";
 
 /** People as links to their pages, joined with commas. `kind` keeps the focus keys apart for a person who is both. */
@@ -128,25 +127,25 @@ export function BookDetail({ work }: { work: WorkDetail }) {
               </Fragment>
             ))}
           </p>
-          <div className="flex max-w-form phone:max-w-none items-center gap-3 [&_[data-part=play]]:grow [&_button]:rounded-full">
-            {playable ? (
-              <TvFocusable focusKey="play" autoFocus>
-                <Button variant="primary" data-part="play" onPress={() => play(work)}>
-                  <Icon name="play" className="size-4" />
-                  <PlayLabel durationMs={work.durationMs} positionMs={position} />
-                </Button>
-              </TvFocusable>
-            ) : (
-              <p data-part="missing" role="status" className="flex items-center gap-2 font-semibold text-warning">
-                <Icon name="alert" />
-                <Trans>This file is missing</Trans>
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <WatchToggles work={work} />
-            <DetailMenu work={work} onRestart={playable && position ? () => play(work, 0) : undefined} />
-          </div>
+          <DetailControls
+            work={work}
+            onRestart={playable && position ? () => play(work, 0) : undefined}
+            primary={
+              playable ? (
+                <TvFocusable focusKey="play" autoFocus>
+                  <Button variant="primary" data-part="play" onPress={() => play(work)}>
+                    <Icon name="play" />
+                    <PlayLabel durationMs={work.durationMs} positionMs={position} />
+                  </Button>
+                </TvFocusable>
+              ) : (
+                <p data-part="missing" role="status" className="flex items-center gap-2 font-semibold text-warning">
+                  <Icon name="alert" />
+                  <Trans>This file is missing</Trans>
+                </p>
+              )
+            }
+          />
           {work.overview && <Overview text={work.overview} />}
           {(book.publisher || book.releaseDate) && (
             <dl className="flex flex-col gap-1 text-sm">

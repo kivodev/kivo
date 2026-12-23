@@ -199,7 +199,7 @@ test("a focused button turns white with dark text on itself, not on its wrapper"
   await expect.poll(async () => (await styleOf(play, "background-color"))["background-color"]).toBe(white);
   expect((await styleOf(wrapper, "box-shadow"))["box-shadow"]).toBe("none");
   // Play is the accent colour while something else has focus.
-  await press(page, "ArrowDown");
+  await press(page, "ArrowRight");
   await expectFocus(page, { key: "my-list" });
   await expect.poll(async () => (await styleOf(play, "background-color"))["background-color"]).not.toBe(white);
 });
@@ -316,7 +316,7 @@ test("a detail page's Audio & Subtitles lights up when focused, and its choices 
   // Dune: Part Two, which has more than one version and track to choose.
   await page.goto("/works/0190a000-0000-7000-8000-000000000065");
   await expectFocus(page, { key: "play" });
-  await press(page, "ArrowDown", "ArrowRight", "ArrowRight");
+  await press(page, "ArrowDown");
   await expectFocus(page, { key: "playback-choices" });
   const face = page.locator('[data-tv-focus-key="playback-choices"] button').first();
   await expect.poll(async () => (await styleOf(face, "background-color"))["background-color"]).toBe(white);

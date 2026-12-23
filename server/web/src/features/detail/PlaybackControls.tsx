@@ -4,7 +4,7 @@ import type { WorkDetail, WorkSummary } from "@/api/schemas";
 import { buttonClass } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import type { WatchSearch } from "@/features/player/watchSearch";
-import { formatTimeLeft } from "@/i18n/format";
+import { formatEpisodeCode, formatTimeLeft } from "@/i18n/format";
 import { TvFocusable } from "@/tv/focus";
 import { type DetailSearch, useDetailSearch } from "./detailSearch";
 import { selectedVersion } from "./versions";
@@ -64,6 +64,8 @@ type PlayButtonProps = {
   work: WorkSummary;
   /** Where the work was left. When set, the button resumes from there. */
   positionMs: number | undefined;
+  /** Which episode it plays, on a page that isn't the episode's own. */
+  episode?: WorkSummary["episode"];
   /** The version and tracks to play. */
   search?: WatchSearch;
 };
@@ -72,9 +74,9 @@ type PlayButtonProps = {
  * Play, or Resume with how much is left, opening the player. On TV it has
  * focus as the page opens.
  */
-export function PlayButton({ work, positionMs, search = {} }: PlayButtonProps) {
+export function PlayButton({ work, positionMs, episode, search = {} }: PlayButtonProps) {
   return (
-    <TvFocusable focusKey="play" className="flex grow" autoFocus>
+    <TvFocusable focusKey="play" className="flex" autoFocus>
       <Link
         to="/watch/$workId"
         params={{ workId: work.id }}
@@ -83,18 +85,25 @@ export function PlayButton({ work, positionMs, search = {} }: PlayButtonProps) {
         data-part="play"
       >
         <Icon name="play" />
-        <PlayLabel durationMs={work.durationMs} positionMs={positionMs} />
+        <PlayLabel durationMs={work.durationMs} positionMs={positionMs} episode={episode} />
       </Link>
     </TvFocusable>
   );
 }
 
-/** "Play", or "Resume" and "1h 5m left". */
-export function PlayLabel({ durationMs, positionMs }: { durationMs?: number; positionMs: number | undefined }) {
-  if (!positionMs) return <Trans>Play</Trans>;
+type PlayLabelProps = {
+  durationMs?: number;
+  positionMs: number | undefined;
+  episode?: WorkSummary["episode"];
+};
+
+/** "Play", or "Resume" and "1h 5m left", with an episode's code where it needs one, as "Play S1 E5". */
+export function PlayLabel({ durationMs, positionMs, episode }: PlayLabelProps) {
+  const code = episode && formatEpisodeCode(episode, "compact");
+  if (!positionMs) return code ? <Trans>Play {code}</Trans> : <Trans>Play</Trans>;
   return (
     <>
-      <Trans>Resume</Trans>{" "}
+      {code ? <Trans>Resume {code}</Trans> : <Trans>Resume</Trans>}{" "}
       {durationMs !== undefined && durationMs > positionMs && (
         <span className="font-medium opacity-80">{formatTimeLeft(durationMs - positionMs)}</span>
       )}
