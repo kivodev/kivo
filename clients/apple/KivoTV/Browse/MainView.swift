@@ -11,9 +11,9 @@ struct MainView: View {
     @Environment(ServerModel.self) private var server
 
     var body: some View {
-        @Bindable var navigation = server.navigation
+        let navigation = server.navigation
         let player = server.player
-        TabView(selection: $navigation.tab) {
+        TabView(selection: Binding(get: { navigation.tab }, set: { navigation.choose($0) })) {
             Tab(String(localized: "Search"), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 BrowseStack(tab: .search) { SearchView() }
             }

@@ -13,6 +13,14 @@ final class Navigation {
     /// redrawing the tab bar as focus moves.
     @ObservationIgnored var libraryPositions: [String: Int] = [:]
 
+    /// Chooses [tab] in the sidebar. The tab showing goes back to its
+    /// first page, but for Settings, whose pages have no path here; another
+    /// opens where it was left.
+    func choose(_ tab: AppTab) {
+        if tab == self.tab { paths[tab] = [] }
+        self.tab = tab
+    }
+
     /// Pushes [route] onto the stack of the tab showing.
     func push(_ route: Route) {
         paths[tab, default: []].append(route)
