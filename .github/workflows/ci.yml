@@ -283,3 +283,19 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+
+  # The one check a merge to main requires: it passes when every job above
+  # passed or had nothing to do, and fails when any failed or was cancelled.
+  # A new job belongs in its needs.
+  tests:
+    needs: [changes, server-checks, server-test, windows, web, clients, chromecast]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
