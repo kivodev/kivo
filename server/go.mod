@@ -2,6 +2,8 @@ module github.com/mmcdole/kivo
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/Eyevinn/mp4ff v0.59.0
 	github.com/ncruces/go-sqlite3 v0.35.6
