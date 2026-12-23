@@ -4267,6 +4267,12 @@ type RuleGroup struct {
 // RuleGroupMatch Whether all of a group's rules and groups must match, or any. Skip values you don't know.
 type RuleGroupMatch string
 
+// ScanPathsRequest defines model for ScanPathsRequest.
+type ScanPathsRequest struct {
+	// Paths Absolute paths of folders or files, as the server sees them.
+	Paths []string `json:"paths"`
+}
+
 // ScanProgress The step a library's scan is on, and how far it's got.
 type ScanProgress struct {
 	Done int `json:"done"`
@@ -5908,6 +5914,9 @@ type RetryPlayWithTranscodingJSONRequestBody = PlayFallbackRequest
 // StopPlayJSONRequestBody defines body for StopPlay for application/json ContentType.
 type StopPlayJSONRequestBody = PlayStop
 
+// ScanPathsJSONRequestBody defines body for ScanPaths for application/json ContentType.
+type ScanPathsJSONRequestBody = ScanPathsRequest
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
@@ -6353,6 +6362,9 @@ type ServerInterface interface {
 	// StopPlay Stop play
 	// (POST /api/v1/plays/{id}/stop)
 	StopPlay(w http.ResponseWriter, r *http.Request, id ID)
+	// ScanPaths Scan paths
+	// (POST /api/v1/scan)
+	ScanPaths(w http.ResponseWriter, r *http.Request)
 	// SearchCatalog Search the catalog
 	// (GET /api/v1/search)
 	SearchCatalog(w http.ResponseWriter, r *http.Request, params SearchCatalogParams)
@@ -8429,6 +8441,20 @@ func (siw *ServerInterfaceWrapper) StopPlay(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ScanPaths operation middleware
+func (siw *ServerInterfaceWrapper) ScanPaths(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanPaths(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchCatalog operation middleware
 func (siw *ServerInterfaceWrapper) SearchCatalog(w http.ResponseWriter, r *http.Request) {
 
@@ -9871,6 +9897,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/scan", wrapper.StartLibraryScan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/stop-scan", wrapper.StopLibraryScan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/refresh-metadata", wrapper.RefreshLibraryMetadata)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/scan", wrapper.ScanPaths)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/home", wrapper.GetHome)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/home/rows", wrapper.GetHomeLayout)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/home/rows", wrapper.UpdateHomeLayout)
@@ -15925,6 +15952,93 @@ func (response StopPlaydefaultApplicationProblemPlusJSONResponse) VisitStopPlayR
 	return err
 }
 
+type ScanPathsRequestObject struct {
+	Body *ScanPathsJSONRequestBody
+}
+
+type ScanPathsResponseObject interface {
+	VisitScanPathsResponse(w http.ResponseWriter) error
+}
+
+type ScanPaths202JSONResponse Accepted
+
+func (response ScanPaths202JSONResponse) VisitScanPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanPaths400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ScanPaths400ApplicationProblemPlusJSONResponse) VisitScanPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanPaths401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ScanPaths401ApplicationProblemPlusJSONResponse) VisitScanPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanPaths403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ScanPaths403ApplicationProblemPlusJSONResponse) VisitScanPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanPathsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ScanPathsdefaultApplicationProblemPlusJSONResponse) VisitScanPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchCatalogRequestObject struct {
 	Params SearchCatalogParams
 }
@@ -20168,6 +20282,9 @@ type StrictServerInterface interface {
 	// StopPlay Stop play
 	// (POST /api/v1/plays/{id}/stop)
 	StopPlay(ctx context.Context, request StopPlayRequestObject) (StopPlayResponseObject, error)
+	// ScanPaths Scan paths
+	// (POST /api/v1/scan)
+	ScanPaths(ctx context.Context, request ScanPathsRequestObject) (ScanPathsResponseObject, error)
 	// SearchCatalog Search the catalog
 	// (GET /api/v1/search)
 	SearchCatalog(ctx context.Context, request SearchCatalogRequestObject) (SearchCatalogResponseObject, error)
@@ -22327,6 +22444,37 @@ func (sh *strictHandler) StopPlay(w http.ResponseWriter, r *http.Request, id ID)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopPlayResponseObject); ok {
 		if err := validResponse.VisitStopPlayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScanPaths operation middleware
+func (sh *strictHandler) ScanPaths(w http.ResponseWriter, r *http.Request) {
+	var request ScanPathsRequestObject
+
+	var body ScanPathsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ScanPaths(ctx, request.(ScanPathsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScanPaths")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScanPathsResponseObject); ok {
+		if err := validResponse.VisitScanPathsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

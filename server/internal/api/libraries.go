@@ -154,6 +154,16 @@ func (h *libraryHandlers) StartLibraryScan(ctx context.Context, req gen.StartLib
 	return gen.StartLibraryScan202JSONResponse{}, nil
 }
 
+func (h *libraryHandlers) ScanPaths(ctx context.Context, req gen.ScanPathsRequestObject) (gen.ScanPathsResponseObject, error) {
+	if len(req.Body.Paths) == 0 {
+		return nil, invalid("at least one path is required", field("/paths", "required"))
+	}
+	if err := h.scan.ScanPaths(ctx, req.Body.Paths); err != nil {
+		return nil, err
+	}
+	return gen.ScanPaths202JSONResponse{}, nil
+}
+
 func (h *libraryHandlers) StopLibraryScan(ctx context.Context, req gen.StopLibraryScanRequestObject) (gen.StopLibraryScanResponseObject, error) {
 	if _, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID); err != nil {
 		return nil, err

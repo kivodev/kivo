@@ -115,6 +115,7 @@ var specRoutes = map[string]route{
 	"POST /api/v1/plays":                           {method: "POST", path: "/api/v1/plays", op: "startPlay", level: cast, receiver: true},
 	"POST /api/v1/plays/{id}/fallback":             {method: "POST", path: "/api/v1/plays/{id}/fallback", op: "retryPlayWithTranscoding", level: cast, receiver: true},
 	"POST /api/v1/plays/{id}/stop":                 {method: "POST", path: "/api/v1/plays/{id}/stop", op: "stopPlay", level: cast, receiver: true},
+	"POST /api/v1/scan":                            {method: "POST", path: "/api/v1/scan", op: "scanPaths", level: admin},
 	"POST /api/v1/sessions":                        {method: "POST", path: "/api/v1/sessions", op: "createSession", level: public},
 	"POST /api/v1/setup":                           {method: "POST", path: "/api/v1/setup", op: "completeSetup", level: public},
 	"POST /api/v1/tasks/{id}/retry":                {method: "POST", path: "/api/v1/tasks/{id}/retry", op: "retryFailedItems", level: admin},

@@ -2,13 +2,17 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/scan/dbq"
@@ -260,6 +264,93 @@ func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) erro
 	}
 	s.requestDirs(r.Library, func(d *directories) { d.add(folder, dir) })
 	return nil
+}
+
+// ErrOutsideLibraries reports a path that is in no library folder.
+var ErrOutsideLibraries = fault.New(fault.Invalid, "the path isn't in a library folder")
+
+// ScanPaths asks for a partial scan of each path, which is absolute. A path
+// that a scan wouldn't list, such as a file or a removed directory, stands
+// for the nearest directory above it that a scan would. Nothing is asked
+// for if any path is outside the library folders.
+func (s *Scanner) ScanPaths(ctx context.Context, paths []string) error {
+	libs, err := s.deps.Catalog.Libraries(ctx)
+	if err != nil {
+		return err
+	}
+	folders := folderPaths{}
+	byID := map[id.ID]string{}
+	for _, l := range libs {
+		for _, f := range l.Folders {
+			folders[f.Path], byID[f.ID] = f.ID, f.Path
+		}
+	}
+	asked := directories{}
+	for i, p := range paths {
+		folder, rel, ok := folders.of(filepath.Clean(p))
+		if !ok {
+			return fault.About(ErrOutsideLibraries, fault.Field{Name: fmt.Sprintf("/paths/%d", i), Code: "invalid"})
+		}
+		asked.add(folder, s.nearestDir(byID[folder], rel))
+	}
+	for folder, dirs := range asked {
+		for dir := range dirs {
+			if err := s.RequestDir(ctx, folder, dir); err != nil && !errors.Is(err, catalog.ErrNotFound) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// nearestDir returns rel, or the nearest directory above it that a scan of
+// the folder would list. It is "." when the folder can't be opened, so the
+// scan reports that.
+func (s *Scanner) nearestDir(folder, rel string) string {
+	fsys, closeFolder, err := s.opt.OpenFolder(folder)
+	if err != nil {
+		return "."
+	}
+	defer closeFolder()
+	dir := "."
+	if rel == dir {
+		return dir
+	}
+	for name := range strings.SplitSeq(rel, "/") {
+		if skipName(name) {
+			break
+		}
+		if _, err := fs.Stat(fsys, join(dir, ignoreFile)); err == nil {
+			break
+		}
+		if info, err := fs.Stat(fsys, join(dir, name)); err != nil || !info.IsDir() {
+			break
+		}
+		dir = join(dir, name)
+	}
+	return dir
+}
+
+// folderPaths are the library folders by absolute path.
+type folderPaths map[string]id.ID
+
+// of returns the folder a path is in, and the path relative to it in slash
+// form ("." for the folder itself).
+func (f folderPaths) of(p string) (id.ID, string, bool) {
+	best, bestPath := id.ID{}, ""
+	for path, folder := range f {
+		if (p == path || strings.HasPrefix(p, path+string(filepath.Separator))) && len(path) > len(bestPath) {
+			best, bestPath = folder, path
+		}
+	}
+	if bestPath == "" {
+		return id.ID{}, "", false
+	}
+	rel, err := filepath.Rel(bestPath, p)
+	if err != nil {
+		return id.ID{}, "", false
+	}
+	return best, filepath.ToSlash(rel), true
 }
 
 func (s *Scanner) askAll(lib id.ID) {

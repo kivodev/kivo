@@ -48,7 +48,7 @@ Then open `http://<server>:8484` to create an admin account and add libraries.
 - Host networking lets the apps discover the server on your network.
 - Kivo checks GitHub once a day for a new release and sends nothing about your server. Set `KIVO_UPDATE_CHECK=false` to turn it off.
 
-See also: [reverse proxy setup](docs/reverse-proxy.md), [resetting a password](docs/reset-password.md).
+See also: [reverse proxy setup](docs/reverse-proxy.md), [resetting a password](docs/reset-password.md), [scanning from other tools](docs/scan-from-tools.md).
 
 ## Learn more
 

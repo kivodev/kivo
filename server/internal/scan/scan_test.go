@@ -19,6 +19,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/previews"
@@ -1480,6 +1481,75 @@ func TestRequestDirScansOnlyThatDirectory(t *testing.T) {
 	}
 	if err := h.s.RequestDir(ctx, id.New(), "A"); !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("a directory of no folder: %v", err)
+	}
+}
+
+// ScanPaths asks for the directory each path names, or the nearest one above
+// it that a scan would list.
+func TestScanPaths(t *testing.T) {
+	h := newHarness(t)
+	l := h.library(catalog.Shows, "/tv", "/tv/kids", "/down")
+	folder := map[string]string{}
+	for _, f := range l.Folders {
+		folder[f.Path] = f.ID.String()
+	}
+	tv, kids, down := folder[catalogtest.Abs("/tv")], folder[catalogtest.Abs("/tv/kids")], folder[catalogtest.Abs("/down")]
+	h.folders["/tv"].write("Show/Season 1/e1.mkv", "1", old)
+	h.folders["/tv"].write("Show/.trash/old/e0.mkv", "0", old)
+	h.folders["/tv"].write("Junk/.ignore", "", old)
+	h.folders["/tv"].write("Junk/Deep/x.mkv", "x", old)
+	h.folders["/tv/kids"].write("Cartoon/c.mkv", "c", old)
+	h.down["/down"] = true
+
+	for _, tc := range []struct{ path, want string }{
+		{"/tv", tv + " ."},
+		{"/tv/Show/", tv + " Show"},
+		{"/tv/Show/Season 1", tv + " Show/Season 1"},
+		{"/tv/Show/Season 1/e1.mkv", tv + " Show/Season 1"},
+		{"/tv/Show/Season 2/e1.mkv", tv + " Show"},
+		{"/tv/Gone/Season 1", tv + " ."},
+		{"/tv/Show/.trash/old", tv + " Show"},
+		{"/tv/Junk/Deep", tv + " Junk"},
+		{"/tv/kids/Cartoon", kids + " Cartoon"},
+		{"/down/Show", down + " ."},
+	} {
+		h.tasks.reset()
+		if err := h.s.ScanPaths(ctx, []string{catalogtest.Abs(tc.path)}); err != nil {
+			t.Fatalf("%s: %v", tc.path, err)
+		}
+		if got := h.scanRequests(); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("%s asked for %v; want %s", tc.path, got, tc.want)
+		}
+	}
+
+	h.tasks.reset()
+	for _, outside := range []string{catalogtest.Abs("/tvs/Show"), catalogtest.Abs("/tv/../etc"), "Show", ""} {
+		err := h.s.ScanPaths(ctx, []string{catalogtest.Abs("/tv/Show"), outside})
+		if f, _ := fault.FieldOf(err); !errors.Is(err, ErrOutsideLibraries) || f.Name != "/paths/1" {
+			t.Errorf("%q: %v", outside, err)
+		}
+	}
+	if got := h.scanRequests(); len(got) != 0 {
+		t.Errorf("a refused request asked for %v", got)
+	}
+}
+
+// A scan asked for by path adds a new show's files, and drops a removed one's.
+func TestScanPathsFindsAddedAndRemoved(t *testing.T) {
+	h := newHarness(t)
+	l := h.library(catalog.Shows, "/tv")
+	tv, fsys := l.Folders[0].ID, h.folders["/tv"]
+	fsys.write("Old/e1.mkv", "1", old)
+	h.scanLibrary(l.ID)
+
+	fsys.write("New/Season 1/e1.mkv", "2", time.Now())
+	fsys.remove("Old", time.Now())
+	if err := h.s.ScanPaths(ctx, []string{catalogtest.Abs("/tv/New"), catalogtest.Abs("/tv/Old")}); err != nil {
+		t.Fatal(err)
+	}
+	h.scanLibrary(l.ID)
+	if files := h.files(tv); !files["New/Season 1/e1.mkv"].Present || files["Old/e1.mkv"].Present {
+		t.Fatalf("after the scan: %v", files)
 	}
 }
 

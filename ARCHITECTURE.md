@@ -332,4 +332,5 @@ clients/
 docs/
   reverse-proxy.md     running behind a reverse proxy
   reset-password.md    resetting a password from the command line
+  scan-from-tools.md   asking for a scan of changed folders over the API
 ```

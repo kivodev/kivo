@@ -933,6 +933,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan paths
+         * @description Asks for a scan of only the given paths, for a tool that has just
+         *     added, replaced or removed media. Kivo finds the library each path is
+         *     in. A file, or a directory that is gone, is scanned as the nearest
+         *     directory above it. If any path is outside the library folders,
+         *     nothing is scanned.
+         */
+        post: operations["scanPaths"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/home": {
         parameters: {
             query?: never;
@@ -3565,6 +3589,10 @@ export interface components {
         ScanRequest: {
             /** @description Also enumerate directories whose timestamps did not change. Default false. */
             rescanUnchangedDirectories?: boolean;
+        };
+        ScanPathsRequest: {
+            /** @description Absolute paths of folders or files, as the server sees them. */
+            paths: string[];
         };
         /**
          * @description What a library's scan is doing, as its row shows it: "Reading files ·
@@ -7301,6 +7329,42 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    scanPaths: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "paths": [
+                 *         "/media/tv/Severance"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ScanPathsRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted for background processing. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /** @example {} */
+                    "application/json": components["schemas"]["Accepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["Error"];
         };
     };
