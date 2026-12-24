@@ -52,7 +52,8 @@ struct LibraryView: View {
         let choices = server.libraries.filter { $0.pinned || $0.id == model.library.id }
         let label = Text(model.library.name).font(.title2.bold()).lineLimit(1)
         if server.navigation.sidebar || choices.isEmpty {
-            label
+            // The toolbar would shrink the name to an ellipsis.
+            label.fixedSize()
         } else {
             Menu {
                 Picker("Libraries", selection: Binding(get: { model.library.id }, set: { id in
