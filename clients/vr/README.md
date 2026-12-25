@@ -1,0 +1,57 @@
+# Kivo VR
+
+Unity 6.3 LTS, OpenXR and the Input System. The first standalone test target is Steam Frame running the Android ARM64 app inside Lepton. The second build target is Windows x64 PC VR. The client talks directly to Kivo over HTTPS.
+
+## Test on Steam Frame
+
+1. Connect the headset and development machine to the same trusted Wi-Fi. In Steam Settings → System, enable Developer Mode.
+2. Launch **Lepton Development** from the headset library. Leave the Android window open. ADB should target this container on TCP 5555. USB alone points at SteamOS.
+3. From the folder with the test APK, run the commands below. Replace `frame` with the headset IP if name resolution fails. Confirm the device on the headset if prompted. Do not uninstall an existing copy if the signing identity differs.
+
+```sh
+target=frame:5555
+adb connect "$target"
+adb -s "$target" install -r KivoVR.apk
+adb -s "$target" shell am start -n watch.kivo.vr/com.unity3d.player.UnityPlayerActivity
+```
+
+4. Choose **Explore rooms** before entering credentials. Check that the world stays put while turning your head. Try both rays, change rooms, select **Look around**, then pull the trigger to return.
+5. Use a test Kivo server with a trusted HTTPS certificate. Enter its origin without a path. The client keeps the server address and a random installation ID. The password and bearer token stay in memory. Sign out to revoke the session.
+6. Start with a short H.264/AAC stereo MP4. Check sound, picture orientation, pause, seek, room changes and screen height. Stop halfway and verify resume on another client. Then test an HLS transcode, burned subtitles, audio selection, chapter jumping and a multi-part work. Check for frame drops in the theater and during switching.
+7. Disconnect with `adb disconnect "$target"` and close Lepton Development when finished.
+
+Valve documents [Unity settings](https://partner.steamgames.com/doc/steamhardware/steamframe/engines/unity), [Lepton over ADB](https://partner.steamgames.com/doc/steamhardware/steamframe/adb_lepton) and [adding an APK to the library](https://partner.steamgames.com/doc/steamhardware/steamframe/loadgames). For the last option select Android in SteamOS Devkit Client and use KivoVR.apk as the start command.
+
+## Controls
+
+| Action | Steam Frame | Desktop without XR |
+| --- | --- | --- |
+| Select, show or hide transport | Point either hand and pull trigger | Left click |
+| Play or pause | A | Space |
+| Go back | B | Escape |
+| Recenter seated view | Squeeze either grip | R |
+| Previous or next page, seek 10 seconds | Stick left or right, or D-pad left or right | Left or right arrow |
+| Change volume during playback | Stick up or down | Room menu |
+| Look around | Turn head | Right drag |
+
+Select the timeline to seek directly. The room panel controls screen size, elevation, light and volume. Select **Stop** to return to details. No navigation requires physical locomotion.
+
+## Build
+
+Use the editor pinned in ProjectVersion.txt with Android Build Support including SDK, NDK, OpenJDK and Windows Build Support (Mono). Git must be on PATH for Valve's pinned OpenXR package. Use the Kivo build menu or these entry points from this directory. On the mini run inside a fresh mini-build job with a disposable source copy, the Kivo environment and the Gradle lock. Unity's IPC socket needs a short TMPDIR path, so use a short symlink to the job's .tmpdir if necessary.
+
+```sh
+"$UNITY" -batchmode -quit -buildTarget Android -projectPath "$PWD" -executeMethod Kivo.VR.Editor.CinemaBuild.Frame
+"$UNITY" -batchmode -quit -buildTarget Win64 -projectPath "$PWD" -executeMethod Kivo.VR.Editor.CinemaBuild.Windows
+./decoder.sh
+dotnet run --project Tests/Contract.csproj
+```
+
+The APK in Builds/Frame uses Unity's local debug signature. Keep the signing key internal. For PC VR, use the entire Builds/Windows folder with a working OpenXR runtime. The macOS staging script verifies a pinned [Windows libmpv build](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) before extracting the decoder beside the executable. It needs bsdtar with 7z support. These are local development builds. Review third-party distribution terms before publishing.
+
+## Implementation and limits
+
+* The world-space panel uses OpenXR aim poses. A fixed seated origin holds the environment, menu and aspect-fitted screen. Runtime-generated geometry is combined by material. Each environment releases its meshes and materials on exit.
+* The C# API adapter handles app sessions, authenticated artwork, browsing and Kivo play sessions. The decoder receives only the scoped media URL. No Kotlin bridge is required to open this project.
+* Android uses Unity VideoPlayer and a conservative H.264/AAC capability report. HLS, seeking and hardware decode depend on the device implementation. Windows uses libmpv with a software presentation buffer capped at 2560 × 1440. Neither path advertises HDR. Kivo handles subtitle burn-in.
+* This is a video client. Audiobooks, offline downloads, administrative settings and a dedicated Quest package are outside this first build. Search returns up to 100 results per kind. The offline contract tests exercise request construction and timeline behavior. Device playback and comfort require headset testing.

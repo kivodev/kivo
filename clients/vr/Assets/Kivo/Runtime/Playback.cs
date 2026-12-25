@@ -1,0 +1,176 @@
+using System.Threading;
+using System;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Kivo.VR
+{
+    internal sealed class Playback
+    {
+        readonly KivoApi api;
+        readonly Func<IDecoder> create;
+        IDecoder decoder;
+        Timeline timeline;
+        int part, retries;
+        float heartbeat, opened;
+        bool closed, reporting;
+        public bool Paused { get; private set; }
+        public bool Loading { get; private set; } = true;
+        public bool Ended { get; private set; }
+        public string Error { get; private set; }
+        public long Position { get; private set; }
+        public long Duration => timeline?.Duration ?? 0;
+        public JObject Play { get; private set; }
+        public Texture Picture => decoder?.Picture;
+        public int Volume { get; private set; }
+        string Id => (string)Play?["id"];
+
+        public Playback(KivoApi api, Func<IDecoder> create, int volume)
+        {
+            this.api = api;
+            this.create = create;
+            Volume = volume;
+        }
+
+        public async Task Start(Selection choice, bool paused = false)
+        {
+            Paused = paused;
+            try { await Attach(await api.Start(choice)); }
+            catch { Fail("Kivo couldn’t start this title. Check your connection and stream limit."); }
+        }
+
+        async Task Attach(JObject play)
+        {
+            if (closed) { await api.Stop((string)play["id"], (long)play["startMs"]); return; }
+            Play = play;
+            timeline = new Timeline(play);
+            Position = (long)play["startMs"];
+            try
+            {
+                decoder = create();
+                decoder.Volume(Volume);
+                Open(Position);
+            }
+            catch { Fail("Couldn’t initialize the video decoder."); }
+        }
+
+        void Open(long time)
+        {
+            part = timeline.At(time);
+            var source = timeline.Parts[part];
+            opened = Time.unscaledTime;
+            Loading = true;
+            decoder.Open(api.Resolve(source.url), time - source.start, Paused);
+        }
+
+        public void Seek(long time)
+        {
+            if (Loading || closed || Ended || Error != null) return;
+            Position = timeline.Clamp(time);
+            if (timeline.At(Position) != part) Open(Position);
+            else decoder.Seek(Position - timeline.Parts[part].start);
+            Report();
+        }
+
+        public void Pause(bool paused)
+        {
+            if (closed || Ended || Error != null) return;
+            decoder?.Pause(paused);
+            Paused = paused;
+            Report();
+        }
+
+        public void SetVolume(int value)
+        {
+            Volume = Mathf.Clamp(value, 0, 100);
+            decoder?.Volume(Volume);
+        }
+
+        public void Tick()
+        {
+            if (decoder == null || closed || Error != null || Ended) return;
+            try
+            {
+                var status = decoder.Poll();
+                if (status == MediaState.Failed || (Loading && Time.unscaledTime - opened > 40))
+                {
+                    Fallback();
+                    return;
+                }
+                if (status == MediaState.Ended)
+                {
+                    if (++part < timeline.Parts.Count)
+                    {
+                        Position = timeline.Parts[part].start;
+                        Open(Position);
+                    }
+                    else
+                    {
+                        Position = Duration;
+                        Ended = true;
+                        _ = Close();
+                    }
+                    return;
+                }
+                if (status == MediaState.Ready)
+                {
+                    Loading = false;
+                    Position = timeline.Clamp(timeline.Parts[part].start + decoder.Position);
+                }
+                if (Time.unscaledTime >= heartbeat) Report();
+            }
+            catch { Fail("Video playback failed."); }
+        }
+
+        async void Report()
+        {
+            if (Id == null || reporting || closed || Error != null) return;
+            reporting = true;
+            heartbeat = Time.unscaledTime + 10;
+            var id = Id;
+            try { await api.Heartbeat(id, Position, Paused ? "paused" : Loading ? "buffering" : "playing"); }
+            catch (UnauthorizedAccessException) { if (id == Id) Fail("Your session expired."); }
+            catch (System.Net.Http.HttpRequestException) { heartbeat = Time.unscaledTime + 3; }
+            catch (OperationCanceledException) { }
+            finally { reporting = false; }
+        }
+
+        async void Fallback()
+        {
+            if (++retries > 2) { Fail("This video couldn’t be decoded."); return; }
+            Loading = true;
+            decoder.Dispose();
+            decoder = null;
+            var previous = Id;
+            Play = null;
+            try { await Attach(await api.Fallback(previous, Position)); }
+            catch
+            {
+                try { await api.Stop(previous, Position); } catch { }
+                Fail("Kivo couldn’t convert this video.");
+            }
+        }
+
+        void Fail(string message)
+        {
+            Error = message;
+            _ = Close();
+        }
+
+        public async Task Close()
+        {
+            if (closed) return;
+            closed = true;
+            decoder?.Dispose();
+            decoder = null;
+            if (Id == null) return;
+            try
+            {
+                if (Ended) await api.Heartbeat(Id, Position, "ended");
+            }
+            catch { }
+            try { await api.Stop(Id, Position); } catch { }
+        }
+    }
+}

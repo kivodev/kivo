@@ -1,0 +1,11 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/obj/
+/Builds/
+*.csproj
+!Tests/*.csproj
+*.sln*
+Tests/bin/
+Tests/obj/
