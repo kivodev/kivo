@@ -34,8 +34,8 @@ namespace Kivo.VR
             var go = new GameObject("Kivo", typeof(RectTransform), typeof(Canvas));
             canvas = (RectTransform)go.transform;
             canvas.SetParent(parent, false);
-            canvas.localPosition = new Vector3(0, .025f, 2.25f);
-            canvas.localScale = Vector3.one * .00185f;
+            canvas.localPosition = new Vector3(0, .017f, 1.52f);
+            canvas.localScale = Vector3.one * .00125f;
             canvas.sizeDelta = new Vector2(Width, Height);
             var surface = go.GetComponent<Canvas>();
             surface.renderMode = RenderMode.WorldSpace;

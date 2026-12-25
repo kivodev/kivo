@@ -6,7 +6,7 @@ Unity 6.3 LTS, OpenXR and the Input System. The first standalone test target is 
 
 1. Connect the headset and development machine to the same trusted Wi-Fi. In Steam Settings → System, enable Developer Mode.
 2. Launch **Lepton Development** from the headset library. Leave the Android window open. ADB should target this container on TCP 5555. USB alone points at SteamOS.
-3. From the folder with the test APK, run the commands below. Replace `frame` with the headset IP if name resolution fails. Confirm the device on the headset if prompted. Do not uninstall an existing copy if the signing identity differs.
+3. On the MacBook, double-click `Install-Frame.command` beside the APK, press Return for `frame.local`, and confirm the device. Alternatively, from the folder with the test APK, run the commands below. Replace `frame` with the headset IP if name resolution fails. Confirm the device on the headset if prompted. Do not uninstall an existing copy if the signing identity differs.
 
 ```sh
 target=frame:5555
@@ -34,7 +34,7 @@ Valve documents [Unity settings](https://partner.steamgames.com/doc/steamhardwar
 | Change volume during playback | Stick up or down | Room menu |
 | Look around | Turn head | Right drag |
 
-Select the timeline to seek directly. The room panel controls screen size, elevation, light and volume. Select **Stop** to return to details. No navigation requires physical locomotion.
+Select the timeline to seek directly. The room panel controls screen size, elevation, light and volume. **Seat** opens a map oriented toward the screen. Pick a position to fade to that seat. The player keeps running, and the app remembers one seat per room. Grip recenters from the current seat. Select **Stop** to return to details. No navigation requires physical locomotion.
 
 ## Build
 

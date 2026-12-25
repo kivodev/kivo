@@ -20,7 +20,8 @@ Shader "Kivo/Finish" {
                     lerp(hash(p+float2(0,1)),hash(p+1),s.x),s.y);
     }
     void surf(Input i, inout SurfaceOutputStandard o) {
-        float2 uv = i.worldPos.xz + i.worldPos.y*float2(.41,.92);
+        float3 p = mul(unity_WorldToObject,float4(i.worldPos,1)).xyz;
+        float2 uv = p.xz + p.y*float2(.41,.92);
         float n=noise(uv*3.2);
         float grain=noise(float2(uv.x*64+n*4,uv.y*3));
         float variation = lerp(noise(uv*29),grain,_Grain);

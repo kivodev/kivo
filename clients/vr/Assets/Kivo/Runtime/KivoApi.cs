@@ -43,7 +43,7 @@ namespace Kivo.VR
                 { Timeout = TimeSpan.FromSeconds(45) };
             http.DefaultRequestHeaders.Add("Kivo-App", "kivo-vr");
             http.DefaultRequestHeaders.Add("Kivo-Platform", Platform);
-            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.0");
+            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.1");
             Token = token;
         }
 

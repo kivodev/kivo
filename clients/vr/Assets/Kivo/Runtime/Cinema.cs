@@ -66,6 +66,7 @@ namespace Kivo.VR
             lights = PlayerPrefs.GetFloat("lights",.65f);
             lift = PlayerPrefs.GetFloat("lift",0);
             room = new Rooms(world,scene);
+            room.Sit(SeatIndex);
             if (Keyboard.current != null) Keyboard.current.onTextInput += Type;
             Login();
         }
@@ -90,6 +91,7 @@ namespace Kivo.VR
             player?.Tick();
             UpdateTransport();
             room.Tick(player?.Picture, scale, lift, lights, player != null && !player.Paused);
+            if (moving) return;
             panel.BeginFrame();
             left.Tick(this,panel);
             right.Tick(this,panel);
@@ -128,6 +130,7 @@ namespace Kivo.VR
         void OnDestroy()
         {
             page.Cancel();
+            if (veil) Destroy(veil);
             left?.Dispose();
             right?.Dispose();
             if (Keyboard.current != null) Keyboard.current.onTextInput -= Type;

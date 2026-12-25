@@ -178,14 +178,7 @@ namespace Kivo.VR
             for (int i=0;i<names.Length;i++)
             {
                 int index=i;
-                panel.Button(names[i],50+i*450,163,428,()=>
-                {
-                    scene=index;
-                    PlayerPrefs.SetInt("scene",scene);
-                    room.Dispose();
-                    room=new Rooms(world,scene);
-                    Settings();
-                },scene==i,112);
+                panel.Button(names[i],50+i*450,163,428,()=>Move(index),scene==i,112);
             }
             void Adjust(int y,string name,string value,Action<int> change)
             {
@@ -204,7 +197,7 @@ namespace Kivo.VR
             });
             panel.Button("Recenter",50,740,325,Center);
             panel.Button("Look around",398,740,401,()=>{ preview=true; panel.Visible=false; });
-            panel.Label("Trigger to return",827,740,535,77,30,Muted);
+            panel.Button("Seat    /    "+Rooms.Seats[scene][SeatIndex].Name,827,740,535,()=>Push(ChooseSeat),true);
         }
     }
 }
