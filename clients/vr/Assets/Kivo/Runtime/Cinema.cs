@@ -205,41 +205,121 @@ namespace Kivo.VR
         void Login()
         {
             history.Clear();
+            password = "";
             Begin(Login);
             panel.Label("Kivo",72,44,560,113,86,Accent,bold:true);
             panel.Label("Your private cinema",76,161,900,64,46,bold:true);
-            panel.Label("Server",76,280,255,80);
-            panel.Button(server,330,280,1030,()=>Push(()=>KeyboardPage("Server",Back)));
-            panel.Label("Username",76,392,255,80);
-            panel.Button(username,330,392,1030,()=>Push(()=>KeyboardPage("Username",Back)));
-            panel.Label("Password",76,504,255,80);
-            panel.Button(new string('•',password.Length),330,504,1030,()=>Push(()=>KeyboardPage("Password",Back)));
-            panel.Button("Sign in",330,630,350,SignIn,true);
-            panel.Button("Explore rooms",705,630,315,()=>Push(Settings));
-            panel.Button("Quit",1045,630,315,()=>Application.Quit());
+            panel.Label("Server",76,264,250,84);
+            panel.Button(server,330,264,1030,()=>Push(()=>KeyboardPage("Server",Back)),false,84);
+            panel.Button("Sign in with code",330,384,505,()=>StartLogin(CodeLogin),true,98);
+            panel.Button("Use password",855,384,505,()=>StartLogin(PasswordLogin),false,98);
+            panel.Label("Approve the code from a phone or computer signed in to Kivo.",330,490,1030,72,30,Muted);
+            panel.Button("Explore rooms",330,630,505,()=>Push(Settings));
+            panel.Button("Quit",855,630,505,()=>Application.Quit());
             panel.Label("Trigger to select    /    Grip to center    /    B to go back",76,753,1300,60,30,Muted);
+        }
+
+        void StartLogin(Action screen)
+        {
+            if (server.Trim() == "https://" || string.IsNullOrWhiteSpace(server))
+            {
+                Push(()=>KeyboardPage("Server",()=>{ Back(); Push(screen); }));
+                return;
+            }
+            Push(screen);
+        }
+
+        string Connect()
+        {
+            api?.Dispose();
+            string address = server.Trim();
+            if (!address.Contains("://")) address = "https://" + address;
+            api = new KivoApi(address);
+            string client = PlayerPrefs.GetString("client",Guid.NewGuid().ToString());
+            PlayerPrefs.SetString("client",client);
+            return client;
+        }
+
+        void SignedIn()
+        {
+            password = "";
+            server = api.Server;
+            PlayerPrefs.SetString("server",server);
+            PlayerPrefs.Save();
+            Home();
+        }
+
+        async void CodeLogin()
+        {
+            Begin(CodeLogin);
+            var cancel = page.Token;
+            password = "";
+            panel.Label("Sign in with code",70,54,1020,90,56,bold:true);
+            panel.Button("Back",1130,60,240,Back);
+            var prompt = panel.Label("Getting a code…",70,178,1300,76,38,Muted,TextAnchor.MiddleCenter);
+            try
+            {
+                var client = Connect();
+                var result = await api.Link(client,(code,expires)=>
+                {
+                    prompt.text = "On a signed-in device, open Kivo settings and choose Link a device.";
+                    for (int i=0;i<6;i++)
+                    {
+                        int x=211+i*168+(i>=3?42:0);
+                        panel.Box(x,292,146,166,Tile);
+                        panel.Label(code[i].ToString(),x,292,146,166,98,Accent,TextAnchor.MiddleCenter,true);
+                    }
+                    panel.Label("Or enter this code in your browser at",70,503,1300,60,32,Muted,TextAnchor.MiddleCenter);
+                    panel.Label(api.Server+"/link",70,565,1300,78,44,null,TextAnchor.MiddleCenter,true);
+                    var clock = panel.Label("",70,707,1300,68,31,Muted,TextAnchor.MiddleCenter);
+                    StartCoroutine(Countdown(clock,expires,cancel));
+                },cancel);
+                if (cancel.IsCancellationRequested) return;
+                if (result == KivoApi.LinkResult.Approved) SignedIn();
+                else Message(result == KivoApi.LinkResult.Denied
+                    ? "Sign-in was denied. Try again for a new code."
+                    : "This code expired. Try again for a new code.",CodeLogin);
+            }
+            catch (ArgumentException) { if (!cancel.IsCancellationRequested) Message("Enter an HTTPS server address without a path.",()=>KeyboardPage("Server",Back)); }
+            catch { if (!cancel.IsCancellationRequested) Message("Couldn’t get a code. Check your server address and connection.",CodeLogin); }
+        }
+
+        System.Collections.IEnumerator Countdown(Text label,DateTimeOffset expires,CancellationToken cancel)
+        {
+            while (!cancel.IsCancellationRequested)
+            {
+                int seconds = Math.Max(0,(int)Math.Ceiling((expires-DateTimeOffset.UtcNow).TotalSeconds));
+                label.text = $"Waiting for approval    /    Expires in {seconds/60}:{seconds%60:00}";
+                yield return new WaitForSecondsRealtime(1);
+            }
+        }
+
+        void PasswordLogin()
+        {
+            Begin(PasswordLogin);
+            panel.Label("Sign in with password",76,60,1020,92,52,bold:true);
+            panel.Button("Back",1130,60,230,Back);
+            panel.Label(server,76,160,1284,75,36,Muted);
+            panel.Label("Username",76,300,255,80);
+            panel.Button(username,330,300,1030,()=>Push(()=>KeyboardPage("Username",Back)));
+            panel.Label("Password",76,412,255,80);
+            panel.Button(new string('•',password.Length),330,412,1030,()=>Push(()=>KeyboardPage("Password",Back)));
+            panel.Button("Sign in",330,558,505,SignIn,true);
         }
 
         async void SignIn()
         {
-            Begin(Login);
+            Begin(PasswordLogin);
             var cancel = page.Token;
             panel.Label("Signing in…",70,330,1100,120);
             try
             {
-                api?.Dispose();
-                api = new KivoApi(server);
-                string client = PlayerPrefs.GetString("client",Guid.NewGuid().ToString());
-                PlayerPrefs.SetString("client",client);
+                var client = Connect();
                 await api.Login(username,password,client);
-                if (cancel.IsCancellationRequested) return;
-                password = "";
-                PlayerPrefs.SetString("server",api.Server);
-                PlayerPrefs.Save();
-                Home();
+                if (!cancel.IsCancellationRequested) SignedIn();
             }
-            catch (ArgumentException) { if (!cancel.IsCancellationRequested) Message("Enter an HTTPS server address without a path.",Login); }
-            catch { if (!cancel.IsCancellationRequested) Message("Sign-in failed. Check the address, username and password.",Login); }
+            catch (ArgumentException) { if (!cancel.IsCancellationRequested) Message("Enter an HTTPS server address without a path.",()=>KeyboardPage("Server",Back)); }
+            catch { if (!cancel.IsCancellationRequested) Message("Sign-in failed. Check the address, username and password.",PasswordLogin); }
         }
 
         async void Logout()

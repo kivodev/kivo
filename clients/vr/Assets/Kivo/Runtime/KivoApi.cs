@@ -43,7 +43,7 @@ namespace Kivo.VR
                 { Timeout = TimeSpan.FromSeconds(45) };
             http.DefaultRequestHeaders.Add("Kivo-App", "kivo-vr");
             http.DefaultRequestHeaders.Add("Kivo-Platform", Platform);
-            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.1");
+            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.2");
             Token = token;
         }
 
@@ -57,11 +57,72 @@ namespace Kivo.VR
         public async Task Login(string username, string password, string clientId)
         {
             var result = await Send("POST", "sessions", new { username, password, clientId, kind = "app", name = "Kivo VR" });
+            AcceptSession(result);
+        }
+
+        void AcceptSession(JObject result)
+        {
             Token = (string)result["token"];
             if (string.IsNullOrEmpty(Token)) throw new InvalidOperationException("Missing app session.");
         }
 
-        async Task<byte[]> Request(string method, string path, object body, CancellationToken cancel)
+        public enum LinkResult { Approved, Denied, Expired }
+
+        public async Task<LinkResult> Link(string clientId, Action<string,DateTimeOffset> display, CancellationToken cancel)
+        {
+            var link = await Send("POST", "device-codes", new { name = "Kivo VR", kind = "app", clientId }, cancel);
+            cancel.ThrowIfCancellationRequested();
+            string code = (string)link["code"], secret = (string)link["secret"];
+            var expiry = (DateTimeOffset)link["expiresAt"];
+            int interval = (int)link["pollIntervalSeconds"];
+            if (code?.Length != 6 || !code.All(c => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".Contains(c)) ||
+                string.IsNullOrEmpty(secret) || interval < 1)
+                throw new InvalidOperationException("Invalid device code response.");
+            var remaining = expiry - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero) return LinkResult.Expired;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            deadline.CancelAfter(remaining);
+            display(code,expiry);
+            try
+            {
+                while (true)
+                {
+                    int wait = interval;
+                    try
+                    {
+                        using var response = await Exchange("POST","device-codes/poll",new { secret },deadline.Token);
+                        switch (response.StatusCode)
+                        {
+                            case HttpStatusCode.Created:
+                                var json = await response.Content.ReadAsStringAsync();
+                                cancel.ThrowIfCancellationRequested();
+                                AcceptSession(JObject.Parse(json));
+                                return LinkResult.Approved;
+                            case HttpStatusCode.Forbidden: return LinkResult.Denied;
+                            case HttpStatusCode.Gone: return LinkResult.Expired;
+                            case (HttpStatusCode)429:
+                                var problem = JObject.Parse(await response.Content.ReadAsStringAsync());
+                                wait = Math.Max(interval,(int?)problem["retryAfterSeconds"] ?? 0);
+                                break;
+                            case HttpStatusCode.Accepted: break;
+                            default:
+                                if ((int)response.StatusCode < 500)
+                                    throw new InvalidOperationException("Unexpected device sign-in response.");
+                                break;
+                        }
+                    }
+                    catch (HttpRequestException) { } // Reconnect with the same code after a network drop.
+                    catch (OperationCanceledException) when (!deadline.IsCancellationRequested) { }
+                    await Task.Delay(TimeSpan.FromSeconds(wait),deadline.Token);
+                }
+            }
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested && deadline.IsCancellationRequested)
+            {
+                return LinkResult.Expired;
+            }
+        }
+
+        async Task<HttpResponseMessage> Exchange(string method, string path, object body, CancellationToken cancel)
         {
             using var message = new HttpRequestMessage(new HttpMethod(method), Resolve(path));
             if (Token != null) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
@@ -70,7 +131,12 @@ namespace Kivo.VR
                 var settings = new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore };
                 message.Content = new StringContent(JsonConvert.SerializeObject(body, settings), Encoding.UTF8, "application/json");
             }
-            using var response = await http.SendAsync(message, cancel);
+            return await http.SendAsync(message, cancel);
+        }
+
+        async Task<byte[]> Request(string method, string path, object body, CancellationToken cancel)
+        {
+            using var response = await Exchange(method, path, body, cancel);
             if (response.StatusCode == HttpStatusCode.Unauthorized) throw new UnauthorizedAccessException();
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsByteArrayAsync();
