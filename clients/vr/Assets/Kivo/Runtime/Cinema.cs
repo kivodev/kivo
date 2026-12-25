@@ -25,7 +25,8 @@ namespace Kivo.VR
         Playback player;
         CancellationTokenSource page = new();
         readonly Stack<Action> history = new();
-        readonly List<Texture2D> posters = new();
+        Action<int> scroll;
+        public bool Browsing => scroll != null;
         Action redraw, prev, next;
         bool centered;
         float yaw, pitch;
@@ -98,6 +99,7 @@ namespace Kivo.VR
             room.Tick(player?.Picture, scale, lift, lights, player != null && !player.Paused);
             if (moving) return;
             panel.BeginFrame();
+            resetHover?.Invoke();
             left.Tick(this,panel);
             right.Tick(this,panel);
             HeadPointer();
@@ -114,12 +116,16 @@ namespace Kivo.VR
                 {
                     if (kb.spaceKey.wasPressedThisFrame) TogglePlay();
                     if (kb.rKey.wasPressedThisFrame) Center();
+                    if (kb.downArrowKey.wasPressedThisFrame) scroll?.Invoke(1);
+                    if (kb.upArrowKey.wasPressedThisFrame) scroll?.Invoke(-1);
                     if (kb.rightArrowKey.wasPressedThisFrame) Step(1);
                     if (kb.leftArrowKey.wasPressedThisFrame) Step(-1);
                 }
             }
             var mouse = Mouse.current;
             if (mouse == null || XRSettings.enabled) return;
+            float wheel=mouse.scroll.ReadValue().y;
+            if (wheel!=0 && scroll!=null) scroll(wheel>0?-1:1);
             if (mouse.rightButton.isPressed)
             {
                 var delta = mouse.delta.ReadValue();
@@ -157,6 +163,7 @@ namespace Kivo.VR
         void OnDestroy()
         {
             page.Cancel();
+            ClearArt();
             if (veil) Destroy(veil);
             left?.Dispose();
             right?.Dispose();
@@ -173,6 +180,7 @@ namespace Kivo.VR
         }
         public void Vertical(int direction)
         {
+            if (scroll!=null) { scroll(-direction); return; }
             if (player == null || !transport) { Step(-direction); return; }
             player.SetVolume(volume+direction*5);
             volume = player.Volume;
@@ -209,8 +217,8 @@ namespace Kivo.VR
             page.Cancel();
             page.Dispose();
             page = new CancellationTokenSource();
-            foreach (var texture in posters) Destroy(texture);
-            posters.Clear();
+            scroll = null;
+            resetHover = null;
             prev = next = null;
             redraw = reload;
             editField = null;
@@ -232,6 +240,7 @@ namespace Kivo.VR
         void Login()
         {
             history.Clear();
+            ClearArt();
             password = "";
             Begin(Login);
             panel.Label("Kivo",72,44,560,113,86,Accent,bold:true);

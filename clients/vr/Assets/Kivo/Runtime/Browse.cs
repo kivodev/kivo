@@ -10,7 +10,7 @@ namespace Kivo.VR
 {
     public sealed partial class Cinema
     {
-        const int PageSize = 5;
+        const int Batch = 70;
         static string Escape(string text) => Uri.EscapeDataString(text);
         static IEnumerable<JToken> Videos(JToken works) =>
             works.Where(w => (string)w["kind"] != "book");
@@ -33,33 +33,30 @@ namespace Kivo.VR
             catch { if (!cancel.IsCancellationRequested) Message("Couldn’t load this page.",reload); }
         }
 
-        void Home() => Home(0,0);
-        void Home(int row, int offset)
+        void Home()
         {
             history.Clear();
-            Read(()=>Home(row,offset),"home",data=>
+            Read(Home,"home",data=>
             {
-                Header("Home");
-                panel.Button("Libraries",42,130,300,()=>Push(()=>Sources(false)));
-                panel.Button("Lists",360,130,260,()=>Push(()=>Sources(true)));
-                panel.Button("Search",638,130,287,()=>Push(()=>KeyboardPage("Search",()=>
-                {
-                    if (query.Trim().Length > 0) Push(()=>Search(0));
-                })));
-                panel.Button("Sign out",1130,130,268,Logout);
                 var rows = data["rows"].Where(r=>Videos(r["items"]).Any()).ToList();
-                if (rows.Count == 0) { Empty(); return; }
-                int i = Mathf.Clamp(row,0,rows.Count-1);
-                var current = rows[i];
-                string name = (string)current["list"]?["name"] ?? ((string)current["kind"] == "continueWatching"
-                    ? "Continue Watching" : "Recently added in " + current["library"]?["name"]);
-                panel.Label(name,42,219,870,64,36,bold:true);
-                if (rows.Count > 1)
+                string RowName(JToken row) => (string)row["list"]?["name"] ??
+                    ((string)row["kind"]=="continueWatching" ? "Continue watching" : "New in "+row["library"]?["name"]);
+                void Show(JToken row)
                 {
-                    panel.Button("Previous row",943,220,230,()=>Home((i+rows.Count-1)%rows.Count,0),false,62);
-                    panel.Button("Next row",1188,220,210,()=>Home((i+1)%rows.Count,0),false,62);
+                    history.Clear();
+                    var works=row==null ? rows.SelectMany(r=>Videos(r["items"])).GroupBy(w=>(string)w["id"]).Select(g=>g.First())
+                        : Videos(row["items"]);
+                    var shelf=new Catalog(row==null?"For you":RowName(row),works);
+                    shelf.Filter="Collections";
+                    shelf.Choose=()=>Push(()=>
+                    {
+                        var sections=new List<(string,Action)> { ("For you",()=>Show(null)) };
+                        foreach (var option in rows) sections.Add((RowName(option),()=>Show(option)));
+                        Options("Home collections",sections);
+                    });
+                    ShowGrid(shelf);
                 }
-                LocalGrid(Videos(current["items"]),offset,n=>Home(i,n));
+                Show(null);
             });
         }
 
@@ -78,35 +75,31 @@ namespace Kivo.VR
             });
         }
 
-        void Shelf(JToken source,bool list,int offset)
+        void Shelf(JToken source,bool list,int order)
         {
-            var id = (string)source["id"];
-            var kind = (string)source["kind"] switch { "shows"=>"series","movies"=>"movie",_=>"video" };
-            var path = list ? $"lists/{id}/works?limit={PageSize}&offset={offset}" : "works/query";
-            Action<int> go = n=>Shelf(source,list,n);
-            Read(()=>go(offset),path,data=>
+            string id=(string)source["id"];
+            string kind=(string)source["kind"] switch { "shows"=>"series","movies"=>"movie",_=>"video" };
+            var fields=new[] { "title","addedAt","rating" };
+            var labels=new[] { "Title A–Z","Recently added","Top rated" };
+            var shelf=new Catalog((string)source["name"],Array.Empty<JToken>());
+            shelf.Fetch=(offset,cancel)=>list
+                ? api.Send("GET",$"lists/{id}/works?kind=movie&kind=series&kind=episode&kind=season&kind=video&limit={Batch}&offset={offset}",null,cancel)
+                : api.Send("POST","works/query",new { libraryId=id, query=new {
+                    kinds=new[] {kind}, sort=new[] { new { field=fields[order], direction=order==0?"asc":"desc" } }
+                },offset,limit=Batch },cancel);
+            if (!list)
             {
-                Header((string)source["name"]);
-                var count = data["items"].Count();
-                var total = (int?)data["total"];
-                Grid(Videos(data["items"]),offset,total.HasValue ? offset+count<total : count==PageSize,go);
-            },list ? null : new { libraryId = id, query = new { kinds = new[] { kind } }, offset, limit = PageSize },list?"GET":"POST");
+                shelf.Filter=labels[order];
+                shelf.Choose=()=>Shelf(source,false,(order+1)%fields.Length);
+            }
+            ShowGrid(shelf);
         }
 
-        void Search(int offset)
+        void Search()
         {
-            Read(()=>Search(offset),"search?limit=100&q="+Escape(query.Trim()),data=>
-            {
-                Header(query);
-                LocalGrid(Videos(data["works"]),offset,Search);
-            });
-        }
-
-        void LocalGrid(IEnumerable<JToken> source,int offset,Action<int> go)
-        {
-            var works = source.ToList();
-            int start = Mathf.Min(offset,Math.Max(0,works.Count-1)/PageSize*PageSize);
-            Grid(works.Skip(start).Take(PageSize),start,start+PageSize<works.Count,go);
+            var term=query.Trim();
+            Read(()=>Search(),"search?limit=100&q="+Escape(term),data=>
+                ShowGrid(new Catalog(term,Videos(data["works"]))));
         }
 
         void Empty() => panel.Label("No videos here",42,371,1200,96,39,Muted);
@@ -115,52 +108,6 @@ namespace Kivo.VR
         {
             var e = work["episode"];
             return e == null ? (string)work["title"] : $"S{e["seasonNumber"]} E{e["number"]}   {work["title"]}";
-        }
-
-        void Grid(IEnumerable<JToken> works,int offset,bool more,Action<int> go)
-        {
-            int i=0;
-            foreach (var work in works)
-            {
-                int x=42+i++*275;
-                panel.Area(x,300,255,414,Tile,_=>Push(()=>Detail((string)work["id"])));
-                Poster(work,x+10,311,235,295);
-                panel.Label(Title(work),x+11,608,233,75,28,bold:true);
-                var resume = (long?)work["userState"]?["positionMs"] ?? 0;
-                var duration = (long?)work["durationMs"] ?? 0;
-                if (resume>0 && duration>0) panel.Box(x+11,689,233*Mathf.Clamp01((float)resume/duration),9,Accent);
-                else if ((bool?)work["userState"]?["played"]==true) panel.Label("Watched",x+11,675,230,35,24,Accent);
-            }
-            if (i==0) Empty();
-            Paging(offset,PageSize,more,go);
-        }
-
-        async void Poster(JToken work,int x,int y,int w,int h)
-        {
-            var images=work["images"];
-            var image=images?["poster"] ?? images?["still"] ?? images?["backdrop"];
-            if (image==null)
-            {
-                panel.Label((string)work["kind"],x,y,w,h,32,Muted,TextAnchor.MiddleCenter);
-                return;
-            }
-            var art=panel.Art(x,y,w,h);
-            var cancel=page.Token;
-            try
-            {
-                var bytes=await api.Artwork((string)image["id"],cancel);
-                if (cancel.IsCancellationRequested) return;
-                var tex=new Texture2D(2,2);
-                posters.Add(tex);
-                if (!tex.LoadImage(bytes,true)) return;
-                float fit=Mathf.Min((float)w/tex.width,(float)h/tex.height);
-                var size = new Vector2(tex.width,tex.height)*fit;
-                art.rectTransform.sizeDelta=size;
-                art.rectTransform.anchoredPosition+=new Vector2((w-size.x)/2,(size.y-h)/2);
-                art.texture=tex;
-                art.enabled=true;
-            }
-            catch { /* The title remains selectable without its artwork. */ }
         }
 
         void Paging(int start,int size,bool more,Action<int> go)
@@ -239,8 +186,7 @@ namespace Kivo.VR
         {
             Read(()=>Children(id,title,offset),$"works/{id}/children",data=>
             {
-                Header(title);
-                LocalGrid(data["items"],offset,n=>Children(id,title,n));
+                ShowGrid(new Catalog(title,data["items"]));
             });
         }
     }

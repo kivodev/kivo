@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.netpyoung.webp": "https://github.com/netpyoung/unity.webp.git?path=unity_project/Assets/unity.webp#9818db6327e09d399bf4fb84da4ed19f03b565b4",
     "com.unity.inputsystem": "1.20.2",
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.valvesoftware.openxr.utils": "https://github.com/ValveSoftware/Unity.git?path=com.valvesoftware.openxr.utils#7e842352310fc2cb458ac6b127ce1afc233173a1",

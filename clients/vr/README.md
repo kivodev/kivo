@@ -30,11 +30,14 @@ Valve documents [Unity settings](https://partner.steamgames.com/doc/steamhardwar
 | Play or pause | A | Space |
 | Go back | B | Escape |
 | Recenter seated view | Squeeze either grip | R |
+| Scroll one row in a grid | Move or hold either stick up or down | Mouse wheel or up/down arrows |
 | Previous or next page, seek 10 seconds | Stick left or right, or D-pad left or right | Left or right arrow |
 | Change volume during playback | Stick up or down | Room menu |
 | Look around | Turn head | Right drag |
 
 In Kivo the controller rays appear when a menu is visible. Grip recenters the view. If neither hand has a usable pose, a head-directed dot appears. Look at a button and press a trigger or A. The hand pointers return automatically when tracking resumes.
+
+The grid shows two rows of seven covers. Select a position on the right rail to jump through a library. The sort button cycles between title, date added and rating. Hover for a full title and metadata. **Collections** filters Home by the server's sections. Select a title and go back to return to the same row.
 
 Select the timeline to seek directly. The room panel controls screen size, elevation, light and volume. **Seat** opens a map oriented toward the screen. Pick a position to fade to that seat. The player keeps running, and the app remembers one seat per room. Grip recenters from the current seat. Select **Stop** to return to details. No navigation requires physical locomotion.
 
@@ -55,5 +58,5 @@ The APK in Builds/Frame uses Unity's local debug signature. Keep the signing key
 
 * The world-space panel uses OpenXR aim poses. A fixed seated origin holds the environment, menu and aspect-fitted screen. Runtime-generated geometry is combined by material. Each environment releases its meshes and materials on exit.
 * The C# API adapter handles app sessions, authenticated artwork, browsing and Kivo play sessions. The decoder receives only the scoped media URL. No Kotlin bridge is required to open this project.
-* Android uses Unity VideoPlayer and a conservative H.264/AAC capability report. HLS, seeking and hardware decode depend on the device implementation. Windows uses libmpv with a software presentation buffer capped at 2560 × 1440. Neither path advertises HDR. Kivo handles subtitle burn-in.
+* Android uses Media3 ExoPlayer with HLS and advertises H.264/AAC up to 1080p. A worker draws the decoder surface to an EGL buffer and passes RGBA frames to Unity through direct buffers. This path copies pixels and requires on-device performance testing. The player requests only the scoped play URL. Artwork uses the pinned Unity.WebP decoder with four concurrent loads and an in-memory texture cache. Windows uses libmpv with a software presentation buffer capped at 2560 × 1440. Neither path advertises HDR. Kivo handles subtitle burn-in.
 * This is a video client. Audiobooks, offline downloads, administrative settings and a dedicated Quest package are outside this first build. Search returns up to 100 results per kind. The offline contract tests exercise device linking, request construction and timeline behavior. Device playback and comfort require headset testing.

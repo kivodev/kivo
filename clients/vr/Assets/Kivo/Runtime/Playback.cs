@@ -52,7 +52,7 @@ namespace Kivo.VR
                 decoder.Volume(Volume);
                 Open(Position);
             }
-            catch { Fail("Couldn’t initialize the video decoder."); }
+            catch (Exception e) { Debug.LogWarning("KivoVideo setup failed "+e.GetType().Name); Fail("Couldn’t initialize the video decoder."); }
         }
 
         void Open(long time)
@@ -120,7 +120,7 @@ namespace Kivo.VR
                 }
                 if (Time.unscaledTime >= heartbeat) Report();
             }
-            catch { Fail("Video playback failed."); }
+            catch (Exception e) { Debug.LogWarning("KivoVideo presentation failed "+e.GetType().Name); Fail("Video playback failed."); }
         }
 
         async void Report()

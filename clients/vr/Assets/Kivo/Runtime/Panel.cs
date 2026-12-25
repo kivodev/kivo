@@ -9,10 +9,10 @@ namespace Kivo.VR
     internal sealed class Panel
     {
         public const int Width = 1440, Height = 860;
-        public static Color Ink => Hex(0x101322);
+        public static Color Ink => Hex(0x0c1020);
         public static Color Muted => Hex(0xbabfd7);
-        public static Color Accent => Hex(0x9caeff);
-        public static Color Tile => Hex(0x272e46);
+        public static Color Accent => Hex(0x8bdcd5);
+        public static Color Tile => Hex(0x202a40);
         public static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
         readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         readonly Sprite tile;
@@ -27,6 +27,8 @@ namespace Kivo.VR
             public Image background;
             public Color normal;
             public Action<float> select;
+            public bool vertical;
+            public Action hover;
         }
 
         public Panel(Transform parent, Camera camera)
@@ -80,6 +82,7 @@ namespace Kivo.VR
             var image = Add<Image>(x,y,w,h);
             image.sprite = tile;
             image.type = Image.Type.Sliced;
+            if (h<30) image.pixelsPerUnitMultiplier=30f/Mathf.Max(1,h);
             image.color = color;
             return image;
         }
@@ -108,7 +111,7 @@ namespace Kivo.VR
             return label;
         }
 
-        public Image Area(float x,float y,float w,float h,Color color,Action<float> hit)
+        public Image Area(float x,float y,float w,float h,Color color,Action<float> hit,bool vertical=false,Action hover=null)
         {
             var bg = Box(x,y,w,h,color);
             targets.Add(new Target { rect = new Rect(x,y,w,h), normal = color, background = bg, select = hit });
@@ -136,9 +139,10 @@ namespace Kivo.VR
             end = ray.GetPoint(Mathf.Max(0,distance-.02f));
             foreach (var target in targets)
             {
-                if (!target.background.enabled || !target.rect.Contains(pixel)) continue;
+                if (!target.background.isActiveAndEnabled || !target.rect.Contains(pixel)) continue;
                 target.background.color = Color.Lerp(target.normal, Color.white,.27f);
-                if (pressed) target.select((pixel.x-target.rect.x)/target.rect.width);
+                target.hover?.Invoke();
+                if (pressed) target.select(target.vertical ? (pixel.y-target.rect.y)/target.rect.height : (pixel.x-target.rect.x)/target.rect.width);
                 return true;
             }
             return false;

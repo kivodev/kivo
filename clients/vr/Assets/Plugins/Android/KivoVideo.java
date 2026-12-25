@@ -1,0 +1,199 @@
+package watch.kivo.vr;
+
+import android.content.Context;
+import android.graphics.SurfaceTexture;
+import android.opengl.*;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.util.Log;
+import android.view.Surface;
+import androidx.media3.common.*;
+import androidx.media3.exoplayer.ExoPlayer;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import static android.opengl.EGL14.*;
+import static android.opengl.GLES20.*;
+import static android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
+
+/** Media3 owns the playback clock. Decode and transfer run off Unity's render thread. */
+public final class KivoVideo implements Player.Listener {
+    private final HandlerThread thread = new HandlerThread("KivoVideo");
+    private final Handler worker;
+    private ExoPlayer player;
+    private SurfaceTexture decoder;
+    private Surface surface;
+    private EGLDisplay display = EGL_NO_DISPLAY;
+    private EGLContext context = EGL_NO_CONTEXT;
+    private EGLSurface pbuffer = EGL_NO_SURFACE;
+    private final float[] transform = new float[16];
+    private int matrix;
+    private FloatBuffer vertices;
+    private int width, height;
+    private volatile int state;
+    private volatile long position;
+    private volatile boolean closed;
+    private boolean firstFrame;
+    private ByteBuffer writable, pending, reading;
+    private int frameWidth, frameHeight;
+    public int outputWidth, outputHeight;
+
+    public KivoVideo(Context app, String url, long start, boolean paused, float volume) {
+        position = start;
+        thread.start();
+        worker = new Handler(thread.getLooper());
+        worker.post(() -> {
+            try {
+                setupSurface();
+                player = new ExoPlayer.Builder(app).setLooper(worker.getLooper()).build();
+                player.addListener(this);
+                player.setVideoSurface(surface);
+                player.setVolume(volume);
+                MediaItem.Builder item = new MediaItem.Builder().setUri(url);
+                if (url.contains("/hls/")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+                player.setMediaItem(item.build(),start);
+                player.setPlayWhenReady(!paused);
+                player.prepare();
+                worker.post(new Runnable() {
+                    public void run() {
+                        if (closed || player == null) return;
+                        position = player.getCurrentPosition();
+                        worker.postDelayed(this,100);
+                    }
+                });
+            } catch (RuntimeException e) { fail(e.getClass().getSimpleName()); }
+        });
+    }
+
+    public void onVideoSizeChanged(VideoSize size) {
+        if (size.width <= 0 || size.height <= 0) return;
+        float adjusted = size.width * size.pixelWidthHeightRatio;
+        float scale = Math.min(1f, Math.min(1920f/adjusted,1080f/size.height));
+        width = Math.max(1,Math.round(adjusted*scale));
+        height = Math.max(1,Math.round(size.height*scale));
+    }
+    public void onPlayerError(PlaybackException e) { fail(e.getErrorCodeName()); }
+    private void fail(String reason) {
+        Log.e("KivoVideo","Playback failure " + reason);
+        state = 3;
+    }
+    public void onPlaybackStateChanged(int status) {
+        if (status == Player.STATE_ENDED && state != 3) state = 2;
+    }
+    public int state() { return state; }
+    public long position() { return position; }
+    public void seek(long ms) { worker.post(() -> { if (player != null) player.seekTo(ms); }); }
+    public void pause(boolean paused) { worker.post(() -> { if (player != null) player.setPlayWhenReady(!paused); }); }
+    public void volume(float level) { worker.post(() -> { if (player != null) player.setVolume(level); }); }
+
+    // The current buffer belongs to Unity until it asks for the next frame.
+    public synchronized ByteBuffer acquire() {
+        if (pending == null) return null;
+        if (writable == null) writable = reading;
+        reading = pending;
+        pending = null;
+        outputWidth = frameWidth;
+        outputHeight = frameHeight;
+        return reading;
+    }
+
+    private void draw(SurfaceTexture image) {
+        if (closed || state >= 2) return;
+        try {
+            image.updateTexImage();
+            if (width == 0 || height == 0) return;
+            image.getTransformMatrix(transform);
+            glViewport(0,0,width,height);
+            glUniformMatrix4fv(matrix,1,false,transform,0);
+            glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+            ByteBuffer pixels;
+            synchronized (this) {
+                pixels = writable;
+                writable = null;
+            }
+            int length = width*height*4;
+            if (pixels == null || pixels.capacity() != length)
+                pixels = ByteBuffer.allocateDirect(length).order(ByteOrder.nativeOrder());
+            pixels.clear();
+            glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+            if (glGetError() != GL_NO_ERROR) { fail("frame readback"); return; }
+            synchronized (this) {
+                if (pending != null) writable = pending;
+                pending = pixels;
+                frameWidth = width;
+                frameHeight = height;
+            }
+            if (!firstFrame) {
+                firstFrame = true;
+                state = 1;
+                Log.i("KivoVideo","Decoded first frame " + width + "x" + height);
+            }
+        } catch (RuntimeException e) { fail(e.getClass().getSimpleName()); }
+    }
+
+    private static int shader(int type,String source) {
+        int id = glCreateShader(type);
+        glShaderSource(id,source);
+        glCompileShader(id);
+        int[] ok = new int[1];
+        glGetShaderiv(id,GL_COMPILE_STATUS,ok,0);
+        if (ok[0] == 0) throw new IllegalStateException("Video shader");
+        return id;
+    }
+
+    private void setupSurface() {
+        display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        int[] count = new int[1];
+        EGLConfig[] config = new EGLConfig[1];
+        int[] spec = { EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,
+            EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_NONE };
+        if (!eglInitialize(display,null,0,null,0) ||
+            !eglChooseConfig(display,spec,0,config,0,1,count,0) || count[0] == 0)
+            throw new IllegalStateException("EGL config");
+        context = eglCreateContext(display,config[0],EGL_NO_CONTEXT,new int[]{EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE},0);
+        pbuffer = eglCreatePbufferSurface(display,config[0],new int[]{EGL_WIDTH,1920,EGL_HEIGHT,1080,EGL_NONE},0);
+        if (!eglMakeCurrent(display,pbuffer,pbuffer,context)) throw new IllegalStateException("EGL context");
+        int program = glCreateProgram();
+        glAttachShader(program,shader(GL_VERTEX_SHADER,
+            "attribute vec2 p; varying vec2 uv; uniform mat4 m; void main(){gl_Position=vec4(p,0.,1.); uv=(m*vec4(p*.5+.5,0.,1.)).xy;}"));
+        glAttachShader(program,shader(GL_FRAGMENT_SHADER,
+            "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 uv; uniform samplerExternalOES video; void main(){gl_FragColor=texture2D(video,uv);}"));
+        glLinkProgram(program);
+        glGetProgramiv(program,GL_LINK_STATUS,count,0);
+        if (count[0] == 0) throw new IllegalStateException("Video program");
+        glUseProgram(program);
+        matrix = glGetUniformLocation(program,"m");
+        int location = glGetAttribLocation(program,"p");
+        vertices = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        vertices.put(new float[]{-1,-1,1,-1,-1,1,1,1}).rewind();
+        glEnableVertexAttribArray(location);
+        glVertexAttribPointer(location,2,GL_FLOAT,false,0,vertices);
+        glGenTextures(1,count,0);
+        int tex = count[0];
+        glBindTexture(GL_TEXTURE_EXTERNAL_OES,tex);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_EXTERNAL_OES,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        decoder = new SurfaceTexture(tex);
+        decoder.setOnFrameAvailableListener(this::draw,worker);
+        surface = new Surface(decoder);
+    }
+
+    public void close() {
+        closed = true;
+        worker.post(() -> {
+            if (player != null) { player.release(); player = null; }
+            if (surface != null) surface.release();
+            if (decoder != null) decoder.release();
+            if (display != EGL_NO_DISPLAY) {
+                eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
+                if (pbuffer != EGL_NO_SURFACE) eglDestroySurface(display,pbuffer);
+                if (context != EGL_NO_CONTEXT) eglDestroyContext(display,context);
+                eglReleaseThread();
+                eglTerminate(display);
+            }
+            thread.quitSafely();
+        });
+    }
+}

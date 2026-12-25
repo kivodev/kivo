@@ -16,6 +16,7 @@ namespace Kivo.VR
         readonly Transform dot;
         readonly InputAction previous, next;
         bool latched, hovered, held, reportedClick;
+        float repeatAt;
         string source;
         public bool Aiming { get; private set; }
         public bool Click { get; private set; }
@@ -133,7 +134,8 @@ namespace Kivo.VR
             if (grip.WasPressedThisFrame()) app.Center();
             Vector2 v = stick.ReadValue<Vector2>();
             if (v.magnitude < .3f) latched = false;
-            if (latched || v.magnitude < .72f) return;
+            if (v.magnitude < .72f || (latched && (!app.Browsing || Time.unscaledTime<repeatAt))) return;
+            repeatAt=Time.unscaledTime+(latched?.19f:.42f);
             latched = true;
             if (Mathf.Abs(v.x) > Mathf.Abs(v.y)) app.Step(v.x > 0 ? 1 : -1);
             else app.Vertical(v.y > 0 ? 1 : -1);

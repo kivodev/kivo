@@ -43,7 +43,7 @@ namespace Kivo.VR
                 { Timeout = TimeSpan.FromSeconds(45) };
             http.DefaultRequestHeaders.Add("Kivo-App", "kivo-vr");
             http.DefaultRequestHeaders.Add("Kivo-Platform", Platform);
-            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.3");
+            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.4");
             Token = token;
         }
 
@@ -160,7 +160,7 @@ namespace Kivo.VR
                 stream = new { muxedAudio = true },
                 video = Video.Select(codec => new
                 {
-                    codec, delivery = Delivery(codec), maxWidth = 4096, maxHeight = 2160, maxBitDepth = Platform=="android" ? 8 : 10
+                    codec, delivery = Delivery(codec), maxWidth = Platform=="android" ? 1920 : 4096, maxHeight = Platform=="android" ? 1080 : 2160, maxBitDepth = Platform=="android" ? 8 : 10
                 }),
                 audio = Audio.Select(codec =>
                     new { codec, delivery = Delivery(codec), maxChannels = 2 }),

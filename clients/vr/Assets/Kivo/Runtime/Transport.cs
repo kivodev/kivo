@@ -12,8 +12,8 @@ namespace Kivo.VR
     {
         JObject movie;
         Selection selection;
-        Text status, pauseLabel, skipLabel;
-        Image progress, skipButton;
+        Text status, pauseLabel, skipLabel, elapsed, remaining;
+        Image progress, handle, skipButton;
         bool transport, finished, preview;
         long skipTo;
         float hideAt;
@@ -57,19 +57,28 @@ namespace Kivo.VR
             transport = true;
             finished = false;
             Wake();
-            panel.Box(0,554,1440,306,Ink);
-            panel.Label(Title(movie),32,565,714,67,34,bold:true);
-            status = panel.Label("",754,565,650,67,29,Muted,TextAnchor.MiddleRight);
-            panel.Area(33,637,1374,63,Tile,f=>{ player.Seek((long)(f*player.Duration)); Wake(); });
-            progress = panel.Box(33,660,1,16,Accent);
-            panel.Button("Stop",32,734,150,ExitMovie);
-            panel.Button("-10 s",198,734,147,()=>Step(-1));
-            pauseLabel = panel.Button("Pause",361,734,162,TogglePlay,true);
-            panel.Button("+10 s",539,734,147,()=>Step(1));
-            panel.Button("Tracks",702,734,210,()=>Push(Tracks));
-            panel.Button("Chapters",928,734,223,()=>Push(Chapters));
-            panel.Button("Room",1167,734,236,()=>Push(Settings));
-            skipLabel = panel.Button("",1090,454,312,()=>{ player.Seek(skipTo); Wake(); },true);
+            panel.Box(34,506,1372,342,Hex(0x0b1020));
+            panel.Label(Title(movie),72,516,902,70,37,bold:true);
+            status=panel.Label("",980,516,386,70,26,Muted,TextAnchor.MiddleRight);
+            elapsed=panel.Label("",72,588,148,70,27,null,TextAnchor.MiddleLeft,true);
+            remaining=panel.Label("",1218,588,148,70,27,Muted,TextAnchor.MiddleRight);
+            panel.Area(220,587,998,72,Hex(0x11172a),f=>
+            {
+                if (player.Duration>0) player.Seek((long)(f*player.Duration));
+                Wake();
+            });
+            panel.Box(220,618,998,10,Hex(0x474e68));
+            progress=panel.Box(220,618,1,10,Accent);
+            handle=panel.Box(207,610,26,26,Color.white);
+            panel.Button("Stop",70,703,145,ExitMovie,false,92);
+            panel.Button("Room",229,703,164,()=>Push(Settings),false,92);
+            panel.Button("−10 s",442,703,146,()=>Step(-1),false,92);
+            pauseLabel=panel.Button("Pause",602,683,236,TogglePlay,true,130);
+            pauseLabel.resizeTextMaxSize=40;
+            panel.Button("+10 s",852,703,146,()=>Step(1),false,92);
+            panel.Button("Tracks",1046,703,151,()=>Push(Tracks),false,92);
+            panel.Button("Chapters",1211,703,162,()=>Push(Chapters),false,92);
+            skipLabel = panel.Button("",1056,407,312,()=>{ player.Seek(skipTo); Wake(); },true);
             skipButton = panel.Root.GetChild(panel.Root.childCount-2).GetComponent<Image>();
         }
 
@@ -107,8 +116,12 @@ namespace Kivo.VR
             if (Time.unscaledTime>hideAt) panel.Visible=false;
             if (!panel.Visible) return;
             pauseLabel.text = player.Paused?"Play":"Pause";
-            status.text = player.Loading ? "Loading…" : $"{Clock(player.Position)}   /   {Clock(player.Duration)}      Volume {volume}%";
-            progress.rectTransform.sizeDelta = new Vector2(1374f*player.Position/Math.Max(1,player.Duration),16);
+            status.text=player.Loading ? "Buffering…" : $"Volume  {volume}%";
+            elapsed.text=Clock(player.Position);
+            remaining.text="−"+Clock(Math.Max(0,player.Duration-player.Position));
+            float fill=998f*Mathf.Clamp01((float)player.Position/Math.Max(1,player.Duration));
+            progress.rectTransform.sizeDelta=new Vector2(fill,10);
+            handle.rectTransform.anchoredPosition=new Vector2(207+fill,-610);
         }
 
         void ExitMovie()
