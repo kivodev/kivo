@@ -1,0 +1,278 @@
+import "pkg:/source/generated/types.bs"
+import "pkg:/source/shared/session.bs"
+import "pkg:/source/shared/ui.bs"
+
+' Works as ContentNodes for the RowLists' cards (components/PosterItem).
+namespace KivoContent
+
+    ' The work kinds the TV shows: no books, which aren't on the TV.
+    function tvKinds() as object
+        return ["movie", "series", "episode", "season", "video", "extra"]
+    end function
+
+    function isTvKind(kind as string) as boolean
+        for each tv in KivoContent.tvKinds()
+            if tv = kind then return true
+        end for
+        return false
+    end function
+
+    ' [works] without the kinds the TV doesn't show.
+    function tvWorks(works as dynamic) as object
+        out = []
+        if works = invalid then return out
+        for each work in works
+            if KivoContent.isTvKind(work.kind) then out.Push(work)
+        end for
+        return out
+    end function
+
+    ' The libraries the TV shows: every kind but audiobooks.
+    function tvLibraries(libraries as object) as object
+        out = []
+        for each library in libraries
+            if library.kind <> KivoApi.LibraryKind.audiobooks then out.Push(library)
+        end for
+        return out
+    end function
+
+    ' A row of cards: [works] (WorkSummary list) under [title], drawn as
+    ' posters, or as landscape stills when [landscape].
+    function row(title as string, works as KivoApi.WorkSummary[], landscape as boolean, showYear = false as boolean) as object
+        node = CreateObject("roSGNode", "ContentNode")
+        node.title = title
+        node.AddFields({ landscape: landscape })
+        for each work in works
+            card = KivoContent.fill(KivoContent.blank(), work, landscape)
+            if showYear and work.year <> invalid and (work.kind = KivoApi.WorkKind.movie or work.kind = KivoApi.WorkKind.series) then card.caption = work.year.ToStr()
+            node.AppendChild(card)
+        end for
+        return node
+    end function
+
+    ' Puts [work] on the card [node], for a grid that
+    ' lists blank cards first and fills them a page at a time.
+    function fill(node as object, work as KivoApi.WorkSummary, landscape as boolean) as object
+        node.workId = work.id
+        node.kind = work.kind
+        node.played = work.userState <> invalid and work.userState.played = true
+        node.title = KivoContent.cardTitle(work)
+        size = KivoContent.cardSize(landscape)
+        image = work.images.poster
+        if landscape
+            image = work.images.still
+            if image = invalid then image = work.images.backdrop
+        end if
+        node.imageUri = Kivo.imageUrl(image, size[0])
+        node.caption = KivoContent.caption(work)
+        node.progress = 0
+        if work.userState <> invalid and work.userState.positionMs <> invalid and work.durationMs <> invalid and work.durationMs > 0
+            node.progress = work.userState.positionMs / work.durationMs
+            if node.progress > 1 then node.progress = 1
+        end if
+        ' The badges: an episode's code, an unplayed count or a played
+        ' check, and at most one status.
+        node.code = ""
+        if work.episode <> invalid then node.code = KivoUi.episodeCode(work.episode)
+        node.unplayed = 0
+        if work.series <> invalid and work.series.unplayedCount <> invalid then node.unplayed = work.series.unplayedCount
+        if work.season <> invalid and work.season.unplayedCount <> invalid then node.unplayed = work.season.unplayedCount
+        node.status = ""
+        if work.matchState = "identifying" then node.status = "IDENTIFYING"
+        if work.matchState = "unmatched" then node.status = "UNMATCHED"
+        node.available = work.available <> false
+        node.episodeSeriesId = ""
+        if work.episode <> invalid and work.episode.seriesId <> invalid then node.episodeSeriesId = work.episode.seriesId
+        node.libraryId = ""
+        if work.libraryId <> invalid then node.libraryId = work.libraryId
+        node.positionMs = -1
+        if work.userState <> invalid and work.userState.positionMs <> invalid then node.positionMs = work.userState.positionMs
+        return node
+    end function
+
+    ' A card's title: an episode, or a season bundled in Recently Added,
+    ' goes by its series; a movie with its edition, "Blade Runner · Final Cut".
+    function cardTitle(work as KivoApi.WorkSummary) as string
+        if work.kind = KivoApi.WorkKind.episode and work.episode <> invalid and work.episode.seriesTitle <> invalid then return work.episode.seriesTitle
+        if work.kind = KivoApi.WorkKind.season and work.series <> invalid and work.series.recentlyAddedCount <> invalid and work.season <> invalid and work.season.seriesTitle <> invalid then return work.season.seriesTitle
+        if work.movie <> invalid and work.movie.edition <> invalid and work.movie.edition <> "" then return work.title + " · " + work.movie.edition
+        return work.title
+    end function
+
+    ' A card with nothing on it yet: what it opens (a work, a person or a
+    ' collection), its artwork, caption and progress, and whether it's played.
+    function blank() as object
+        node = CreateObject("roSGNode", "ContentNode")
+        node.AddFields({ workId: "", personId: "", collectionId: "", listId: "", kind: "", imageUri: "", caption: "", progress: 0.0, played: false, code: "", unplayed: 0, status: "", available: true, episodeSeriesId: "", libraryId: "", positionMs: -1, dashed: false })
+        return node
+    end function
+
+    ' A row of people, each with their photo and [credit.caption]
+    ' under their name: an actor's character, or "Actor · 23 titles".
+    function people(title as string, credits as object) as object
+        node = CreateObject("roSGNode", "ContentNode")
+        node.title = title
+        for each credit in credits
+            node.AppendChild(KivoContent.blank())
+            card = node.GetChild(node.GetChildCount() - 1)
+            card.personId = credit.personId
+            card.title = credit.name
+            card.imageUri = Kivo.imageUrl(credit.photo, 240)
+            if credit.caption <> invalid then card.caption = credit.caption
+        end for
+        return node
+    end function
+
+    ' A credit's role as people read it: Actor, Director, Writer.
+    function roleLabel(role as dynamic) as string
+        labels = { actor: "Actor", director: "Director", writer: "Writer", author: "Author", narrator: "Narrator" }
+        if role <> invalid and labels[role] <> invalid then return labels[role]
+        if role = invalid then return ""
+        return role
+    end function
+
+    ' A row's last card, which opens the rest: "See all" on its face.
+    function seeAll(listId as string) as object
+        node = KivoContent.blank()
+        node.listId = listId
+        node.title = "See all"
+        node.dashed = true
+        return node
+    end function
+
+    ' A scan can move a result onto the next page. Count all returned
+    ' rows for the offset, but keep just the first card for each ID.
+    sub appendSearchPage(shelf as object, page as object)
+        shelf.nextOffset = shelf.nextOffset + page.GetChildCount()
+        seen = {}
+        seen.SetModeCaseSensitive()
+        for each card in shelf.GetChildren(-1, 0)
+            seen[card.workId + card.personId + card.collectionId] = true
+        end for
+        for each card in page.GetChildren(-1, 0)
+            id = card.workId + card.personId + card.collectionId
+            if seen[id] = invalid then shelf.AppendChild(card.Clone(true))
+            seen[id] = true
+        end for
+    end sub
+
+    ' A row of collections (CollectionSummary), each by its poster and name,
+    ' with how many works it has under it.
+    function collections(title as string, items as object) as object
+        node = CreateObject("roSGNode", "ContentNode")
+        node.title = title
+        for each item in items
+            node.AppendChild(KivoContent.collection(KivoContent.blank(), item))
+        end for
+        return node
+    end function
+
+    function collection(card as object, item as object) as object
+        card.collectionId = item.id
+        card.title = item.name
+        if item.images <> invalid then card.imageUri = Kivo.imageUrl(item.images.poster, 240)
+        card.caption = KivoContent.collectionCount(item.workCount, item.source)
+        return card
+    end function
+
+    ' How many works a collection has: a movie collection counts its
+    ' movies; a videos library's folder, what it holds.
+    function collectionCount(count as dynamic, source as dynamic) as string
+        if count = invalid then return ""
+        if source = "provider" then return KivoUi.plural(count, "movie", "movies")
+        return KivoUi.plural(count, "item", "items")
+    end function
+
+    ' Progress appears on the artwork. Reserve the caption for episode context.
+    function caption(work as KivoApi.WorkSummary) as string
+        added = invalid
+        if work.series <> invalid then added = work.series.recentlyAddedCount
+        if work.kind = KivoApi.WorkKind.series
+            if added <> invalid then return KivoUi.plural(added, "episode", "episodes")
+            return ""
+        end if
+        if work.kind = KivoApi.WorkKind.season
+            if added <> invalid then return work.title + " · " + KivoUi.plural(added, "episode", "episodes")
+            if work.season <> invalid and work.season.episodeCount <> invalid then return KivoUi.plural(work.season.episodeCount, "episode", "episodes")
+            return ""
+        end if
+        if work.kind = KivoApi.WorkKind.episode then return work.title
+        return ""
+    end function
+
+    ' A refresh can insert a shelf or reorder Continue Watching. Follow the same card.
+    function focusedPosition(rows as object, root as object) as dynamic
+        at = rows.rowItemFocused
+        if rows.content = invalid or at = invalid or at.Count() <> 2 or at[0] < 0 or at[1] < 0 then return invalid
+        old = rows.content.GetChild(at[0])
+        if old = invalid then return invalid
+        card = old.GetChild(at[1])
+        if card = invalid then return invalid
+        for i = 0 to root.GetChildCount() - 1
+            shelf = root.GetChild(i)
+            if shelf.title = old.title and (shelf.title <> "" or i = at[0])
+                for j = 0 to shelf.GetChildCount() - 1
+                    item = shelf.GetChild(j)
+                    if item.workId = card.workId and item.personId = card.personId and item.collectionId = card.collectionId and item.listId = card.listId then return [i, j]
+                end for
+            end if
+        end for
+        if at[0] < root.GetChildCount() and at[1] < root.GetChild(at[0]).GetChildCount() then return at
+        return invalid
+    end function
+
+    function playable(card as object) as boolean
+        if card = invalid or card.workId = "" or not card.available then return false
+        return card.kind = KivoApi.WorkKind.movie or card.kind = KivoApi.WorkKind.episode or card.kind = KivoApi.WorkKind.video or card.kind = KivoApi.WorkKind.extra
+    end function
+
+    function playFocused(screen as object, rows as object) as boolean
+        if not rows.IsInFocusChain() or rows.content = invalid then return false
+        at = rows.rowItemFocused
+        if at = invalid or at.Count() <> 2 or at[0] < 0 or at[1] < 0 then return false
+        shelf = rows.content.GetChild(at[0])
+        if shelf = invalid then return false
+        card = shelf.GetChild(at[1])
+        if not KivoContent.playable(card) then return false
+        screen.navigate = { screen: "PlayerScreen", params: { id: card.workId } }
+        return true
+    end function
+
+    function target(card as object) as object
+        if card.personId <> "" then return { screen: "RowsScreen", params: { kind: "person", id: card.personId } }
+        if card.collectionId <> "" then return { screen: "RowsScreen", params: { kind: "collection", id: card.collectionId } }
+        if card.listId <> "" then return { screen: "RowsScreen", params: { kind: "list", id: card.listId } }
+        return { screen: "DetailScreen", params: { id: card.workId } }
+    end function
+
+    ' Keep the artwork aligned and reserve a second line only when the shelf uses it.
+    sub showRows(rows as object, root as object, position = invalid as dynamic)
+        sizes = []
+        heights = []
+        for i = 0 to root.GetChildCount() - 1
+            shelf = root.GetChild(i)
+            size = KivoContent.cardSize(shelf.HasField("landscape") and shelf.landscape = true)
+            height = size[1] + 46
+            for j = 0 to shelf.GetChildCount() - 1
+                if shelf.GetChild(j).caption <> ""
+                    height += 34
+                    exit for
+                end if
+            end for
+            sizes.Push([size[0], height])
+            heights.Push(height + 60)
+        end for
+        rows.rowItemSize = sizes
+        rows.rowHeights = heights
+        rows.content = root
+        rows.visible = true
+        if position <> invalid then rows.jumpToRowItem = position
+    end sub
+
+    ' A card's artwork's width and height: six posters across a row, or three stills.
+    function cardSize(landscape as boolean) as object
+        if landscape then return [536, 302]
+        return [240, 360]
+    end function
+
+end namespace

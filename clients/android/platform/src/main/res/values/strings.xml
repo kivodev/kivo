@@ -14,6 +14,7 @@
     <string name="app_too_old_sentence">%1$s needs Kivo %2$s or newer. You have %3$s.</string>
     <!-- Client platform names shown when linking devices or listing sessions. -->
     <string name="platform_android_tv">Android TV</string>
+    <string name="platform_roku" translatable="false">Roku</string>
     <string name="platform_apple_tv">Apple TV</string>
     <string name="platform_iphone">iPhone</string>
     <string name="platform_ipad">iPad</string>

@@ -1,0 +1,79 @@
+namespace tests
+    @suite("Roku navigation")
+    class NavigationTests extends rooibos.BaseTestSuite
+        @describe("card captions")
+        @it("keeps progress on the artwork and adds the release year in search")
+        sub _()
+            movie = { id: "film", kind: "movie", title: "Film", year: 1988, images: {}, durationMs: 1000, userState: { positionMs: 250 } }
+            home = KivoContent.row("Continue Watching", [movie], true).GetChild(0)
+            m.assertEqual(home.caption, "")
+            m.assertEqual(home.progress, 0.25)
+            result = KivoContent.row("Movies", [movie], false, true).GetChild(0)
+            m.assertEqual(result.caption, "1988")
+            m.assertEqual(result.progress, 0.25)
+        end sub
+
+        @describe("search paging")
+        @it("counts overlapping results without repeating cards")
+        sub _()
+            actor = { personId: "a", name: "A" }
+            shelf = KivoContent.people("People", [actor])
+            shelf.AddFields({ nextOffset: 1 })
+            page = KivoContent.people("People", [actor, { personId: "b", name: "B" }])
+            KivoContent.appendSearchPage(shelf, page)
+            m.assertEqual(shelf.nextOffset, 3)
+            m.assertEqual(shelf.GetChildCount(), 2)
+            m.assertEqual(shelf.GetChild(1).personId, "b")
+        end sub
+
+        @describe("card destinations")
+        @it("OK opens the work, person, collection or full list represented by a card")
+        sub _()
+            card = KivoContent.blank()
+            card.workId = "film"
+            m.assertEqual(KivoContent.target(card), { screen: "DetailScreen", params: { id: "film" } })
+            card = KivoContent.blank()
+            card.personId = "actor"
+            m.assertEqual(KivoContent.target(card), { screen: "RowsScreen", params: { kind: "person", id: "actor" } })
+            card = KivoContent.blank()
+            card.collectionId = "set"
+            m.assertEqual(KivoContent.target(card), { screen: "RowsScreen", params: { kind: "collection", id: "set" } })
+            m.assertEqual(KivoContent.target(KivoContent.seeAll("all")), { screen: "RowsScreen", params: { kind: "list", id: "all" } })
+        end sub
+
+        @it("Play skips unavailable media, series and navigation tiles")
+        sub _()
+            card = KivoContent.blank()
+            card.workId = "film"
+            card.kind = "movie"
+            m.assertTrue(KivoContent.playable(card))
+            card.available = false
+            m.assertFalse(KivoContent.playable(card))
+            card.available = true
+            card.kind = "series"
+            m.assertFalse(KivoContent.playable(card))
+            m.assertFalse(KivoContent.playable(KivoContent.seeAll("all")))
+        end sub
+
+        @it("a late Watchlist keeps focus on the watched command")
+        sub _()
+            list = CreateObject("roSGNode", "LabelList")
+            list.itemSize = [600, 72]
+            list.numRows = 5
+            watched = { id: "watched", label: "Mark as watched" }
+            KivoUi.actions(list, [watched])
+            KivoUi.actions(list, [{ id: "watchlist", label: "Watchlist" }, watched])
+            m.assertEqual(list.itemFocused, 1)
+            KivoUi.actions(list, [{ id: "play", label: "Resume" }])
+            m.assertEqual(list.itemFocused, 0)
+        end sub
+
+        @it("the grid reads absent settings and tracks are scoped to one version")
+        sub _()
+            m.assertInvalid(Kivo.savedGrid("preview-missing-grid"))
+            edition = { tracks: [{ id: "en", type: "subtitle", name: "English" }] }
+            m.assertEqual(KivoTracks.name(edition, "en"), "English")
+            m.assertEqual(KivoTracks.tracksOf(edition, "subtitle").Count(), 1)
+        end sub
+    end class
+end namespace

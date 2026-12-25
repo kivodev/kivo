@@ -99,6 +99,7 @@ enum Platform {
         case .ipad: String(localized: "iPad")
         case .androidPhone: String(localized: "Android phone")
         case .browser: String(localized: "Browser")
+        case .roku: "Roku"
         case .cast, .tizen, .webos, .unknown, nil: nil
         }
     }

@@ -11,6 +11,7 @@ export function usePlatformName(): (platform: string | undefined) => string | un
   const names: Record<string, string> = {
     androidTv: t`Android TV`,
     appleTv: t`Apple TV`,
+    roku: "Roku",
     iPhone: t`iPhone`,
     iPad: t`iPad`,
     androidPhone: t`Android phone`,

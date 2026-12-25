@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="SettingsScreen" extends="KivoScreen">
+  <children>
+    <Rectangle id="sidebar" width="556" height="1080" />
+    <Label id="heading" translation="[96, 64]" text="Settings" />
+    <LabelList id="sections" translation="[96, 176]" itemSize="[384, 78]" numRows="8" vertFocusAnimationStyle="floatingFocus" />
+    <Label id="paneTitle" translation="[652, 64]" width="1080" />
+    <LabelList id="list" translation="[652, 176]" itemSize="[1120, 72]" numRows="10" vertFocusAnimationStyle="floatingFocus" />
+    <Label id="status" translation="[652, 920]" width="1120" wrap="true" maxLines="2" />
+    <MenuPanel id="menu" visible="false" />
+  </children>
+</component>

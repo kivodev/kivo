@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="StateView" extends="Group">
+  <interface>
+    <field id="title" type="string" onChange="onText" />
+    <field id="sentence" type="string" onChange="onText" />
+    <field id="buttons" type="array" onChange="onButtons" />
+    <field id="countdown" type="integer" onChange="onCountdown" />
+    <field id="textWidth" type="integer" value="1500" onChange="onWidth" />
+    <field id="action" type="string" alwaysNotify="true" />
+    <function name="focus" />
+  </interface>
+  <children>
+    <Label id="heading" width="1500" wrap="true" maxLines="2" />
+    <Label id="line" translation="[0, 96]" width="1500" wrap="true" maxLines="3" />
+    <LabelList id="actions" translation="[0, 236]" itemSize="[600, 72]" numRows="3" vertFocusAnimationStyle="floatingFocus" />
+    <Timer id="tick" duration="1" repeat="true" />
+  </children>
+</component>

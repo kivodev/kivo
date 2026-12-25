@@ -1,0 +1,23 @@
+import "pkg:/components/screens/SearchScreen.bs"
+
+namespace tests
+    @suite("Search remote")
+    @sgnode("SearchScreen")
+    class SearchTests extends rooibos.BaseTestSuite
+        @describe("See all")
+        @it("Back cancels a pending page before leaving search")
+        sub _()
+            screen = {
+                onKeyEvent: onKeyEvent,
+                generation: 1,
+                menu: { visible: false },
+                problem: { text: "" },
+                task: { generation: 1, query: { kind: "movie" } }
+            }
+            m.assertTrue(screen.onKeyEvent("back", true))
+            m.assertInvalid(screen.task)
+            m.assertEqual(screen.generation, 2)
+            m.assertFalse(screen.onKeyEvent("back", true))
+        end sub
+    end class
+end namespace

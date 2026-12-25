@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="WorkMenu" extends="Group">
+  <interface>
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+    <field id="changed" type="boolean" alwaysNotify="true" />
+    <field id="problem" type="string" alwaysNotify="true" />
+    <field id="closed" type="boolean" alwaysNotify="true" />
+    <function name="open" />
+    <function name="focus" />
+  </interface>
+  <children>
+    <MenuPanel id="panel" visible="false" />
+  </children>
+</component>

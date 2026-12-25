@@ -24,6 +24,7 @@ fun languageName(tag: String, locale: Locale): String =
 fun ClientPlatform?.label(resources: Resources): String? = when (this) {
     ClientPlatform.AndroidTv -> resources.getString(R.string.platform_android_tv)
     ClientPlatform.AppleTv -> resources.getString(R.string.platform_apple_tv)
+    ClientPlatform.Roku -> resources.getString(R.string.platform_roku)
     ClientPlatform.IPhone -> resources.getString(R.string.platform_iphone)
     ClientPlatform.IPad -> resources.getString(R.string.platform_ipad)
     ClientPlatform.AndroidPhone -> resources.getString(R.string.platform_android_phone)

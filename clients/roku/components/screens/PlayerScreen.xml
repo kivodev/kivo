@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PlayerScreen" extends="KivoScreen">
+  <children>
+    <Video id="video" width="1920" height="1080" enableUI="true" notificationInterval="1" />
+    <Rectangle id="infoGround" translation="[64, 48]" width="820" height="200" visible="false" />
+    <Label id="info" translation="[96, 72]" width="760" wrap="true" visible="false" />
+    <Label id="status" translation="[160, 480]" width="1600" wrap="true" horizAlign="center" />
+    <LabelList id="skip" translation="[1392, 760]" itemSize="[400, 76]" numRows="1"
+      vertFocusAnimationStyle="floatingFocus" visible="false" />
+    <Group id="upNext" translation="[1056, 430]" visible="false">
+      <Rectangle id="upNextGround" width="768" height="416" />
+      <Poster id="upNextStill" translation="[40, 36]" width="256" height="144" loadDisplayMode="scaleToZoom" />
+      <Label id="upNextHeading" translation="[328, 32]" width="400" />
+      <Label id="upNextTitle" translation="[328, 72]" width="400" wrap="true" maxLines="2" />
+      <Label id="upNextCountdown" translation="[328, 158]" width="400" />
+      <LabelList id="upNextButtons" translation="[48, 224]" itemSize="[672, 72]" itemSpacing="[0, 8]"
+        numRows="2" vertFocusAnimationStyle="floatingFocus" />
+    </Group>
+    <Rectangle id="failureGround" width="1920" height="1080" visible="false" />
+    <StateView id="failure" translation="[360, 264]" textWidth="1200" visible="false" />
+    <MenuPanel id="menu" visible="false" />
+    <Timer id="heartbeat" duration="10" repeat="true" />
+    <Timer id="second" duration="1" repeat="true" />
+    <Timer id="reconnect" duration="3" />
+  </children>
+</component>

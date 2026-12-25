@@ -1,0 +1,80 @@
+import "pkg:/source/generated/tokens.bs"
+import "pkg:/source/shared/session.bs"
+import "pkg:/source/shared/ui.bs"
+
+sub init()
+    m.tried = false
+    m.keyboard = m.top.FindNode("keyboard")
+    m.connect = m.top.FindNode("connect")
+    m.status = m.top.FindNode("status")
+    KivoUi.style(m.top.FindNode("title"), KivoTokens.TextSize.title, KivoTokens.Color.text)
+    KivoUi.style(m.top.FindNode("hint"), KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
+    KivoUi.style(m.status, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
+    m.keyboard.text = m.global.server
+    KivoUi.styleList(m.connect)
+    KivoUi.actions(m.connect, [{ id: "connect", label: "Connect" }])
+    m.connect.ObserveField("itemSelected", "onConnect")
+end sub
+
+sub focus()
+    if m.top.params.reconnect = true and not m.tried
+        m.tried = true
+        m.top.FindNode("form").visible = false
+        m.top.SetFocus(true)
+        onConnect()
+        return
+    end if
+    m.keyboard.SetFocus(true)
+end sub
+
+sub onConnect()
+    if m.probe <> invalid then return
+    address = m.keyboard.text.Trim()
+    if address = ""
+        m.status.text = "Enter a server address first."
+        m.keyboard.SetFocus(true)
+        return
+    end if
+    m.status.color = KivoTokens.Color.textMuted
+    m.status.text = "Connecting…"
+    m.probe = CreateObject("roSGNode", "ProbeTask")
+    m.probe.address = address
+    m.probe.ObserveField("result", "onFound")
+    m.probe.control = "RUN"
+end sub
+
+sub onFound(event as object)
+    found = event.GetData()
+    m.probe = invalid
+    problem = "No server found at that address."
+    if found.error = invalid then problem = Kivo.updateMessage(found.server, CreateObject("roAppInfo").GetVersion())
+    if problem <> ""
+        m.top.FindNode("form").visible = true
+        m.status.color = KivoTokens.Color.danger
+        m.status.text = problem
+        m.connect.SetFocus(true)
+        return
+    end if
+    if m.global.server <> found.url or m.global.serverId <> found.server.id then Kivo.saveServer(found.url, found.server.id)
+    if m.global.serverId <> found.server.id then m.global.token = ""
+    m.global.server = found.url
+    m.global.serverId = found.server.id
+    if m.global.token = ""
+        m.top.navigate = { screen: "LinkScreen", replace: true }
+    else
+        m.top.navigate = { screen: "HomeScreen", replace: true }
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "down" and m.keyboard.IsInFocusChain()
+        m.connect.SetFocus(true)
+        return true
+    end if
+    if key = "up" and m.connect.HasFocus()
+        m.keyboard.SetFocus(true)
+        return true
+    end if
+    return false
+end function
