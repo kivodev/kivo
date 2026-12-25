@@ -106,7 +106,7 @@ namespace Kivo.VR
                 int start=shelf.First*Columns;
                 int end=Math.Min(shelf.Total,start+Visible);
                 counter.text=shelf.Total==0?"":$"{start+1} – {end}   /   {shelf.Total:N0}";
-                hint.text=shelf.Total==0 ? "No videos here" : shelf.LastRow>0 ? "Scroll with either stick    ·    Point at the bar to jump" : "";
+                hint.text=temporaryLogin ? "Secure storage unavailable. This sign-in lasts until you quit." : shelf.Total==0 ? "No videos here" : shelf.LastRow>0 ? "Scroll with either stick    ·    Point at the bar to jump" : "";
                 bool scrollable=shelf.LastRow>0;
                 rail.enabled=thumb.enabled=scrollable;
                 float length=Mathf.Max(44,619f*Visible/Math.Max(Visible,shelf.Total));
@@ -152,7 +152,7 @@ namespace Kivo.VR
                     shelf.First=Math.Min(shelf.LastRow,shelf.First);
                     Paint();
                 }
-                catch (UnauthorizedAccessException) { if (!cancel.IsCancellationRequested) Login(); }
+                catch (UnauthorizedAccessException) { if (!cancel.IsCancellationRequested) ForgetSession(); }
                 catch { if (!cancel.IsCancellationRequested) Message("Couldn’t load this library.",()=>ShowGrid(shelf)); }
                 finally { loading.Remove(offset); }
             }

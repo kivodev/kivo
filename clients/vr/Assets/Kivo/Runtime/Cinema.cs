@@ -74,7 +74,7 @@ namespace Kivo.VR
             room = new Rooms(world,scene);
             room.Sit(SeatIndex);
             if (Keyboard.current != null) Keyboard.current.onTextInput += Type;
-            Login();
+            StartSession();
         }
 
         public void Center()
@@ -282,6 +282,7 @@ namespace Kivo.VR
             server = api.Server;
             PlayerPrefs.SetString("server",server);
             PlayerPrefs.Save();
+            RememberSession();
             Home();
         }
 
@@ -364,11 +365,13 @@ namespace Kivo.VR
             panel.Label("Signing out…",70,330,1100,120);
             try { await api.Send("DELETE","sessions/current"); }
             catch (UnauthorizedAccessException) { }
-            catch { Message("Couldn’t revoke this session. Try again.",Logout); return; }
-            api.Dispose();
-            api = null;
-            username = query = "";
-            Login();
+            catch
+            {
+                Message("Couldn’t reach Kivo to revoke this session.",Logout);
+                panel.Button("Sign out on headset only",735,454,557,ForgetSession);
+                return;
+            }
+            ForgetSession();
         }
 
         void Message(string message, Action retry)

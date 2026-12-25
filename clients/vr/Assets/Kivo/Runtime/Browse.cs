@@ -29,8 +29,13 @@ namespace Kivo.VR
                 panel.Box(0,0,Width,Height,Ink);
                 render(data);
             }
-            catch (UnauthorizedAccessException) { if (!cancel.IsCancellationRequested) Login(); }
-            catch { if (!cancel.IsCancellationRequested) Message("Couldn’t load this page.",reload); }
+            catch (UnauthorizedAccessException) { if (!cancel.IsCancellationRequested) ForgetSession(); }
+            catch
+            {
+                if (cancel.IsCancellationRequested) return;
+                Message("Couldn’t load this page.",reload);
+                if (history.Count==0) panel.Button("Sign out",385,454,250,Logout);
+            }
         }
 
         void Home()
