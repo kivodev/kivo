@@ -19,6 +19,7 @@ namespace Kivo.VR
         Transform world;
         Panel panel;
         Hand left, right;
+        Transform headPointer;
         Rooms room;
         KivoApi api;
         Playback player;
@@ -44,7 +45,7 @@ namespace Kivo.VR
             head.tag = "MainCamera";
             head.nearClipPlane = .03f;
             head.farClipPlane = 180;
-            head.fieldOfView = 72;
+            if (!XRSettings.enabled) head.fieldOfView = 72;
             head.clearFlags = CameraClearFlags.SolidColor;
             head.backgroundColor = Hex(0x040510);
             if (XRSettings.enabled)
@@ -59,6 +60,10 @@ namespace Kivo.VR
             var pointer = new Material(Resources.Load<Shader>("Lamp")) { color = Accent };
             left = new Hand(true,pointer);
             right = new Hand(false,pointer);
+            headPointer = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+            Destroy(headPointer.GetComponent<Collider>());
+            headPointer.GetComponent<Renderer>().sharedMaterial = pointer;
+            headPointer.gameObject.SetActive(false);
             server = PlayerPrefs.GetString("server","https://");
             volume = PlayerPrefs.GetInt("volume",75);
             scene = PlayerPrefs.GetInt("scene",0);
@@ -95,6 +100,7 @@ namespace Kivo.VR
             panel.BeginFrame();
             left.Tick(this,panel);
             right.Tick(this,panel);
+            HeadPointer();
             var kb = Keyboard.current;
             if (kb != null)
             {
@@ -123,6 +129,27 @@ namespace Kivo.VR
             }
             bool click = mouse.leftButton.wasPressedThisFrame;
             if (!panel.Point(head.ScreenPointToRay(mouse.position.ReadValue()),click,out _) && click) TogglePanel();
+        }
+
+        void HeadPointer()
+        {
+            bool fallback = XRSettings.enabled && !left.Aiming && !right.Aiming;
+            var pad = fallback ? Gamepad.current : null;
+            bool primary = left.Primary || right.Primary || pad?.buttonSouth.wasPressedThisFrame == true;
+            bool select = fallback && (left.Click || right.Click ||
+                pad?.leftTrigger.wasPressedThisFrame == true || pad?.rightTrigger.wasPressedThisFrame == true);
+            headPointer.gameObject.SetActive(fallback && panel.Visible);
+            if (pad?.buttonEast.wasPressedThisFrame == true) { Back(); return; }
+            if (fallback && panel.Visible)
+            {
+                var look = new Ray(head.transform.position,head.transform.forward);
+                bool hit = panel.Point(look,select || primary,out var end);
+                headPointer.position = end;
+                headPointer.localScale = Vector3.one * (hit ? .024f : .012f);
+                if (hit) return;
+            }
+            if (select) TogglePanel();
+            else if (primary) TogglePlay();
         }
 
         void OnApplicationFocus(bool focus) { if (!focus && XRSettings.enabled) player?.Pause(true); }
@@ -216,7 +243,7 @@ namespace Kivo.VR
             panel.Label("Approve the code from a phone or computer signed in to Kivo.",330,490,1030,72,30,Muted);
             panel.Button("Explore rooms",330,630,505,()=>Push(Settings));
             panel.Button("Quit",855,630,505,()=>Application.Quit());
-            panel.Label("Trigger to select    /    Grip to center    /    B to go back",76,753,1300,60,30,Muted);
+            panel.Label("Aim or look at a button    /    Trigger to select    /    B to go back",76,753,1300,60,30,Muted);
         }
 
         void StartLogin(Action screen)

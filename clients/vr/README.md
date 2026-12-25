@@ -34,6 +34,8 @@ Valve documents [Unity settings](https://partner.steamgames.com/doc/steamhardwar
 | Change volume during playback | Stick up or down | Room menu |
 | Look around | Turn head | Right drag |
 
+In Kivo the controller rays appear when a menu is visible. Grip recenters the view. If neither hand has a usable pose, a head-directed dot appears. Look at a button and press a trigger or A. The hand pointers return automatically when tracking resumes.
+
 Select the timeline to seek directly. The room panel controls screen size, elevation, light and volume. **Seat** opens a map oriented toward the screen. Pick a position to fade to that seat. The player keeps running, and the app remembers one seat per room. Grip recenters from the current seat. Select **Stop** to return to details. No navigation requires physical locomotion.
 
 ## Build

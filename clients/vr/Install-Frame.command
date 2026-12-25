@@ -11,7 +11,7 @@ fail() {
     exit 1
 }
 [[ -x "$adb" ]] || fail "Android SDK platform-tools are missing."
-apk=KivoVR-0.1.2.apk
+apk=KivoVR-0.1.3.apk
 [[ -f "$apk" ]] || apk=KivoVR.apk
 [[ -f "$apk" ]] || fail "Keep the installer and the Kivo VR APK together."
 if [[ -f Frame.sha256 ]]; then
