@@ -25,10 +25,10 @@ namespace Kivo.VR
             return t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
         }
 
-        static IDecoder CreateDecoder()
+        static IDecoder CreateDecoder(bool withoutAudio)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            return new AndroidDecoder();
+            return new AndroidDecoder(withoutAudio);
 #else
             return new MpvDecoder();
 #endif
@@ -85,6 +85,21 @@ namespace Kivo.VR
         void UpdateTransport()
         {
             if (!transport || player==null || finished) return;
+            if (player.AudioBlocked)
+            {
+                finished=true;
+                panel.Visible=true;
+                panel.Clear();
+                panel.Box(0,245,1440,374,Ink);
+                panel.Label("Headset audio stopped responding",52,266,1330,74,43,bold:true);
+                panel.Label("Try audio again or keep watching without sound. Restart Lepton if it persists.",
+                    52,348,1330,86,30,Muted);
+                void Resume(bool muted) { player.RestartAudio(muted); Transport(); }
+                panel.Button("Stop",52,468,222,ExitMovie);
+                panel.Button("Retry audio",302,468,373,()=>Resume(false),true);
+                panel.Button("Watch muted",703,468,412,()=>Resume(true));
+                return;
+            }
             if (player.Error!=null || player.Ended)
             {
                 finished=true;
@@ -116,7 +131,8 @@ namespace Kivo.VR
             if (Time.unscaledTime>hideAt) panel.Visible=false;
             if (!panel.Visible) return;
             pauseLabel.text = player.Paused?"Play":"Pause";
-            status.text=player.Loading ? "Buffering…" : $"Volume  {volume}%";
+            status.text=player.Paused ? "Paused" : player.RetryingAudio ? "Restarting audio…" :
+                player.Loading ? "Buffering…" : player.WithoutAudio ? "Muted  ·  Tracks" : $"Volume  {volume}%";
             elapsed.text=Clock(player.Position);
             remaining.text="−"+Clock(Math.Max(0,player.Duration-player.Position));
             float fill=998f*Mathf.Clamp01((float)player.Position/Math.Max(1,player.Duration));
@@ -134,6 +150,8 @@ namespace Kivo.VR
         void Tracks()
         {
             var options=new List<(string,Action)>();
+            if (player.WithoutAudio)
+                options.Add(("Retry headset audio",()=>{ player.RestartAudio(false); Back(); }));
             var play=player.Play;
             var version=movie["versions"].FirstOrDefault(v=>(string)v["id"]==(string)play?["versionId"]);
             if (version!=null)

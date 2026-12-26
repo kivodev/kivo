@@ -106,6 +106,7 @@ sealed class Contract : HttpMessageHandler
 
     static async Task Main()
     {
+        await PlaybackChecks.Run();
         await CheckLink();
         var mock=new Contract();
         using var api=new KivoApi("https://media.example",handler:mock);

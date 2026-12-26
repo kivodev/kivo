@@ -96,7 +96,7 @@ namespace Kivo.VR
             }
             player?.Tick();
             UpdateTransport();
-            room.Tick(player?.Picture, scale, lift, lights, player != null && !player.Paused);
+            room.Tick(player?.Picture, scale, lift, lights, player?.Playing == true);
             if (moving) return;
             panel.BeginFrame();
             resetHover?.Invoke();

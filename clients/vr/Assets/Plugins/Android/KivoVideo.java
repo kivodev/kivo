@@ -8,6 +8,8 @@ import android.os.HandlerThread;
 import android.util.Log;
 import android.view.Surface;
 import androidx.media3.common.*;
+import androidx.media3.common.util.StuckPlayerException;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -30,7 +32,10 @@ public final class KivoVideo implements Player.Listener {
     private int matrix;
     private FloatBuffer vertices;
     private int width, height;
+    // Keep in sync with MediaState in MpvDecoder.cs.
+    private static final int OPENING=0, READY=1, ENDED=2, FAILED=3, AUDIO_STALLED=4, TIMED_OUT=5;
     private volatile int state;
+    private boolean audioSelected, advancing;
     private volatile long position;
     private volatile boolean closed;
     private boolean firstFrame;
@@ -38,14 +43,20 @@ public final class KivoVideo implements Player.Listener {
     private int frameWidth, frameHeight;
     public int outputWidth, outputHeight;
 
-    public KivoVideo(Context app, String url, long start, boolean paused, float volume) {
+    public KivoVideo(Context app, String url, long start, boolean paused, float volume, boolean withoutAudio) {
         position = start;
         thread.start();
         worker = new Handler(thread.getLooper());
         worker.post(() -> {
             try {
                 setupSurface();
-                player = new ExoPlayer.Builder(app).setLooper(worker.getLooper()).build();
+                player = new ExoPlayer.Builder(app)
+                        .setRenderersFactory(new DefaultRenderersFactory(app).setEnableDecoderFallback(true))
+                        .setStuckPlayingDetectionTimeoutMs(4000)
+                        .setLooper(worker.getLooper()).build();
+                // Volume zero still uses AudioTrack as the playback clock.
+                if (withoutAudio) player.setTrackSelectionParameters(player.getTrackSelectionParameters()
+                        .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());
                 player.addListener(this);
                 player.setVideoSurface(surface);
                 player.setVolume(volume);
@@ -56,8 +67,11 @@ public final class KivoVideo implements Player.Listener {
                 player.prepare();
                 worker.post(new Runnable() {
                     public void run() {
-                        if (closed || player == null) return;
-                        position = player.getCurrentPosition();
+                        if (closed || player == null || state >= ENDED) return;
+                        long next = player.getCurrentPosition();
+                        advancing = player.isPlaying() && next > position;
+                        position = next;
+                        updateState();
                         worker.postDelayed(this,100);
                     }
                 });
@@ -72,18 +86,41 @@ public final class KivoVideo implements Player.Listener {
         width = Math.max(1,Math.round(adjusted*scale));
         height = Math.max(1,Math.round(size.height*scale));
     }
-    public void onPlayerError(PlaybackException e) { fail(e.getErrorCodeName()); }
+    public void onTracksChanged(Tracks tracks) {
+        if (!tracks.isEmpty()) audioSelected = tracks.isTypeSelected(C.TRACK_TYPE_AUDIO);
+    }
+
+    public void onPlayerError(PlaybackException e) {
+        Throwable cause = e.getCause();
+        boolean stuck = cause instanceof StuckPlayerException &&
+                ((StuckPlayerException)cause).stuckType == StuckPlayerException.STUCK_PLAYING_NO_PROGRESS;
+        if ((stuck && audioSelected) || e.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+                || e.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) {
+            Log.w("KivoVideo","Audio output stalled " + e.getErrorCodeName());
+            state = AUDIO_STALLED;
+        } else if (e.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ||
+                e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT) {
+            Log.w("KivoVideo","Playback timeout " + e.getErrorCodeName());
+            state = TIMED_OUT;
+        } else fail(e.getErrorCodeName());
+    }
     private void fail(String reason) {
         Log.e("KivoVideo","Playback failure " + reason);
-        state = 3;
+        state = FAILED;
     }
     public void onPlaybackStateChanged(int status) {
-        if (status == Player.STATE_ENDED && state != 3) state = 2;
+        if (status == Player.STATE_ENDED && state < ENDED) state = ENDED;
+        else updateState();
+    }
+    private void updateState() {
+        if (closed || state >= ENDED) return;
+        boolean ready = player.getPlaybackState() == Player.STATE_READY;
+        state = firstFrame && ready && (!player.getPlayWhenReady() || advancing) ? READY : OPENING;
     }
     public int state() { return state; }
     public long position() { return position; }
-    public void seek(long ms) { worker.post(() -> { if (player != null) player.seekTo(ms); }); }
-    public void pause(boolean paused) { worker.post(() -> { if (player != null) player.setPlayWhenReady(!paused); }); }
+    public void seek(long ms) { worker.post(() -> { if (player != null) { advancing=false; position=ms; player.seekTo(ms); updateState(); } }); }
+    public void pause(boolean paused) { worker.post(() -> { if (player != null) { advancing=false; player.setPlayWhenReady(!paused); updateState(); } }); }
     public void volume(float level) { worker.post(() -> { if (player != null) player.setVolume(level); }); }
 
     // The current buffer belongs to Unity until it asks for the next frame.
@@ -98,7 +135,7 @@ public final class KivoVideo implements Player.Listener {
     }
 
     private void draw(SurfaceTexture image) {
-        if (closed || state >= 2) return;
+        if (closed || state >= ENDED) return;
         try {
             image.updateTexImage();
             if (width == 0 || height == 0) return;
@@ -125,7 +162,7 @@ public final class KivoVideo implements Player.Listener {
             }
             if (!firstFrame) {
                 firstFrame = true;
-                state = 1;
+                updateState();
                 Log.i("KivoVideo","Decoded first frame " + width + "x" + height);
             }
         } catch (RuntimeException e) { fail(e.getClass().getSimpleName()); }
@@ -183,7 +220,8 @@ public final class KivoVideo implements Player.Listener {
     public void close() {
         closed = true;
         worker.post(() -> {
-            if (player != null) { player.release(); player = null; }
+            if (decoder != null) decoder.setOnFrameAvailableListener(null);
+            if (player != null) { player.removeListener(this); player.release(); player = null; }
             if (surface != null) surface.release();
             if (decoder != null) decoder.release();
             if (display != EGL_NO_DISPLAY) {

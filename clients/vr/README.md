@@ -22,6 +22,14 @@ adb -s "$target" shell am start -n watch.kivo.vr/com.unity3d.player.UnityPlayerA
 
 Valve documents [Unity settings](https://partner.steamgames.com/doc/steamhardware/steamframe/engines/unity), [Lepton over ADB](https://partner.steamgames.com/doc/steamhardware/steamframe/adb_lepton) and [adding an APK to the library](https://partner.steamgames.com/doc/steamhardware/steamframe/loadgames). For the last option select Android in SteamOS Devkit Client and use KivoVR.apk as the start command.
 
+### Steam Frame release checks
+
+Run these from a Steam library entry using the Android runtime. A fresh Lepton Development session on the test Frame lost the ADB-installed package. Test login persistence separately across app restarts, Steam library launches and a headset reboot.
+
+* Play an H.264/AAC movie with sound through the credits. Verify lip sync and the saved resume position after a short pause, a pause longer than a minute, opening the Steam overlay, removing the headset and waking it from sleep. Repeat with HLS. Open another title after each interruption.
+* When media is buffered but its clock stalls with audio selected, Kivo retries the current play locally at the last position. A repeat stall offers **Retry audio** and **Watch muted**. To re-enable sound after choosing muted playback, use **Tracks → Retry headset audio**. Muted playback is a diagnostic workaround. A release needs reliable audible playback across these transitions.
+* For a freeze, compare two samples of `adb -s "$target" shell dumpsys media.audio_flinger` taken a few seconds apart during requested playback. Look for an active output with full buffers and a fixed frame count. Idle output during a pause is expected. Compare with the `KivoVideo` log tag. Avoid recording signed stream URLs or session credentials. If the system mixer remains stuck across apps, restart Lepton and retest.
+
 ## Controls
 
 | Action | Steam Frame | Desktop without XR |
@@ -59,4 +67,4 @@ The APK in Builds/Frame uses Unity's local debug signature. Keep the signing key
 * The world-space panel uses OpenXR aim poses. A fixed seated origin holds the environment, menu and aspect-fitted screen. Runtime-generated geometry is combined by material. Each environment releases its meshes and materials on exit.
 * The C# API adapter handles app sessions, authenticated artwork, browsing and Kivo play sessions. The decoder receives only the scoped media URL. No Kotlin bridge is required to open this project.
 * Android uses Media3 ExoPlayer with HLS and advertises H.264/AAC up to 1080p. A worker draws the decoder surface to an EGL buffer and passes RGBA frames to Unity through direct buffers. This path copies pixels and requires on-device performance testing. The player requests only the scoped play URL. Artwork uses the pinned Unity.WebP decoder with four concurrent loads and an in-memory texture cache. Windows uses libmpv with a software presentation buffer capped at 2560 × 1440. Neither path advertises HDR. Kivo handles subtitle burn-in.
-* This is a video client. Audiobooks, offline downloads, administrative settings and a dedicated Quest package are outside this first build. Search returns up to 100 results per kind. The offline contract tests exercise device linking, request construction and timeline behavior. Device playback and comfort require headset testing.
+* This is a video client. Audiobooks, offline downloads, administrative settings and a dedicated Quest package are outside this first build. Search returns up to 100 results per kind. The offline contract tests exercise device linking, request construction, timeline behavior and playback recovery. Device playback and comfort require headset testing.

@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Kivo/Runtime/KivoApi.cs" Link="KivoApi.cs" />
+    <Compile Include="../Assets/Kivo/Runtime/Playback.cs" Link="Playback.cs" />
+    <Compile Include="../Assets/Kivo/Runtime/MpvDecoder.cs" Link="MpvDecoder.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>

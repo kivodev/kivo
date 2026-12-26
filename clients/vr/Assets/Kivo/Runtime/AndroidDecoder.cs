@@ -9,6 +9,10 @@ namespace Kivo.VR
         AndroidJavaObject video;
         Texture2D frame;
         float volume;
+        readonly bool withoutAudio;
+
+        public AndroidDecoder(bool withoutAudio) => this.withoutAudio = withoutAudio;
+
         public long Position { get; private set; }
         public Texture Picture => frame;
 
@@ -19,7 +23,7 @@ namespace Kivo.VR
             using var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity=unity.GetStatic<AndroidJavaObject>("currentActivity");
             using var context=activity.Call<AndroidJavaObject>("getApplicationContext");
-            video=new AndroidJavaObject("watch.kivo.vr.KivoVideo",context,source.AbsoluteUri,positionMs,pause,volume);
+            video=new AndroidJavaObject("watch.kivo.vr.KivoVideo",context,source.AbsoluteUri,positionMs,pause,volume,withoutAudio);
         }
 
         public MediaState Poll()
