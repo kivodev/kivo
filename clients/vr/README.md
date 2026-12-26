@@ -37,23 +37,41 @@ Run these from a Steam library entry using the Android runtime. A fresh Lepton D
 | Select, show or hide transport | Point either hand and pull trigger | Left click |
 | Play or pause | A | Space |
 | Go back | B | Escape |
+| Move focus, select | Left stick then A, or point and press trigger | Mouse and click |
 | Recenter seated view | Squeeze either grip | R |
-| Scroll one row in a grid | Move or hold either stick up or down | Mouse wheel or up/down arrows |
-| Previous or next page, seek 10 seconds | Stick left or right, or D-pad left or right | Left or right arrow |
+| Scroll one row in a grid | Move or hold the right stick up or down | Mouse wheel or up/down arrows |
+| Previous or next page, seek 10 seconds | Right stick left or right | Left or right arrow |
 | Change volume during playback | Stick up or down | Room menu |
 | Look around | Turn head | Right drag |
 
 In Kivo the controller rays appear when a menu is visible. Grip recenters the view. If neither hand has a usable pose, a head-directed dot appears. Look at a button and press a trigger or A. The hand pointers return automatically when tracking resumes.
 
-The grid shows two rows of seven covers. Select a position on the right rail to jump through a library. The sort button cycles between title, date added and rating. Hover for a full title and metadata. **Collections** filters Home by the server's sections. Select a title and go back to return to the same row.
+Home shows sections from your server. Continue watching uses landscape stills and time remaining. Choose **View all** on a row for its grid. The angled navigation panel links to Search, Home, Continue, Libraries, Lists, Room and Account. The grid shows two rows of seven covers. Select a position on the right rail to jump through a library. The sort button cycles between title, date added and rating. Hover for a full title and metadata. Select a title and go back to return to the same row.
+
+On a title, choose a version, audio and subtitles before playback. Lists can add or remove the title from manual lists, including Watchlist. Use the watched action for the individual title.
 
 Select the timeline to seek directly. The room panel controls screen size, elevation, light and volume. **Seat** opens a map oriented toward the screen. Pick a position to fade to that seat. The player keeps running, and the app remembers one seat per room. Grip recenters from the current seat. Select **Stop** to return to details. No navigation requires physical locomotion.
 
+## Room & screen
+
+Select a preview to change rooms. **Look around** hides the panel until you press a trigger or Back. **Blackout** hides the whole room until toggled off or another room is chosen. Screen size, height, lighting and seats are stored per room. Aim at a slider and press the trigger to set a value, or focus it and push left or right.
+
+* Hearth has a fireside seat, sofa, window chair and daybed.
+* Moon has a landing site, crater rim and Earthrise. Only Earthrise shows Earth. The disc uses [NASA’s Blue Marble](https://commons.wikimedia.org/wiki/File:BlueMarble-2001-2002.jpg), NASA Goddard Space Flight Center, Reto Stöckli and the Blue Marble team.
+* Theater has a **Giant screen** preset. It places you in the front row with a 125% screen. **Standard** restores the saved seat and size. Both preserve the source aspect ratio.
+* Orbit has a circular observation deck and a banded planet. Lakeside has a timber pier at sunset. Campfire has log seats in a pine clearing.
+
+When testing rooms, select each preview before and during playback. Check the saved seat, switch from Giant screen to Standard, try Blackout, check visibility of subtitles and ensure changing rooms never opens a second stream.
+
 ## Build
 
-Use the editor pinned in ProjectVersion.txt with Android Build Support including SDK, NDK, OpenJDK and Windows Build Support (Mono). Git must be on PATH for Valve's pinned OpenXR package. Use the Kivo build menu or these entry points from this directory. On the mini run inside a fresh mini-build job with a disposable source copy, the Kivo environment and the Gradle lock. Unity's IPC socket needs a short TMPDIR path, so use a short symlink to the job's .tmpdir if necessary.
+Use the editor pinned in ProjectVersion.txt with Android Build Support including SDK, NDK, OpenJDK and Windows Build Support (Mono). Git must be on PATH for Valve's pinned OpenXR package. On the mini run inside a fresh mini-build job with a disposable source copy, the Kivo environment and the Gradle lock. Unity's IPC socket needs a short TMPDIR path, so use a short symlink to the job's .tmpdir if necessary.
+
+In the Unity editor, run **Kivo → Render room thumbnails** before the first build and after changing room visuals. Then choose the target from the Kivo menu. The six generated previews are excluded from Git. For command-line builds, run the following from this directory.
 
 ```sh
+# Render preview art with a graphics device before a clean player build.
+"$UNITY" -batchmode -quit -buildTarget Android -projectPath "$PWD" -executeMethod Kivo.VR.RoomThumbnails.Render
 "$UNITY" -batchmode -quit -buildTarget Android -projectPath "$PWD" -executeMethod Kivo.VR.Editor.CinemaBuild.Frame
 "$UNITY" -batchmode -quit -buildTarget Win64 -projectPath "$PWD" -executeMethod Kivo.VR.Editor.CinemaBuild.Windows
 ./decoder.sh

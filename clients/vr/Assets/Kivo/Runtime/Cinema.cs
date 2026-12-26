@@ -48,7 +48,7 @@ namespace Kivo.VR
             head.farClipPlane = 180;
             if (!XRSettings.enabled) head.fieldOfView = 72;
             head.clearFlags = CameraClearFlags.SolidColor;
-            head.backgroundColor = Hex(0x040510);
+            head.backgroundColor = Color.black;
             if (XRSettings.enabled)
             {
                 var driver = head.gameObject.AddComponent<TrackedPoseDriver>();
@@ -67,11 +67,9 @@ namespace Kivo.VR
             headPointer.gameObject.SetActive(false);
             server = PlayerPrefs.GetString("server","https://");
             volume = PlayerPrefs.GetInt("volume",75);
-            scene = PlayerPrefs.GetInt("scene",0);
-            scale = PlayerPrefs.GetFloat("scale",1);
-            lights = PlayerPrefs.GetFloat("lights",.65f);
-            lift = PlayerPrefs.GetFloat("lift",0);
+            scene = Mathf.Clamp(PlayerPrefs.GetInt("scene",0),0,Rooms.Names.Length-1);
             room = new Rooms(world,scene);
+            LoadRoom();
             room.Sit(SeatIndex);
             if (Keyboard.current != null) Keyboard.current.onTextInput += Type;
             StartSession();
@@ -96,7 +94,7 @@ namespace Kivo.VR
             }
             player?.Tick();
             UpdateTransport();
-            room.Tick(player?.Picture, scale, lift, lights, player?.Playing == true);
+            room.Tick(player?.Picture, Giant ? 1.25f : scale, Giant ? 0 : lift, lights, player?.Playing == true);
             if (moving) return;
             panel.BeginFrame();
             resetHover?.Invoke();
@@ -137,6 +135,13 @@ namespace Kivo.VR
             if (!panel.Point(head.ScreenPointToRay(mouse.position.ReadValue()),click,out _) && click) TogglePanel();
         }
 
+        public bool OnTransport => transport;
+        public void Navigate(Vector2 v)
+        {
+            var dir=Mathf.Abs(v.x)>Mathf.Abs(v.y)?new Vector2(Mathf.Sign(v.x),0):new Vector2(0,-Mathf.Sign(v.y));
+            panel.Navigate(dir,false);
+        }
+
         void HeadPointer()
         {
             bool fallback = XRSettings.enabled && !left.Aiming && !right.Aiming;
@@ -144,7 +149,22 @@ namespace Kivo.VR
             bool primary = left.Primary || right.Primary || pad?.buttonSouth.wasPressedThisFrame == true;
             bool select = fallback && (left.Click || right.Click ||
                 pad?.leftTrigger.wasPressedThisFrame == true || pad?.rightTrigger.wasPressedThisFrame == true);
-            headPointer.gameObject.SetActive(fallback && panel.Visible);
+            headPointer.gameObject.SetActive(fallback && panel.Visible && !panel.Navigating);
+            if (panel.Visible && pad!=null)
+            {
+                if (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame) Navigate(Vector2.left);
+                if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame) Navigate(Vector2.right);
+                if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) Navigate(Vector2.up);
+                if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) Navigate(Vector2.down);
+                if (pad.rightShoulder.wasPressedThisFrame) Step(1);
+                if (pad.leftShoulder.wasPressedThisFrame) Step(-1);
+            }
+            if (panel.Navigating && panel.Visible && !select)
+            {
+                if (pad?.buttonEast.wasPressedThisFrame==true) Back();
+                else panel.Navigate(Vector2.zero,primary);
+                return;
+            }
             if (pad?.buttonEast.wasPressedThisFrame == true) { Back(); return; }
             if (fallback && panel.Visible)
             {
@@ -154,7 +174,8 @@ namespace Kivo.VR
                 headPointer.localScale = Vector3.one * (hit ? .024f : .012f);
                 if (hit) return;
             }
-            if (select) TogglePanel();
+            if (select || (primary && preview)) TogglePanel();
+            else if (primary && panel.Visible && !transport) panel.Navigate(Vector2.zero,true);
             else if (primary) TogglePlay();
         }
 
@@ -164,6 +185,7 @@ namespace Kivo.VR
         {
             page.Cancel();
             ClearArt();
+            foreach (var symbol in symbols.Values) Destroy(symbol);
             if (veil) Destroy(veil);
             left?.Dispose();
             right?.Dispose();
@@ -230,11 +252,9 @@ namespace Kivo.VR
 
         void Header(string title)
         {
-            panel.Label("Kivo",42,24,165,80,56,Accent,bold:true);
-            panel.Label(title,207,24,660,80,41,bold:true);
-            if (history.Count > 0) panel.Button("Back",884,26,146,Back);
-            panel.Button("Room",1044,26,166,()=>Push(Settings));
-            panel.Button("Center",1224,26,174,Center);
+            if (player==null && api?.Token!=null) Rail();
+            panel.Label(title,44,24,1020,80,47,bold:true);
+            if (history.Count>0) panel.Button("Back",1170,24,226,Back);
         }
 
         void Login()
@@ -243,7 +263,8 @@ namespace Kivo.VR
             ClearArt();
             password = "";
             Begin(Login);
-            panel.Label("Kivo",72,44,560,113,86,Accent,bold:true);
+            Icon("Kivo",56,42,116,Color.white);
+            panel.Label("Kivo",184,44,560,113,78,bold:true);
             panel.Label("Your private cinema",76,161,900,64,46,bold:true);
             panel.Label("Server",76,264,250,84);
             panel.Button(server,330,264,1030,()=>Push(()=>KeyboardPage("Server",Back)),false,84);
@@ -410,6 +431,7 @@ namespace Kivo.VR
             Begin(()=>KeyboardPage(name,done));
             editField = name;
             submit = done;
+            if (name=="Search") Rail();
             panel.Label(name,48,22,750,72,44,bold:true);
             panel.Button("Back",1190,22,195,Back);
             editing = panel.Label("",48,111,1320,80,40,Accent);

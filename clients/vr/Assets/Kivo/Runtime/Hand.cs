@@ -17,6 +17,8 @@ namespace Kivo.VR
         readonly InputAction previous, next;
         bool latched, hovered, held, reportedClick;
         float repeatAt;
+        Vector3 restingAim;
+        bool resting;
         string source;
         public bool Aiming { get; private set; }
         public bool Click { get; private set; }
@@ -108,7 +110,13 @@ namespace Kivo.VR
                 (device.TryGetFeatureValue(Features.trigger,out float pressure) && pressure > (held ? .35f : .65f));
             Click = !held && (pressed || trigger.WasPressedThisFrame());
             held = pressed;
-            ray.enabled = Aiming && panel.Visible;
+            if (!panel.Navigating) resting=false;
+            if (Aiming && panel.Navigating)
+            {
+                if (!resting) { restingAim=aim.direction; resting=true; }
+                if (Click || Vector3.Angle(aim.direction,restingAim)>6) panel.UsePointer();
+            }
+            ray.enabled = Aiming && panel.Visible && !panel.Navigating;
             dot.gameObject.SetActive(ray.enabled);
             if (Aiming)
             {
@@ -137,6 +145,11 @@ namespace Kivo.VR
             if (v.magnitude < .72f || (latched && (!app.Browsing || Time.unscaledTime<repeatAt))) return;
             repeatAt=Time.unscaledTime+(latched?.19f:.42f);
             latched = true;
+            if (node==XRNode.LeftHand && panel.Visible && !app.OnTransport)
+            {
+                app.Navigate(v);
+                return;
+            }
             if (Mathf.Abs(v.x) > Mathf.Abs(v.y)) app.Step(v.x > 0 ? 1 : -1);
             else app.Vertical(v.y > 0 ? 1 : -1);
         }

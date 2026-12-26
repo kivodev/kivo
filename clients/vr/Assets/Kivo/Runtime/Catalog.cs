@@ -17,7 +17,7 @@ namespace Kivo.VR
         {
             public readonly string Name;
             public readonly Dictionary<int,JToken> Items=new();
-            public int Total, First;
+            public int Total, First, Selected;
             public string Filter;
             public Action Choose;
             public Func<int,CancellationToken,Task<JObject>> Fetch;
@@ -34,7 +34,7 @@ namespace Kivo.VR
         {
             public Image Border, Bar, Track, Watched;
             public RawImage Cover;
-            public Text Title, Placeholder;
+            public Text Title, Year, Placeholder;
             public JToken Work;
         }
 
@@ -42,37 +42,28 @@ namespace Kivo.VR
         {
             Begin(()=>ShowGrid(shelf));
             var cancel=page.Token;
-            panel.Label("Kivo",34,10,150,78,48,Accent,bold:true);
-            if (history.Count==0)
+            Rail();
+            if (section=="Search")
             {
-                panel.Button("Libraries",190,18,200,()=>Push(()=>Sources(false)),false,65);
-                panel.Button("Lists",405,18,155,()=>Push(()=>Sources(true)),false,65);
-                panel.Button("Sign out",1215,18,190,Logout,false,65);
+                panel.Label("Search",38,18,198,80,42,bold:true);
+                panel.Area(232,21,926,74,Hex(0x191c23),_=>Back());
+                panel.Label(shelf.Name,253,21,884,74,33,Muted);
             }
-            else
-            {
-                panel.Button("Back",190,18,174,Back,false,65);
-                panel.Button("Home",378,18,182,Home,false,65);
-                panel.Button("Center",1215,18,190,Center,false,65);
-            }
-            panel.Button("Search",575,18,175,()=>Push(()=>KeyboardPage("Search",()=>
-            {
-                if (query.Trim().Length>0) Push(Search);
-            })),false,65);
-            panel.Button("Room",1030,18,170,()=>Push(Settings),false,65);
-            panel.Box(36,98,1368,2,Tile);
-            panel.Label(shelf.Name,38,103,710,66,38,bold:true);
-            var counter=panel.Label("",750,103,352,66,27,Muted,TextAnchor.MiddleRight);
-            if (shelf.Choose!=null) panel.Button(shelf.Filter,1120,106,285,shelf.Choose,false,58);
+            else panel.Label(shelf.Name,38,18,770,80,46,bold:true);
+            if (history.Count>0) panel.Button("Back",1186,21,214,Back,false,72);
+            var counter=panel.Label("",38,83,630,38,24,Muted);
+            if (shelf.Choose!=null) panel.Button(shelf.Filter,828,21,330,shelf.Choose,false,72);
             var hint=panel.Label("",38,803,1360,49,27,Muted,TextAnchor.MiddleCenter);
             var cards=new Card[Visible];
             for (int i=0;i<Visible;i++)
             {
-                int x=35+i%Columns*190, y=175+i/Columns*314;
+                int x=35+i%Columns*190, y=127+i/Columns*338;
+                int slot=i;
                 var c=cards[i]=new Card();
-                c.Border=panel.Area(x,y,179,305,Tile,_=>
+                c.Border=panel.Area(x,y,179,327,Ink,_=>
                 {
                     if (c.Work==null) return;
+                    shelf.Selected=slot;
                     var id=(string)c.Work["id"];
                     Push(()=>Detail(id));
                 },hover:()=>
@@ -80,38 +71,40 @@ namespace Kivo.VR
                     if (c.Work==null) return;
                     c.Border.color=Accent;
                     c.Title.color=Ink;
+                    c.Year.color=Ink;
                     var w=c.Work;
                     long ms=(long?)w["durationMs"]??0;
                     hint.text=string.Join("    ·    ",new[] { Title(w),(string)w["year"],ms>0?$"{ms/60000} min":null,
                         (bool?)w["userState"]?["played"]==true?"Watched":null }.Where(v=>!string.IsNullOrEmpty(v)));
                 });
-                var fallback=panel.Box(x+4,y+4,171,245,Hex(0x1b2236));
+                var fallback=panel.Box(x+4,y+4,171,245,Hex(0x1b1e26));
                 c.Placeholder=panel.Label("",x+12,y+9,155,235,31,Muted,TextAnchor.MiddleCenter,true);
                 c.Cover=panel.Art(x+4,y+4,171,245);
                 c.Track=panel.Box(x+4,y+241,171,8,Ink);
                 c.Bar=panel.Box(x+4,y+241,171,8,Accent);
                 c.Watched=panel.Box(x+143,y+12,22,22,Accent);
-                c.Title=panel.Label("",x+6,y+250,167,52,25,null,TextAnchor.MiddleCenter,true);
+                c.Title=panel.Label("",x+5,y+253,169,38,25,null,TextAnchor.MiddleLeft,true);
+                c.Year=panel.Label("",x+5,y+287,169,34,23,Muted);
                 c.Title.resizeTextMinSize=19;
-                foreach(var child in new Graphic[]{fallback,c.Placeholder,c.Cover,c.Track,c.Bar,c.Watched,c.Title})
+                foreach(var child in new Graphic[]{fallback,c.Placeholder,c.Cover,c.Track,c.Bar,c.Watched,c.Title,c.Year})
                     child.rectTransform.SetParent(c.Border.rectTransform,true);
                 c.Border.gameObject.SetActive(false);
             }
 
             Image rail=null;
-            var thumb=panel.Box(1379,175,19,619,Accent);
+            var thumb=panel.Box(1379,127,19,660,Accent);
             var loading=new HashSet<int>();
             void Paint()
             {
                 int start=shelf.First*Columns;
                 int end=Math.Min(shelf.Total,start+Visible);
                 counter.text=shelf.Total==0?"":$"{start+1} – {end}   /   {shelf.Total:N0}";
-                hint.text=temporaryLogin ? "Secure storage unavailable. This sign-in lasts until you quit." : shelf.Total==0 ? "No videos here" : shelf.LastRow>0 ? "Scroll with either stick    ·    Point at the bar to jump" : "";
+                hint.text=temporaryLogin ? "Secure storage unavailable. This sign-in lasts until you quit." : shelf.Total==0 ? "No videos here" : shelf.LastRow>0 ? "Scroll with the right stick    ·    Point at the bar to jump" : "";
                 bool scrollable=shelf.LastRow>0;
                 rail.enabled=thumb.enabled=scrollable;
-                float length=Mathf.Max(44,619f*Visible/Math.Max(Visible,shelf.Total));
+                float length=Mathf.Max(44,660f*Visible/Math.Max(Visible,shelf.Total));
                 thumb.rectTransform.sizeDelta=new Vector2(19,length);
-                thumb.rectTransform.anchoredPosition=new Vector2(1379,-175-(619-length)*shelf.First/Mathf.Max(1,shelf.LastRow));
+                thumb.rectTransform.anchoredPosition=new Vector2(1379,-127-(660-length)*shelf.First/Mathf.Max(1,shelf.LastRow));
                 for (int i=0;i<Visible;i++)
                 {
                     var c=cards[i];
@@ -122,6 +115,8 @@ namespace Kivo.VR
                     c.Work=work;
                     c.Title.text=work==null?"":ShortTitle(c.Title,Title(work));
                     c.Title.color=Color.white;
+                    c.Year.text=(string)work?["year"]??"";
+                    c.Year.color=Muted;
                     c.Cover.enabled=false;
                     c.Cover.texture=null;
                     c.Placeholder.text=work==null?"…":Title(work);
@@ -163,11 +158,11 @@ namespace Kivo.VR
                 shelf.First=target;
                 Paint();
             }
-            rail=panel.Area(1369,175,39,619,Tile,f=>MoveTo(Mathf.RoundToInt(shelf.LastRow*f)),vertical:true);
+            rail=panel.Area(1369,127,39,660,Tile,f=>MoveTo(Mathf.RoundToInt(shelf.LastRow*f)),vertical:true);
             thumb.transform.SetAsLastSibling();
             resetHover=()=>
             {
-                foreach (var c in cards) if (c.Title.color!=Color.white) c.Title.color=Color.white;
+                foreach (var c in cards) { c.Title.color=Color.white; c.Year.color=Muted; }
             };
             scroll=amount=>MoveTo(shelf.First+amount);
             prev=()=>scroll(-Rows);
@@ -179,6 +174,7 @@ namespace Kivo.VR
                 _=Fetch(0);
             }
             else Paint();
+            panel.Prefer(cards[shelf.Selected].Border);
         }
 
         Action resetHover;

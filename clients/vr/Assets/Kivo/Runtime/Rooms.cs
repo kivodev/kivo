@@ -10,7 +10,7 @@ namespace Kivo.VR
     // Local coordinates are metres from a seated viewer, looking along +Z.
     internal sealed partial class Rooms : IDisposable
     {
-        readonly Transform root, screen, frame;
+        readonly Transform root, screen, frame, scenery;
         readonly Material surface;
         readonly List<Object> owned = new();
         readonly Dictionary<int,Material> palette = new();
@@ -21,6 +21,9 @@ namespace Kivo.VR
         readonly int environment;
         readonly float distance;
         Light fire;
+        float dim=-1;
+        public bool Blackout { get; set; }
+        public static readonly string[] Names={"Hearth","Moon","Theater","Orbit","Lakeside","Campfire"};
 
         float R() => (float)random.NextDouble();
         T Own<T>(T obj) where T:Object { owned.Add(obj); return obj; }
@@ -30,7 +33,7 @@ namespace Kivo.VR
             root = new GameObject("Environment").transform;
             root.SetParent(parent,false);
             environment=scene;
-            distance = scene==0 ? 4.75f : scene==1 ? 6 : 12;
+            distance = scene==0 ? 4.75f : scene==2 ? 12 : scene==5 ? 7.7f : 6;
             screen = Dynamic(PrimitiveType.Quad, surface = Own(new Material(Resources.Load<Shader>("Lamp"))));
 #if !UNITY_ANDROID || UNITY_EDITOR
             surface.mainTextureScale = new Vector2(1,-1);
@@ -39,7 +42,9 @@ namespace Kivo.VR
             frame = Dynamic(PrimitiveType.Cube,Paint(0x090910));
             if (scene==0) Hearth();
             else if (scene==1) Moon();
-            else Theater();
+            else if (scene==2) Theater();
+            else if (scene==3) Orbit();
+            else Outdoors(scene==5);
             foreach (var pair in groups)
             {
                 var mesh=Own(new Mesh {indexFormat=IndexFormat.UInt32});
@@ -47,6 +52,13 @@ namespace Kivo.VR
                 Draw(mesh,pair.Key);
             }
             groups.Clear();
+            scenery=new GameObject("Scenery").transform;
+            scenery.SetParent(root,false);
+            for(int i=root.childCount-1;i>=0;i--)
+            {
+                var part=root.GetChild(i);
+                if (part!=screen && part!=frame && part!=scenery) part.SetParent(scenery,false);
+            }
             QualitySettings.pixelLightCount=Application.isMobilePlatform?3:6;
             RenderSettings.ambientMode=AmbientMode.Trilight;
             RenderSettings.ambientEquatorColor=Hex(0x4d4554);
@@ -72,7 +84,7 @@ namespace Kivo.VR
             var primitive=GameObject.CreatePrimitive(shape);
             shapes[shape]=mesh=primitive.GetComponent<MeshFilter>().sharedMesh;
             primitive.SetActive(false);
-            Object.Destroy(primitive);
+            Release(primitive);
             return mesh;
         }
 
@@ -115,7 +127,8 @@ namespace Kivo.VR
         public void Tick(Texture image,float scale,float lift,float brightness,bool watching)
         {
             var t=Time.unscaledTime;
-            var dim=Mathf.Lerp(.08f,1,brightness)*(watching?.52f:1);
+            float target=Mathf.Lerp(.04f,1,brightness)*(watching?.46f:1);
+            dim=dim<0 ? target : Mathf.MoveTowards(dim,target,Time.unscaledDeltaTime*.88f);
             Shader.SetGlobalFloat("_HouseLights",dim);
             foreach (var pair in palette)
                 if ((pair.Key & (1<<24))!=0)
@@ -124,10 +137,11 @@ namespace Kivo.VR
             RenderSettings.ambientSkyColor=Hex(0x9caecd)*dim;
             foreach (var (lamp,power) in lights)
                 lamp.intensity=power*dim*(lamp==fire?.93f+.12f*Mathf.Sin(t*11)+.08f*Mathf.Sin(t*7):1);
+            scenery.gameObject.SetActive(!Blackout);
             screen.gameObject.SetActive(image);
-            frame.gameObject.SetActive(image || environment!=1);
+            frame.gameObject.SetActive(!Blackout && (image || environment==0 || environment==2));
             surface.mainTexture=image;
-            float width=(environment==0 ? 5.82f : environment==2 ? 13.4f : 8.1f)*scale;
+            float width=(environment==0 ? 5.82f : environment==2 ? 13.4f : environment==5 ? 9.55f : 8.1f)*scale;
             float heightLimit=width*9/16;
             float aspect=image ? (float)image.width/image.height : 16f/9;
             float h=Mathf.Min(width/aspect,heightLimit);
@@ -144,8 +158,16 @@ namespace Kivo.VR
         public void Dispose()
         {
             root.gameObject.SetActive(false);
-            Object.Destroy(root.gameObject);
-            foreach (var item in owned) Object.Destroy(item);
+            Release(root.gameObject);
+            foreach (var item in owned) Release(item);
+        }
+
+        static void Release(Object item)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying) { Object.DestroyImmediate(item); return; }
+#endif
+            Object.Destroy(item);
         }
     }
 }

@@ -41,28 +41,62 @@ namespace Kivo.VR
         void Home()
         {
             history.Clear();
+            section="Home";
             Read(Home,"home",data=>
             {
-                var rows = data["rows"].Where(r=>Videos(r["items"]).Any()).ToList();
-                string RowName(JToken row) => (string)row["list"]?["name"] ??
-                    ((string)row["kind"]=="continueWatching" ? "Continue watching" : "New in "+row["library"]?["name"]);
-                void Show(JToken row)
-                {
-                    history.Clear();
-                    var works=row==null ? rows.SelectMany(r=>Videos(r["items"])).GroupBy(w=>(string)w["id"]).Select(g=>g.First())
-                        : Videos(row["items"]);
-                    var shelf=new Catalog(row==null?"For you":RowName(row),works);
-                    shelf.Filter="Collections";
-                    shelf.Choose=()=>Push(()=>
-                    {
-                        var sections=new List<(string,Action)> { ("For you",()=>Show(null)) };
-                        foreach (var option in rows) sections.Add((RowName(option),()=>Show(option)));
-                        Options("Home collections",sections);
-                    });
-                    ShowGrid(shelf);
-                }
-                Show(null);
+                var rows=data["rows"].Where(r=>Videos(r["items"]).Any()).ToList();
+                HomeRows(rows,0);
             });
+        }
+
+        void HomeRows(List<JToken> rows,int first)
+        {
+            Begin(()=>HomeRows(rows,first));
+            Rail();
+            if (rows.Count==0) { Empty(); return; }
+            for (int rowIndex=first;rowIndex<Math.Min(first+2,rows.Count);rowIndex++)
+            {
+                var row=rows[rowIndex];
+                bool wide=(string)row["kind"]=="continueWatching";
+                string name=(string)row["list"]?["name"] ?? (wide?"Continue watching":"New in "+row["library"]?["name"]);
+                int y=17+(rowIndex-first)*394;
+                var items=Videos(row["items"]).ToList();
+                panel.Label(name,42,y,1080,65,39,bold:true);
+                panel.Button("View all",1180,y,212,()=>Push(()=>ShowGrid(new Catalog(name,items))),false,65);
+                int count=wide?4:7;
+                for (int i=0;i<Math.Min(items.Count,count);i++)
+                {
+                    var work=items[i];
+                    int x=40+i*(wide?343:195),w=wide?327:178,h=wide?184:234,top=y+78;
+                    panel.Area(x,top,w,h+8,Tile,_=>Push(()=>Detail((string)work["id"])));
+                    var missing=panel.Label(Title(work),x+10,top+6,w-20,h-12,27,Muted,TextAnchor.MiddleCenter);
+                    var image=panel.Art(x+4,top+4,w-8,h);
+                    Fill(image,missing,work,()=>true,wide);
+                    var label=panel.Label("",x+1,top+h+13,w-2,39,26,null,TextAnchor.MiddleLeft,true);
+                    label.text=ShortTitle(label,Title(work));
+                    long pos=(long?)work["userState"]?["positionMs"]??0,total=(long?)work["durationMs"]??0;
+                    if (pos>0 && total>0)
+                    {
+                        panel.Box(x+12,top+h-15,w-24,7,Ink);
+                        panel.Box(x+12,top+h-15,(w-24)*Mathf.Clamp01((float)pos/total),7,Accent);
+                    }
+                    if (wide) panel.Label(total>pos?$"{Math.Ceiling((total-pos)/60000d)} min left":"Resume",x,top+h+54,w,38,25,Muted);
+                }
+            }
+            void Shift(int delta)
+            {
+                int n=Mathf.Clamp(first+delta,0,Math.Max(0,rows.Count-2));
+                if (first!=n) HomeRows(rows,n);
+            }
+            scroll=Shift;
+            prev=()=>Shift(-1);
+            next=()=>Shift(1);
+            if (rows.Count>2)
+            {
+                panel.Button("Up",1085,792,143,prev,false,58);
+                panel.Button("Down",1241,792,151,next,false,58);
+            }
+            if (temporaryLogin) panel.Label("This sign-in lasts until you quit.",40,791,970,56,27,Muted);
         }
 
         void Sources(bool lists)
@@ -142,49 +176,6 @@ namespace Kivo.VR
             }
             if (i==0) Empty();
             Paging(offset,10,offset+10<items.Count,n=>Options(title,items,n));
-        }
-
-        void Detail(string id)
-        {
-            Read(()=>Detail(id),"works/"+id,work=>
-            {
-                if ((string)work["kind"] is "series" or "season")
-                {
-                    Children(id,(string)work["title"],0);
-                    return;
-                }
-                Header((string)work["episode"]?["seriesTitle"] ?? "Details");
-                Poster(work,42,160,382,585);
-                panel.Label(Title(work),465,141,920,124,52,bold:true);
-                long duration=(long?)work["durationMs"]??0;
-                var info = new[] { (string)work["year"],(string)work["contentRating"], duration>0 ? $"{duration/60000} min" : null,
-                    string.Join(", ",work["genres"].Take(3)) };
-                panel.Label(string.Join("   ·   ",info.Where(s=>!string.IsNullOrEmpty(s))),465,274,905,65,30,Accent);
-                panel.Label((string)work["overview"],465,356,905,209,32,Muted,TextAnchor.UpperLeft);
-                long resume=(long?)work["userState"]?["positionMs"]??0;
-                if ((bool)work["available"])
-                {
-                    panel.Button(resume>0?"Resume "+Clock(resume):"Play",465,590,356,()=>Watch(work,new Selection { workId=id }),true);
-                    if (resume>0) panel.Button("Start over",839,590,230,()=>Watch(work,new Selection { workId=id,positionMs=0 }));
-                    if (work["versions"].Count()>1)
-                        panel.Button("Versions",1086,590,270,()=>Push(()=>Versions(work)));
-                }
-                else panel.Label("Unavailable",465,590,660,78);
-                bool played = (bool?)work["userState"]?["played"]==true;
-                panel.Button(played?"Mark unwatched":"Mark watched",465,702,346,()=>
-                    Read(()=>Detail(id),$"works/{id}/user-state",_=>Detail(id),new { played=!played },"PATCH"));
-                if (work["episode"]?["nextId"]!=null)
-                    panel.Button("Next episode",832,702,310,()=>Push(()=>Detail((string)work["episode"]["nextId"])));
-            });
-        }
-
-        void Versions(JObject work)
-        {
-            var options = new List<(string,Action)>();
-            foreach (var v in work["versions"].Where(v=>(bool)v["available"]))
-                options.Add(($"{v["edition"]}   {v["resolution"]}   {v["hdr"]}   {v["container"]}",
-                    ()=>Watch(work,new Selection {workId=(string)work["id"],versionId=(string)v["id"]})));
-            Options("Versions",options);
         }
 
         void Children(string id,string title,int offset)

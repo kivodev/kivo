@@ -35,18 +35,22 @@ namespace Kivo.VR
             Fill(panel.Art(x,y,w,h),placeholder,work,()=>true);
         }
 
-        async void Fill(RawImage view,Text fallback,JToken work,Func<bool> current)
+        async void Fill(RawImage view,Text fallback,JToken work,Func<bool> current,bool landscape=false,bool large=false)
         {
             var images=work["images"];
-            var id=(string)images?["poster"]?["id"] ?? (string)images?["still"]?["id"] ?? (string)images?["backdrop"]?["id"];
-            if (string.IsNullOrEmpty(id)) return;
+            var cover=(string)images?["poster"]?["id"];
+            var wide=(string)images?["still"]?["id"] ?? (string)images?["backdrop"]?["id"];
+            string source=landscape ? wide ?? cover : cover ?? wide;
+            if (string.IsNullOrEmpty(source)) return;
+            string id=large ? "hero/"+source : source;
+
             var cancel=page.Token;
             try
             {
                 if (!artwork.TryGetValue(id,out var texture))
                 {
                     if (!requests.TryGetValue(id,out var request))
-                        requests[id]=request=LoadCover(id,artSession.Token);
+                        requests[id]=request=LoadCover(id,source,large,artSession.Token);
                     texture=await request;
                 }
                 if (cancel.IsCancellationRequested || !view || !texture || !current()) return;
@@ -69,19 +73,19 @@ namespace Kivo.VR
             }
         }
 
-        async Task<Texture2D> LoadCover(string id,CancellationToken cancel)
+        async Task<Texture2D> LoadCover(string id,string source,bool large,CancellationToken cancel)
         {
             await Task.Yield();
             await slots.WaitAsync(cancel);
             try
             {
-                var bytes=await api.Artwork(id,cancel);
+                var bytes=await api.Artwork(source,cancel,large?1440:480);
                 int width=0,height=0;
                 var pixels=await Task.Run(()=>
                 {
                     Texture2DExt.GetWebPDimensions(bytes,out width,out height);
                     if (width<1 || height<1 || (long)width*height>40000000) throw new FormatException();
-                    int bound=Math.Min(width,Math.Max(1,Math.Min(360,540*width/height)));
+                    int bound=Math.Min(width,Math.Max(1,large?Math.Min(1440,960*width/height):Math.Min(420,540*width/height)));
                     return Texture2DExt.LoadRGBAFromWebP(bytes,ref width,ref height,false,out _,
                         Texture2DExt.ScaleToWidth(bound));
                 },cancel);

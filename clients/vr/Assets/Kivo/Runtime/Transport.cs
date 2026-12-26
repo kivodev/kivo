@@ -38,7 +38,7 @@ namespace Kivo.VR
         {
             movie = work;
             selection = choice;
-            returnTo = redraw;
+            returnTo = ()=>Detail(choice.workId);
             player = new Playback(api,CreateDecoder,volume);
             _ = player.Start(choice);
             Transport();
@@ -200,35 +200,5 @@ namespace Kivo.VR
             Options("Chapters",options);
         }
 
-        void Settings()
-        {
-            Begin(Settings);
-            panel.Label("Screen & environment",50,31,1000,89,51,bold:true);
-            panel.Button("Done",1130,34,240,Back,true);
-            string[] names = { "Hearth", "Moon", "Grand theater" };
-            for (int i=0;i<names.Length;i++)
-            {
-                int index=i;
-                panel.Button(names[i],50+i*450,163,428,()=>Move(index),scene==i,112);
-            }
-            void Adjust(int y,string name,string value,Action<int> change)
-            {
-                panel.Label(name,58,y,550,77);
-                panel.Button("−",725,y,162,()=>{change(-1); Settings();});
-                panel.Label(value,903,y,278,78,34,Accent,TextAnchor.MiddleCenter);
-                panel.Button("+",1200,y,168,()=>{change(1); Settings();});
-            }
-            Adjust(321,"Screen size",$"{scale:P0}",d=>PlayerPrefs.SetFloat("scale",scale=Mathf.Clamp(scale+d*.05f,.65f,1.25f)));
-            Adjust(420,"Screen height",$"{lift:+0.00;-0.00;0} m",d=>PlayerPrefs.SetFloat("lift",lift=Mathf.Clamp(lift+d*.1f,-.3f,1.2f)));
-            Adjust(519,"Room light",$"{lights:P0}",d=>PlayerPrefs.SetFloat("lights",lights=Mathf.Clamp01(lights+d*.1f)));
-            Adjust(618,"Volume",$"{volume}%",d=>
-            {
-                PlayerPrefs.SetInt("volume",volume=Mathf.Clamp(volume+d*5,0,100));
-                player?.SetVolume(volume);
-            });
-            panel.Button("Recenter",50,740,325,Center);
-            panel.Button("Look around",398,740,401,()=>{ preview=true; panel.Visible=false; });
-            panel.Button("Seat    /    "+Rooms.Seats[scene][SeatIndex].Name,827,740,535,()=>Push(ChooseSeat),true);
-        }
     }
 }

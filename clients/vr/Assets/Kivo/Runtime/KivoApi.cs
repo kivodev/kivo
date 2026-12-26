@@ -43,7 +43,7 @@ namespace Kivo.VR
                 { Timeout = TimeSpan.FromSeconds(45) };
             http.DefaultRequestHeaders.Add("Kivo-App", "kivo-vr");
             http.DefaultRequestHeaders.Add("Kivo-Platform", Platform);
-            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.6");
+            http.DefaultRequestHeaders.Add("Kivo-App-Version", "0.1.7");
             Token = token;
         }
 
@@ -142,8 +142,8 @@ namespace Kivo.VR
             return await response.Content.ReadAsByteArrayAsync();
         }
 
-        public Task<byte[]> Artwork(string id, CancellationToken cancel) =>
-            Request("GET", $"images/{Uri.EscapeDataString(id)}?width=480", null, cancel);
+        public Task<byte[]> Artwork(string id, CancellationToken cancel, int width=480) =>
+            Request("GET", $"images/{Uri.EscapeDataString(id)}?width={width}", null, cancel);
 
         public async Task<JObject> Send(string method, string path, object body = null, CancellationToken cancel = default)
         {

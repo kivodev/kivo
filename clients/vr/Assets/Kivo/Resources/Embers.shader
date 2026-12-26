@@ -22,6 +22,7 @@ Shader "Kivo/Embers" {
             o.uv=i.uv;
             return o;
         }
+        float _HouseLights;
         float n(float2 p) {
             float3 q=frac(p.xyx*.1031);
             q+=dot(q,q.yzx+33.33);
@@ -39,7 +40,7 @@ Shader "Kivo/Embers" {
             float heat=(.38+curl-uv.y-1.46*pow(abs(uv.x-.5),1.7))*2.3;
             float falloff=smoothstep(0,.18,uv.y)*smoothstep(0,.24,min(uv.x,1-uv.x));
             float3 color=lerp(float3(1,.042,.001),float3(1,.63,.091),saturate(heat-.32));
-            return float4(color*smoothstep(0,.5,heat)*falloff,1);
+            return float4(color*smoothstep(0,.5,heat)*falloff*saturate(_HouseLights*1.45),1);
         }
         ENDCG
     }

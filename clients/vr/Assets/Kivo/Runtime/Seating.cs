@@ -34,11 +34,15 @@ namespace Kivo.VR
                 new Seat("Center",0,0,0), new Seat("Front",0,-Rise*2,RowPitch*2),
                 new Seat("Upper",0,Rise*2,-RowPitch*2),
                 new Seat("Left",-SeatPitch*3,0,0), new Seat("Right",SeatPitch*3,0,0)
-            }
+            },
+            new[] { new Seat("Bridge",0,0,0), new Seat("Port",-2,0,-1.35f), new Seat("Starboard",2,0,-1.35f) },
+            new[] { new Seat("Pier",0,0,0), new Seat("Lantern",-2,0,-1.35f), new Seat("Shore",2,0,-1.35f) },
+            new[] { new Seat("Log",0,0,0), new Seat("Pines",-2,0,-1.35f), new Seat("Embers",2,0,-1.35f) }
         };
 
         public void Sit(int index)
         {
+            if (earthrise) earthrise.gameObject.SetActive(index==2);
             var eye=Seats[environment][index].Eye;
             var facing=Quaternion.LookRotation(Vector3.forward*distance-new Vector3(eye.x,0,eye.z));
             root.localRotation=Quaternion.Inverse(facing);
@@ -51,7 +55,9 @@ namespace Kivo.VR
         bool moving;
         Material veil;
         Renderer curtain;
-        int SeatIndex => Mathf.Clamp(PlayerPrefs.GetInt("seat."+scene,0),0,Rooms.Seats[scene].Length-1);
+        bool Giant => scene==2 && giant;
+        bool giant;
+        int SeatIndex => Giant ? 1 : Mathf.Clamp(PlayerPrefs.GetInt("seat."+scene,0),0,Rooms.Seats[scene].Length-1);
 
         void ChooseSeat()
         {
@@ -72,12 +78,12 @@ namespace Kivo.VR
             panel.Label("Current seat    /    "+seats[SeatIndex].Name,44,748,1352,66,31,Muted,TextAnchor.MiddleCenter);
         }
 
-        void Move(int destination,int? seat=null)
+        void Move(int destination,int? seat=null,bool? preset=null)
         {
-            if (!moving) StartCoroutine(ChangeView(destination,seat));
+            if (!moving) StartCoroutine(ChangeView(destination,seat,preset));
         }
 
-        IEnumerator ChangeView(int destination,int? seat)
+        IEnumerator ChangeView(int destination,int? seat,bool? preset)
         {
             moving=true;
             if (!veil)
@@ -107,23 +113,20 @@ namespace Kivo.VR
                 PlayerPrefs.SetInt("scene",scene);
                 room.Dispose();
                 room=new Rooms(world,scene);
+                LoadRoom();
             }
-            if (seat.HasValue) PlayerPrefs.SetInt("seat."+scene,seat.Value);
+            if (seat.HasValue || preset.HasValue)
+            {
+                if (scene==2) PlayerPrefs.SetInt("theater.giant",(giant=preset??false)?1:0);
+                if (seat.HasValue) PlayerPrefs.SetInt("seat."+scene,seat.Value);
+            }
             room.Sit(SeatIndex);
             Center();
             if (seat.HasValue)
             {
                 Back();
-                if (player!=null)
-                {
-                    Back();
-                    panel.Visible=false;
-                }
-                else
-                {
-                    preview=true;
-                    panel.Visible=false;
-                }
+                preview=true;
+                panel.Visible=false;
             }
             else Settings();
             yield return null;

@@ -1,69 +1,168 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using static Kivo.VR.Panel;
 
 namespace Kivo.VR
 {
     internal sealed partial class Rooms
     {
+        static float Basin(float x,float z,float radius)
+        {
+            float r=Mathf.Sqrt(x*x+z*z)/radius;
+            if (r>1.85f) return 0;
+            float rim=r-1;
+            return radius*(.095f*Mathf.Exp(-rim*rim*29)-.26f*Mathf.Max(0,1-r*r));
+        }
+
+        static float LunarHeight(float x,float z)
+        {
+            float r=Mathf.Sqrt(x*x+z*z);
+            float flats=Mathf.SmoothStep(0,1,(r-3)/9);
+            float hills=Mathf.SmoothStep(0,1,(r-19)/62);
+            float n=Mathf.PerlinNoise(12+x*.034f,21+z*.034f);
+            float detail=Mathf.PerlinNoise(22+x*.31f,33+z*.31f);
+            float h=-1.34f+.12f*(detail-.5f)+.05f*Mathf.PerlinNoise(x*2+31,z*2+49);
+            h+=flats*(.78f*(n-.5f)+.32f*detail);
+            h+=hills*(2+11*n+3*Mathf.PerlinNoise(x*.12f+11,z*.12f+33)+1.2f*detail);
+            h+=Basin(x+10,z-9,6.4f)+Basin(x-16,z-5,7.4f)+Basin(x-3,z-26,13);
+            h+=Basin(x+5,z+7,3.8f)+Basin(x-6,z+4,2.3f)+Basin(x+2,z-3,.84f);
+            h+=Basin(x-1.7f,z-2,.62f)+Basin(x+3,z-1,.42f);
+            return h;
+        }
+
         void Moon()
         {
-            var sun = LightAt(0xfff5e1,0,0,0,1.36f,100);
-            sun.type=LightType.Directional;
-            sun.transform.localRotation=Quaternion.Euler(21,-62,0);
-            sun.shadows=LightShadows.Soft;
+            var regolith=Own(new Material(Resources.Load<Shader>("Regolith")));
+            // Spend most vertices on the first few metres. Cast shadows along the
+            // height field once, including the silhouettes of rocks, without a shadow map.
+            const int side=241, mid=side/2;
+            var axis=new float[side];
+            for(int i=0;i<side;i++)
+            {
+                float d=Mathf.Abs(i-mid);
+                axis[i]=Mathf.Sign(i-mid)*(.084f*d+101*Mathf.Pow(d/mid,4));
+            }
+            var ground=new Vector3[side*side];
+            var occluders=new float[ground.Length];
+            var colors=new Color[ground.Length];
+            var faces=new int[6*(side-1)*(side-1)];
+            int f=0;
+            for(int j=0;j<side;j++)
+                for(int i=0;i<side;i++)
+                {
+                    int k=i+side*j;
+                    var p=new Vector3(axis[i],LunarHeight(axis[i],axis[j]),axis[j]);
+                    ground[k]=p;
+                    occluders[k]=p.y;
+                    if (i==0 || j==0) continue;
+                    faces[f++]=k-side-1; faces[f++]=k-1; faces[f++]=k;
+                    faces[f++]=k; faces[f++]=k-side; faces[f++]=k-side-1;
+                }
+            var rocks=new List<Vector3>();
+            var tint=new List<Color>();
+            var indices=new List<int>();
+            for(int b=0;b<570;b++)
+            {
+                float x=R()*35-17.5f,z=R()*34-17;
+                float r=.028f+.38f*Mathf.Pow(R(),5);
+                if (x*x+z*z<1.3f || Mathf.Abs(z+1.8f)<1 && Mathf.Abs(Mathf.Abs(x)-2.5f)<1) continue;
+                if (Mathf.Abs(x)>6 && b%11==0) r*=2.8f;
+                float y=LunarHeight(x,z)-r*.13f,h=r*(.5f+.52f*R());
+                float shade=.46f+.47f*R();
+                var center=new Vector3(x,y,z);
+                var peak=center+new Vector3((R()-.5f)*r,h,(R()-.5f)*r);
+                var rim=new Vector3[7];
+                var foot=new Vector3[7];
+                for(int k=0;k<7;k++)
+                {
+                    float angle=(k+R()*.36f)*2*Mathf.PI/7;
+                    var dir=new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*(r*(.7f+.4f*R()));
+                    foot[k]=center+dir-Vector3.up*r*.35f;
+                    rim[k]=center+dir*(.51f+.38f*R())+Vector3.up*(h*(.38f+.48f*R()));
+                }
+                void Face(Vector3 a,Vector3 c,Vector3 d)
+                {
+                    foreach(var p in new[]{a,c,d})
+                    {
+                        indices.Add(rocks.Count);
+                        rocks.Add(p);
+                        tint.Add(new Color(1,shade,0));
+                    }
+                }
+                for(int k=0;k<7;k++)
+                {
+                    int next=(k+1)%7;
+                    Face(peak,rim[k],rim[next]);
+                    Face(rim[k],foot[k],foot[next]);
+                    Face(rim[k],foot[next],rim[next]);
+                }
+                for(int j=0;j<side;j++)
+                {
+                    if (Mathf.Abs(axis[j]-z)>r) continue;
+                    for(int i=0;i<side;i++)
+                    {
+                        float u=(axis[i]-x)/r,v=(axis[j]-z)/r;
+                        float silhouette=1-u*u-v*v;
+                        if (silhouette>0) occluders[i+side*j]=Mathf.Max(occluders[i+side*j],y+h*silhouette);
+                    }
+                }
+            }
+            for (int j=0;j<side;j++)
+            {
+                float shadow=-1000;
+                for (int i=0;i<side;i++)
+                {
+                    int k=i+j*side;
+                    if(i>0) shadow-=.225f*(axis[i]-axis[i-1]);
+                    colors[k]=new Color(Mathf.Clamp01(.95f+(ground[k].y-shadow)*18),1,0);
+                    shadow=Mathf.Max(shadow,occluders[k]);
+                }
+            }
+            void Surface(Vector3[] points,int[] triangles,Color[] albedo)
+            {
+                var mesh=Own(new Mesh {indexFormat=IndexFormat.UInt32,vertices=points,triangles=triangles,colors=albedo});
+                mesh.RecalculateNormals();
+                Draw(mesh,regolith);
+            }
+            Surface(ground,faces,colors);
+            Surface(rocks.ToArray(),indices.ToArray(),tint.ToArray());
 
-            const int edge=221;
-            var vertices=new Vector3[edge*edge];
-            var triangles=new int[6*(edge-1)*(edge-1)];
-            int index=0;
-            for (int i=0;i<edge;i++)
-                for (int j=0;j<edge;j++)
-                {
-                    int a=i*edge+j;
-                    float x=(i-edge/2)*.69f,z=(j-edge/2)*.69f;
-                    float distance=new Vector2(x,z).magnitude;
-                    float crater=new Vector2(x+9,z-8).magnitude;
-                    float ridge=Mathf.PerlinNoise(x*.088f+31,z*.084f+17)*7+R()*.83f;
-                    float height=-1.4f+ridge*Mathf.SmoothStep(0,1,(distance-7)/30)+.085f*R()
-                        +.7f*Mathf.Exp(-Mathf.Pow(crater-4,2))-.72f*Mathf.Exp(-crater*crater/12);
-                    vertices[a]=new Vector3(x,height,z);
-                    if (j==0 || i==0) continue;
-                    triangles[index++]=a-edge-1; triangles[index++]=a-edge; triangles[index++]=a;
-                    triangles[index++]=a; triangles[index++]=a-1; triangles[index++]=a-edge-1;
-                }
-            var ground=Own(new Mesh {vertices=vertices,triangles=triangles});
-            ground.RecalculateNormals();
-            Draw(ground,Paint(0x858492));
-            for (int i=0;i<450;i++)
+            Stars();
+            var earth=Own(new Material(Resources.Load<Shader>("Globe")) { mainTexture=Resources.Load<Texture2D>("BlueMarble") });
+            earth.SetFloat("_Earth",1);
+            earthrise=Dynamic(PrimitiveType.Quad,earth);
+            earthrise.localPosition=new Vector3(85,31,90);
+            earthrise.localRotation=Quaternion.LookRotation(earthrise.localPosition);
+            earthrise.localScale=Vector3.one*20;
+            earthrise.gameObject.SetActive(false);
+        }
+
+        Transform earthrise;
+
+        void Stars()
+        {
+            // Distant pinpoints use one mesh. Vary brightness more than angular size.
+            var stars=new List<Vector3>();
+            var starlight=new List<Color>();
+            var order=new List<int>();
+            for (int i=0;i<1560;i++)
             {
-                float x=R()*30-15,z=R()*30-15,size=.04f+Mathf.Pow(R(),5)*.61f;
-                if (x*x+z*z<1.6f) continue;
-                Put(PrimitiveType.Cube,Paint(i%2==0?0x75737d:0x96959c),x,-1.36f,z,size,size*.75f,size*1.24f,46*R(),48*R(),170*R());
-            }
-            for (int i=0;i<3200;i++)
-            {
-                float azimuth=R()*Mathf.PI*2,y=R(),r=Mathf.Sqrt(1-y*y);
-                float s=.047f+Mathf.Pow(R(),7)*.16f;
-                Strip(i%3==0?0xa3c5ff:0xfff8e9,100*r*Mathf.Sin(azimuth),100*y,100*r*Mathf.Cos(azimuth),s,s,s);
-            }
-            var globe=Own(new Texture2D(1024,512,TextureFormat.RGB24,true));
-            var pixels=new Color32[globe.width*globe.height];
-            for (int y=0;y<globe.height;y++)
-                for (int x=0;x<globe.width;x++)
+                float az=R()*Mathf.PI*2,y=R(),r=Mathf.Sqrt(1-y*y);
+                Vector3 d=new Vector3(Mathf.Sin(az)*r,y,Mathf.Cos(az)*r);
+                float m=Mathf.Pow(R(),5);
+                Vector3 right=Vector3.Cross(d,Vector3.up).normalized*(.076f+.104f*m);
+                Vector3 up=Vector3.Cross(right,d);
+                var c=new Color(.69f,.8f,1)*(.15f+.8f*m);
+                int n=stars.Count;
+                foreach(var v in new[]{-right-up,-right+up,right+up,right-up})
                 {
-                    float u=x/1024f,v=y/512f;
-                    float land=0;
-                    for (int octave=1;octave<=32;octave*=2)
-                        land+=(Mathf.PerlinNoise(u*14*octave,v*7*octave)-.5f)/octave;
-                    float cloud=Mathf.PerlinNoise(u*40,v*58+land*2)+.24f*Mathf.PerlinNoise(u*183,v*152);
-                    var c=land>.083f?Color.Lerp(Hex(0x427259),Hex(0xd3b18c),land*2):Hex(0x175ca5);
-                    pixels[x+1024*y]=Color.Lerp(c,Color.white,(cloud-.48f)*2.4f+Mathf.Pow(Mathf.Abs(2*v-1),9));
+                    stars.Add(d*154+v);
+                    starlight.Add(c);
                 }
-            globe.SetPixels32(pixels);
-            globe.Apply(true,true);
-            var earth=Own(new Material(Resources.Load<Shader>("Globe")) {mainTexture=globe});
-            Put(PrimitiveType.Sphere,earth,22,14,29,12,12,12,-18,0,46);
+                order.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            }
+            var sky=Own(new Mesh {vertices=stars.ToArray(),triangles=order.ToArray(),colors=starlight.ToArray()});
+            Draw(sky,Own(new Material(Resources.Load<Shader>("Globe"))));
         }
     }
 }

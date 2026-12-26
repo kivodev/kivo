@@ -9,14 +9,19 @@ namespace Kivo.VR
     internal sealed class Panel
     {
         public const int Width = 1440, Height = 860;
-        public static Color Ink => Hex(0x0c1020);
-        public static Color Muted => Hex(0xbabfd7);
-        public static Color Accent => Hex(0x8bdcd5);
-        public static Color Tile => Hex(0x202a40);
+        public static Color Ink => Hex(0x0d0e12);
+        public static Color Muted => Hex(0xb5bac6);
+        public static Color Accent => Hex(0x8b9cff);
+        public static Color Tile => Hex(0x262a34);
         public static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
         readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         readonly Sprite tile;
-        readonly RectTransform canvas;
+        readonly RectTransform canvas, wing;
+        RectTransform container;
+        public const int RailWidth=302;
+        public bool HasRail => wing.gameObject.activeSelf;
+        public bool Navigating { get; private set; }
+        Target focus;
         readonly List<Target> targets = new();
         public Transform Root => canvas;
         public bool Visible { get => canvas.gameObject.activeSelf; set => canvas.gameObject.SetActive(value); }
@@ -27,8 +32,10 @@ namespace Kivo.VR
             public Image background;
             public Color normal;
             public Action<float> select;
-            public bool vertical;
+            public bool vertical, side;
+            public Vector2 Center => rect.center - (side ? Vector2.right*(RailWidth+28) : Vector2.zero);
             public Action hover;
+            public Action<int> adjust;
         }
 
         public Panel(Transform parent, Camera camera)
@@ -42,6 +49,14 @@ namespace Kivo.VR
             var surface = go.GetComponent<Canvas>();
             surface.renderMode = RenderMode.WorldSpace;
             surface.worldCamera = camera;
+            container=canvas;
+            wing=(RectTransform)new GameObject("Navigation",typeof(RectTransform)).transform;
+            wing.SetParent(canvas,false);
+            wing.pivot=new Vector2(1,.5f);
+            wing.sizeDelta=new Vector2(RailWidth,Height);
+            wing.localPosition=new Vector3(-Width/2-24,0,0);
+            wing.localRotation=Quaternion.Euler(0,-31,0);
+            wing.gameObject.SetActive(false);
             var texture = new Texture2D(32, 32, TextureFormat.RGBA32, false);
             for (int y = 0; y < 32; y++)
                 for (int x = 0; x < 32; x++)
@@ -57,11 +72,28 @@ namespace Kivo.VR
         public void Clear()
         {
             targets.Clear();
-            foreach (Transform child in canvas)
+            focus=null;
+            wing.gameObject.SetActive(false);
+            ClearChildren(wing);
+            ClearChildren(canvas);
+        }
+
+        void ClearChildren(Transform parent)
+        {
+            foreach (Transform child in parent)
             {
+                if (child==wing) continue;
                 child.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(child.gameObject);
             }
+        }
+
+        public void Sidebar(Action compose)
+        {
+            container=wing;
+            wing.gameObject.SetActive(true);
+            try { compose(); }
+            finally { container=canvas; }
         }
 
         T Add<T>(float x, float y, float w, float h) where T : Graphic
@@ -69,7 +101,7 @@ namespace Kivo.VR
             var go = new GameObject(typeof(T).Name, typeof(RectTransform), typeof(T));
             var item = go.GetComponent<T>();
             var rect = item.rectTransform;
-            rect.SetParent(canvas, false);
+            rect.SetParent(container, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0,1);
             rect.anchoredPosition = new Vector2(x, -y);
             rect.sizeDelta = new Vector2(w,h);
@@ -111,10 +143,10 @@ namespace Kivo.VR
             return label;
         }
 
-        public Image Area(float x,float y,float w,float h,Color color,Action<float> hit,bool vertical=false,Action hover=null)
+        public Image Area(float x,float y,float w,float h,Color color,Action<float> hit,bool vertical=false,Action hover=null,Action<int> adjust=null)
         {
             var bg = Box(x,y,w,h,color);
-            targets.Add(new Target { rect = new Rect(x,y,w,h), normal = color, background = bg, select = hit });
+            targets.Add(new Target { rect = new Rect(x,y,w,h), normal = color, background = bg, select = hit, vertical=vertical, hover=hover, adjust=adjust, side=container==wing });
             return bg;
         }
 
@@ -129,19 +161,78 @@ namespace Kivo.VR
             foreach (var target in targets) target.background.color = target.normal;
         }
 
+        void Highlight(Target target)
+        {
+            target.background.color=Color.Lerp(target.normal,Color.white,.28f);
+            target.hover?.Invoke();
+        }
+
+        public void Prefer(Image element)
+        {
+            if (Navigating) focus=targets.Find(t=>t.background==element);
+        }
+
+        public void Navigate(Vector2 dir, bool submit)
+        {
+            if (!Visible) return;
+            Navigating=true;
+            if (focus!=null && (!focus.background || !focus.background.isActiveAndEnabled)) focus=null;
+            if (focus?.adjust!=null && dir.x!=0)
+            {
+                var rect=focus.rect;
+                focus.adjust(dir.x>0?1:-1);
+                focus=targets.Find(t=>t.rect==rect && !t.side);
+                return;
+            }
+            Target best=null;
+            float score=float.PositiveInfinity;
+            foreach (var t in targets)
+            {
+                if (!t.background.isActiveAndEnabled || t.vertical) continue;
+                if (focus==null)
+                {
+                    if (!t.side) { best=t; break; }
+                    continue;
+                }
+                var v=t.Center-focus.Center;
+                float along=Vector2.Dot(v,dir);
+                if (along<=1) continue;
+                float cross=Mathf.Abs(v.x*dir.y-v.y*dir.x);
+                if (dir.y!=0 && t.side!=focus.side) continue;
+                if (dir.x!=0 && cross>Mathf.Max(focus.rect.height,t.rect.height)*.65f && t.side==focus.side) continue;
+                float cost=along+cross*3;
+                if (cost<score) { score=cost; best=t; }
+            }
+            if (best!=null) focus=best;
+            if (focus==null) return;
+            Highlight(focus);
+            if (submit && focus.adjust==null) focus.select(.5f);
+        }
+
         public bool Point(Ray ray, bool pressed, out Vector3 end)
         {
-            end = ray.GetPoint(1.5f);
-            if (!Visible || !new Plane(canvas.forward, canvas.position).Raycast(ray,out float distance)) return false;
-            var p = canvas.InverseTransformPoint(ray.GetPoint(distance));
-            var pixel = new Vector2(p.x + Width/2, Height/2 - p.y);
-            if (pixel.x < 0 || pixel.y < 0 || pixel.x > Width || pixel.y > Height) return false;
-            end = ray.GetPoint(Mathf.Max(0,distance-.02f));
+            end=ray.GetPoint(1.5f);
+            if (!Visible) return false;
+            if (pressed) Navigating=false;
+            if (Navigating) return false;
+            if (Hit(canvas,Width,ray,pressed,ref end)) return true;
+            return HasRail && Hit(wing,RailWidth,ray,pressed,ref end);
+        }
+
+        public void UsePointer() => Navigating=false;
+
+        bool Hit(RectTransform plane,int width,Ray ray,bool pressed,ref Vector3 end)
+        {
+            if (!new Plane(plane.forward,plane.position).Raycast(ray,out float distance)) return false;
+            var p=plane.InverseTransformPoint(ray.GetPoint(distance));
+            var pixel=new Vector2(p.x+width*plane.pivot.x,Height/2-p.y);
+            if (pixel.x<0 || pixel.y<0 || pixel.x>width || pixel.y>Height) return false;
+            end=ray.GetPoint(Mathf.Max(0,distance-.02f));
             foreach (var target in targets)
             {
-                if (!target.background.isActiveAndEnabled || !target.rect.Contains(pixel)) continue;
-                target.background.color = Color.Lerp(target.normal, Color.white,.27f);
-                target.hover?.Invoke();
+                if (target.side!=(plane==wing) || !target.background.isActiveAndEnabled || !target.rect.Contains(pixel)) continue;
+                focus=target;
+                Highlight(target);
                 if (pressed) target.select(target.vertical ? (pixel.y-target.rect.y)/target.rect.height : (pixel.x-target.rect.x)/target.rect.width);
                 return true;
             }
