@@ -26,9 +26,9 @@ namespace Kivo.VR
             }
         }
 
-        void Hearth()
+        void Hearth(bool winter=false)
         {
-            var sky=Own(new Material(Resources.Load<Shader>("Dusk")));
+            var sky=Own(new Material(Resources.Load<Shader>(winter?"Vista":"Dusk")));
             Put(PrimitiveType.Sphere,sky,0,0,0,200,200,200);
             for (int i=-21;i<=21;i++)
                 Box(i%3==0?0x604536:0x725442,i*.32f,-1.255f,.65f,.319f,.11f,10.4f,true);
@@ -39,7 +39,8 @@ namespace Kivo.VR
                 Box(Iron,-6.72f,1.282f,i*1.6f+.36f,.097f,5.2f,.056f);
                 Box(Iron,i*2.2f,1.282f,-4.47f,.062f,5.2f,.092f);
             }
-            for (int i=0;i<24;i++)
+            if (winter) Snowfall();
+            else for (int i=0;i<24;i++)
                 Box(0x73513a,-6.54f,1.3f,4.99f-i*.095f,.214f,5.2f,.052f,true);
             Box(0x403a39,0,1.3f,5.38f,13.7f,5.3f,.19f);
             for (int i=-4;i<=4;i++)

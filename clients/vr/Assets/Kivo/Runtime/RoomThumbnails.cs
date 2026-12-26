@@ -9,7 +9,7 @@ namespace Kivo.VR
     public static class RoomThumbnails
     {
         // Run in the graphics-enabled editor before building a player. These are static
-        // views of the actual rooms, so the headset never runs six preview cameras.
+        // views of the actual rooms, so the headset never runs preview cameras.
         [MenuItem("Kivo/Render room thumbnails")]
         public static void Render()
         {
@@ -28,8 +28,6 @@ namespace Kivo.VR
             const int width=512,height=288;
             var target=RenderTexture.GetTemporary(width,height,24);
             var image=new Texture2D(width,height,TextureFormat.RGB24,false);
-            float[] yaw={-29,0,69,36,-28,8};
-            float[] pitch={0,6,1,3,3,4};
             var origin=new GameObject("Stage");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(origin,preview);
             int lights=QualitySettings.pixelLightCount;
@@ -37,11 +35,11 @@ namespace Kivo.VR
             try
             {
                 camera.targetTexture=target;
-                for(int i=0;i<Rooms.Names.Length;i++)
+                for(int i=0;i<Rooms.All.Count;i++)
                 {
                     using var room=new Rooms(origin.transform,i);
                     room.Tick(null,1,0,.85f,false);
-                    camera.transform.rotation=Quaternion.Euler(pitch[i],yaw[i],0);
+                    camera.transform.rotation=Quaternion.Euler(Rooms.All[i].Pitch,Rooms.All[i].Yaw,0);
                     camera.Render();
                     RenderTexture.active=target;
                     image.ReadPixels(new Rect(0,0,width,height),0,0);

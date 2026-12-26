@@ -14,6 +14,10 @@ namespace Kivo.VR
             return radius*(.095f*Mathf.Exp(-rim*rim*29)-.26f*Mathf.Max(0,1-r*r));
         }
 
+        // One on the ground between the seats and the picture, fading to zero around it.
+        static float Stage(float x,float z) => (1-Mathf.SmoothStep(0,1,(Mathf.Abs(x)-5.5f)/2.2f))
+            *(1-Mathf.SmoothStep(0,1,(z-6.5f)/2.2f))*Mathf.SmoothStep(0,1,(z+2)/2);
+
         static float LunarHeight(float x,float z)
         {
             float r=Mathf.Sqrt(x*x+z*z);
@@ -27,7 +31,10 @@ namespace Kivo.VR
             h+=Basin(x+10,z-9,6.4f)+Basin(x-16,z-5,7.4f)+Basin(x-3,z-26,13);
             h+=Basin(x+5,z+7,3.8f)+Basin(x-6,z+4,2.3f)+Basin(x+2,z-3,.84f);
             h+=Basin(x-1.7f,z-2,.62f)+Basin(x+3,z-1,.42f);
-            return h;
+            // Keep crater rims below the largest picture and in front of it.
+            const float cap=-1.22f,soft=.07f;
+            float under=-soft*Mathf.Log(Mathf.Exp(-h/soft)+Mathf.Exp(-cap/soft));
+            return Mathf.Lerp(h,under,Stage(x,z));
         }
 
         void Moon()
@@ -68,6 +75,7 @@ namespace Kivo.VR
                 if (x*x+z*z<1.3f || Mathf.Abs(z+1.8f)<1 && Mathf.Abs(Mathf.Abs(x)-2.5f)<1) continue;
                 if (Mathf.Abs(x)>6 && b%11==0) r*=2.8f;
                 float y=LunarHeight(x,z)-r*.13f,h=r*(.5f+.52f*R());
+                if (Stage(x,z)>.5f) h=Mathf.Min(h,Mathf.Max(.04f,-1.16f-y));
                 float shade=.46f+.47f*R();
                 var center=new Vector3(x,y,z);
                 var peak=center+new Vector3((R()-.5f)*r,h,(R()-.5f)*r);
@@ -128,16 +136,7 @@ namespace Kivo.VR
             Surface(rocks.ToArray(),indices.ToArray(),tint.ToArray());
 
             Stars();
-            var earth=Own(new Material(Resources.Load<Shader>("Globe")) { mainTexture=Resources.Load<Texture2D>("BlueMarble") });
-            earth.SetFloat("_Earth",1);
-            earthrise=Dynamic(PrimitiveType.Quad,earth);
-            earthrise.localPosition=new Vector3(85,31,90);
-            earthrise.localRotation=Quaternion.LookRotation(earthrise.localPosition);
-            earthrise.localScale=Vector3.one*20;
-            earthrise.gameObject.SetActive(false);
         }
-
-        Transform earthrise;
 
         void Stars()
         {

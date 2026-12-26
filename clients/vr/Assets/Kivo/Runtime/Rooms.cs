@@ -23,7 +23,7 @@ namespace Kivo.VR
         Light fire;
         float dim=-1;
         public bool Blackout { get; set; }
-        public static readonly string[] Names={"Hearth","Moon","Theater","Orbit","Lakeside","Campfire"};
+        Place place => All[environment];
 
         float R() => (float)random.NextDouble();
         T Own<T>(T obj) where T:Object { owned.Add(obj); return obj; }
@@ -33,18 +33,17 @@ namespace Kivo.VR
             root = new GameObject("Environment").transform;
             root.SetParent(parent,false);
             environment=scene;
-            distance = scene==0 ? 4.75f : scene==2 ? 12 : scene==5 ? 7.7f : 6;
+            distance=place.Distance;
             screen = Dynamic(PrimitiveType.Quad, surface = Own(new Material(Resources.Load<Shader>("Lamp"))));
 #if !UNITY_ANDROID || UNITY_EDITOR
             surface.mainTextureScale = new Vector2(1,-1);
             surface.mainTextureOffset = Vector2.up;
 #endif
             frame = Dynamic(PrimitiveType.Cube,Paint(0x090910));
-            if (scene==0) Hearth();
-            else if (scene==1) Moon();
-            else if (scene==2) Theater();
-            else if (scene==3) Orbit();
-            else Outdoors(scene==5);
+            place.Build(this);
+            Finish();
+            if (place.Curved)
+                screen.GetComponent<MeshFilter>().sharedMesh=frame.GetComponent<MeshFilter>().sharedMesh=Curve(1.5f);
             foreach (var pair in groups)
             {
                 var mesh=Own(new Mesh {indexFormat=IndexFormat.UInt32});
@@ -69,7 +68,7 @@ namespace Kivo.VR
         {
             int key=rgb|(glow?1<<24:0)|(wood?1<<25:0);
             if (palette.TryGetValue(key,out var material)) return material;
-            material=Own(new Material(Resources.Load<Shader>(glow?"Lamp":environment==2?"Auditorium":"Finish")) { color=Hex(rgb) });
+            material=Own(new Material(Resources.Load<Shader>(glow?"Lamp":place.Id==2?"Auditorium":"Finish")) { color=Hex(rgb) });
             if (!glow)
             {
                 if (wood) material.SetFloat("_Grain",1);
@@ -127,9 +126,12 @@ namespace Kivo.VR
         public void Tick(Texture image,float scale,float lift,float brightness,bool watching)
         {
             var t=Time.unscaledTime;
-            float target=Mathf.Lerp(.04f,1,brightness)*(watching?.46f:1);
+            float target=Mathf.Lerp(.04f,1,brightness)*(watching?place.Watching:1);
+            bool first=dim<0;
             dim=dim<0 ? target : Mathf.MoveTowards(dim,target,Time.unscaledDeltaTime*.88f);
             Shader.SetGlobalFloat("_HouseLights",dim);
+            float lick=.8f+.4f*Mathf.PerlinNoise(t*2.7f,.5f)+.1f*(Mathf.PerlinNoise(t*9,7)-.5f);
+            Shader.SetGlobalVector("_Flame",Linear(0xff9a52,lick));
             foreach (var pair in palette)
                 if ((pair.Key & (1<<24))!=0)
                     pair.Value.color=Hex(pair.Key & 0xffffff)*Mathf.Lerp(.06f,1,dim);
@@ -139,20 +141,21 @@ namespace Kivo.VR
                 lamp.intensity=power*dim*(lamp==fire?.93f+.12f*Mathf.Sin(t*11)+.08f*Mathf.Sin(t*7):1);
             scenery.gameObject.SetActive(!Blackout);
             screen.gameObject.SetActive(image);
-            frame.gameObject.SetActive(!Blackout && (image || environment==0 || environment==2));
+            frame.gameObject.SetActive(!Blackout && (image || place.FrameWhenIdle));
             surface.mainTexture=image;
-            float width=(environment==0 ? 5.82f : environment==2 ? 13.4f : environment==5 ? 9.55f : 8.1f)*scale;
+            Spill(image,first);
+            float width=place.Width*Mathf.Min(scale,place.LargestScale);
             float heightLimit=width*9/16;
             float aspect=image ? (float)image.width/image.height : 16f/9;
             float h=Mathf.Min(width/aspect,heightLimit);
             float w=h*aspect;
-            float floor=environment==2?-2.25f:environment==1?-1.06f:-.85f;
-            float y=Mathf.Max(lift+(environment==2?1.75f:1f),h/2+floor);
-            if (environment==0) y=Mathf.Min(3.48f-h/2,y);
+            float y=Mathf.Max(lift+place.Centre,h/2+place.Floor);
+            if (place.Top>0) y=Mathf.Max(h/2+place.Floor,Mathf.Min(place.Top-h/2,y));
             screen.localPosition=new Vector3(0,y,distance);
             screen.localScale=new Vector3(w,h,1);
+            Shader.SetGlobalVector("_ScreenShape",new Vector4(y,distance,w,h));
             frame.localPosition=screen.localPosition+Vector3.forward*.065f;
-            frame.localScale=new Vector3(w+.125f,h+.125f,.11f);
+            frame.localScale=place.Curved ? new Vector3(w+.4f,h+.4f,1) : new Vector3(w+.125f,h+.125f,.11f);
         }
 
         public void Dispose()

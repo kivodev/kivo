@@ -4,8 +4,8 @@
 /UserSettings/
 /obj/
 /Builds/
-/Assets/Kivo/Resources/Room[0-5].jpg
-/Assets/Kivo/Resources/Room[0-5].jpg.meta
+/Assets/Kivo/Resources/Room*.jpg
+/Assets/Kivo/Resources/Room*.jpg.meta
 *.csproj
 !Tests/*.csproj
 *.sln*

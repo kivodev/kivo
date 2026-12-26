@@ -67,7 +67,7 @@ namespace Kivo.VR
             headPointer.gameObject.SetActive(false);
             server = PlayerPrefs.GetString("server","https://");
             volume = PlayerPrefs.GetInt("volume",75);
-            scene = Mathf.Clamp(PlayerPrefs.GetInt("scene",0),0,Rooms.Names.Length-1);
+            scene = Rooms.Find(PlayerPrefs.GetInt("scene",0));
             room = new Rooms(world,scene);
             LoadRoom();
             room.Sit(SeatIndex);

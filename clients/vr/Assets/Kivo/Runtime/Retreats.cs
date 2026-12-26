@@ -5,50 +5,17 @@ namespace Kivo.VR
 {
     internal sealed partial class Rooms
     {
-        void Orbit()
+        // Moves a tree outward until its boughs clear the largest picture from every seat.
+        float Aside(float x,float z,float reach)
         {
-            Stars();
-            var planet=Dynamic(PrimitiveType.Quad,Own(new Material(Resources.Load<Shader>("Giant"))));
-            planet.localPosition=new Vector3(82,-15,52);
-            planet.localRotation=Quaternion.LookRotation(planet.localPosition)*Quaternion.Euler(0,0,18);
-            planet.localScale=Vector3.one*120;
-
-            // Observation deck. Inlaid metal rings and radial seams give a stable horizon.
-            var origin=new Vector3(0,-1.24f,0);
-            Turn(Paint(0x181e2c),origin,new(4.88f,-.38f),new(4.88f,-.18f),new(4.72f,0),new(0,0));
-            foreach(float r in new[]{2.92f,3.87f,4.64f})
-                Turn(Paint(0x637695),origin,new(r+.035f,.004f),new(r,.004f));
-            Turn(Paint(0x91ccff,true),origin,new(4.68f,.012f),new(4.65f,.012f));
-            for (int i=0;i<40;i++)
+            if (z-reach>distance+.2f) return x;
+            float edge=place.Width*place.LargestScale/2+.1f,clear=0;
+            foreach (var seat in place.Seats)
             {
-                float a=9*i,rad=a*Mathf.Deg2Rad;
-                float x=Mathf.Sin(rad),z=Mathf.Cos(rad);
-                Box(0x090d18,x*3.8f,-1.233f,z*3.8f,.014f,.008f,1.7f,yaw:a);
-                if(z>.61f) continue;
-                Pad(0x303b52,new Vector3(4.52f*x,-1.01f,4.52f*z),new Vector3(.71f,.45f,.31f),.08f,a);
-                Put(PrimitiveType.Cube,Paint(0x9abfea,true),4.35f*x,-.99f,4.35f*z,.51f,.013f,.018f,yaw:a);
-                if(i%4==0)
-                {
-                    Post(0x556078,x*4.58f,-.56f,z*4.58f,.09f,1.28f);
-                    Strip(0xc1d9fd,x*4.58f,.086f,z*4.58f,.095f,.05f,.095f);
-                }
+                float along=Mathf.Clamp01((Mathf.Min(z+reach,distance)-seat.Eye.z)/(distance-seat.Eye.z));
+                clear=Mathf.Max(clear,Mathf.Lerp(Mathf.Abs(seat.Eye.x),edge,along));
             }
-            for(int i=8;i<32;i++)
-            {
-                float a=9*(i+.5f);
-                float x=4.56f*Mathf.Sin(a*Mathf.Deg2Rad),z=4.56f*Mathf.Cos(a*Mathf.Deg2Rad);
-                Box(0x77869d,x,.064f,z,.724f,.044f,.056f,yaw:a);
-                Put(PrimitiveType.Cube,Paint(0x90bef1,true),x,.09f,z,.711f,.009f,.032f,yaw:a);
-            }
-            foreach(var seat in Seats[3])
-            {
-                var p=seat.Eye;
-                Pad(0x929bad,p+new Vector3(0,-.93f,0),new Vector3(1.33f,.59f,1.08f),.22f);
-                Pad(0x293142,p+new Vector3(0,-.72f,0),new Vector3(1.13f,.25f,.95f),.16f);
-                Pad(0x485369,p+new Vector3(0,-.29f,-.48f),new Vector3(1.33f,1.19f,.23f),.13f,0,-14);
-            }
-            LightAt(0x88bdff,-2,1,-1,2.55f,7);
-            LightAt(0xffbf88,4,.85f,1,3.1f,8);
+            return z+reach<0 ? x : Mathf.Sign(x)*Mathf.Max(Mathf.Abs(x),clear+reach+.3f);
         }
 
         void Pines(bool camp)
@@ -63,6 +30,7 @@ namespace Kivo.VR
                 if (camp && z>0 && Mathf.Abs(x)<z*.9f && d<23) continue;
                 if (!camp && z>0) continue;
                 float h=camp && z>15 ? 4+R()*8 : 6+R()*13;
+                if (camp) x=Aside(x,z,.18f*h);
                 Post(0x392c27,x,h*.24f-1.84f,z,h*.025f,h*.65f);
                 for(int k=0;k<8;k++)
                 {
@@ -119,7 +87,7 @@ namespace Kivo.VR
                     sheet.localRotation=Quaternion.Euler(0,36*i,0);
                 }
                 fire=LightAt(0xff8834,0,-.73f,pit,4.5f,5.8f);
-                foreach(var seat in Seats[5]) Post(0x543427,seat.Eye.x,-.97f,seat.Eye.z,.56f,2.72f,90);
+                foreach(var seat in place.Seats) Post(0x543427,seat.Eye.x,-.97f,seat.Eye.z,.56f,2.72f,90);
                 for(int s=-1;s<=1;s+=2) Post(0x442615,s*3.46f,-.96f,2.45f,.59f,3,90,76*s);
             }
             else

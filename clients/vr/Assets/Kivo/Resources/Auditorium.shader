@@ -11,6 +11,22 @@ Shader "Kivo/Auditorium" {
         struct Output { float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
         float3 _Color;
         float _HouseLights, _Grain;
+        sampler2D _ScreenGlow;
+        float4 _ScreenShape; // centre height, distance, width, height
+
+        // The picture as three upright panels of light, each in its own average colour.
+        float3 screenLight(float3 p,float3 n) {
+            float3 sum=0;
+            float area=_ScreenShape.z*_ScreenShape.w/3;
+            for (int k=0;k<3;k++) {
+                float3 to=float3((k-1)*_ScreenShape.z/3,_ScreenShape.x,_ScreenShape.y)-p;
+                float d2=dot(to,to);
+                to/=sqrt(d2);
+                float3 c=tex2Dlod(_ScreenGlow,float4((k+.5)/3,.5,0,4.2)).rgb;
+                sum+=c*saturate(dot(n,to)*.85+.15)*saturate(to.z*1.1+.04)/(d2+area*.32);
+            }
+            return sum*area*.32;
+        }
         Output vert(Input i) {
             Output o;
             UNITY_SETUP_INSTANCE_ID(i);
@@ -55,7 +71,19 @@ Shader "Kivo/Auditorium" {
             }
             if (_Grain>.5) shade*=.75+.25*abs(n.x);
             float3 light=illumination*(.09+1.06*_HouseLights);
-            return float4(_Color*light*shade,1);
+            // The film only touches the seats, ceiling and stage. The timber keeps its own light.
+            if (x<9.2 && _Grain<.5) light+=screenLight(p,n)*2.2;
+            float3 c=_Color*light*shade;
+            // The dark stage holds a faint reflection of the picture.
+            if (p.z>9.3 && p.z<12.8 && n.y>.7 && p.y<-2.9) {
+                float3 eye=normalize(mul(unity_WorldToObject,float4(_WorldSpaceCameraPos,1)).xyz-p);
+                float3 ray=float3(-eye.x,eye.y,-eye.z);
+                float2 hit=(p+ray*(_ScreenShape.y-p.z)/max(ray.z,.05)).xy;
+                float2 uv=float2(hit.x/_ScreenShape.z+.5,(hit.y-_ScreenShape.x)/_ScreenShape.w+.5);
+                float2 edge=smoothstep(-.12,.1,uv)*smoothstep(-.12,.1,1-uv);
+                c+=tex2Dlod(_ScreenGlow,float4(saturate(uv),0,1.5)).rgb*edge.x*edge.y*(.03+.3*pow(1-saturate(eye.y),4));
+            }
+            return float4(c,1);
         }
         ENDCG
     }

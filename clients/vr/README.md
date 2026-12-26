@@ -55,12 +55,18 @@ Select the timeline to seek directly. The room panel controls screen size, eleva
 
 ## Room & screen
 
-Select a preview to change rooms. **Look around** hides the panel until you press a trigger or Back. **Blackout** hides the whole room until toggled off or another room is chosen. Screen size, height, lighting and seats are stored per room. Aim at a slider and press the trigger to set a value, or focus it and push left or right.
+Rooms are grouped under **Cinemas**, **Indoors**, **Outdoors** and **Space**. `Rooms.Tabs` lists the tabs and each room names its own. Select a preview to change rooms. A tab with more than six rooms scrolls with the right stick. To add a room, add an entry with an unused `Id` to `RoomList.cs` and render the previews again. **Look around** hides the panel until you press a trigger or Back. **Blackout** hides the whole room until toggled off or another room is chosen. Screen size, height, lighting and seats are stored per room. Aim at a slider and press the trigger to set a value, or focus it and push left or right.
 
 * Hearth has a fireside seat, sofa, window chair and daybed.
-* Moon has a landing site, crater rim and Earthrise. Only Earthrise shows Earth. The disc uses [NASA’s Blue Marble](https://commons.wikimedia.org/wiki/File:BlueMarble-2001-2002.jpg), NASA Goddard Space Flight Center, Reto Stöckli and the Blue Marble team.
+* Moon has a landing site, crater rim and overlook.
 * Theater has a **Giant screen** preset. It places you in the front row with a 125% screen. **Standard** restores the saved seat and size. Both preserve the source aspect ratio.
-* Orbit has a circular observation deck and a banded planet. Lakeside has a timber pier at sunset. Campfire has log seats in a pine clearing.
+* Starlight is a 1920s atmospheric picture palace. Its arcades, bell towers and cypress stand under a painted night sky. Seats are on the balcony, the main floor, in a private box and in the back row.
+* Grand Palace is an art deco house with seven telescoping arches lit from hidden coves.
+* Giant Hall has steep rows, a wrapped 25 m picture and rippled fins that pick up the film's color.
+* Drive-in parks you in a truck bed at the back of the lot. You can also sit in a lawn chair or on the cab roof.
+* Winter Hearth is the Hearth apartment at a snowy dusk. Snowed In is a timber cabin with a stone fireplace.
+* Lakeside has a timber pier at sunset. Still Lake and Northern Lights are night docks under an aurora. Campfire has log seats in a pine clearing. Canyon Camp has a tent and camper between red cliffs. Dunes is open sand after sunset.
+* Long Shadow is a shaded lunar valley. Open Orbit floats beside a ringed planet.
 
 When testing rooms, select each preview before and during playback. Check the saved seat, switch from Giant screen to Standard, try Blackout, check visibility of subtitles and ensure changing rooms never opens a second stream.
 
@@ -68,7 +74,7 @@ When testing rooms, select each preview before and during playback. Check the sa
 
 Use the editor pinned in ProjectVersion.txt with Android Build Support including SDK, NDK, OpenJDK and Windows Build Support (Mono). Git must be on PATH for Valve's pinned OpenXR package. On the mini run inside a fresh mini-build job with a disposable source copy, the Kivo environment and the Gradle lock. Unity's IPC socket needs a short TMPDIR path, so use a short symlink to the job's .tmpdir if necessary.
 
-In the Unity editor, run **Kivo → Render room thumbnails** before the first build and after changing room visuals. Then choose the target from the Kivo menu. The six generated previews are excluded from Git. For command-line builds, run the following from this directory.
+In the Unity editor, run **Kivo → Render room thumbnails** before the first build and after changing room visuals. Then choose the target from the Kivo menu. The generated previews are excluded from Git. For command-line builds, run the following from this directory.
 
 ```sh
 # Render preview art with a graphics device before a clean player build.
@@ -83,7 +89,7 @@ The APK in Builds/Frame uses Unity's local debug signature. Keep the signing key
 
 ## Implementation and limits
 
-* The world-space panel uses OpenXR aim poses. A fixed seated origin holds the environment, menu and aspect-fitted screen. Runtime-generated geometry is combined by material. Each environment releases its meshes and materials on exit.
+* The world-space panel uses OpenXR aim poses. A fixed seated origin holds the environment, menu and aspect-fitted screen. Runtime-generated geometry is combined by material. Each environment releases its meshes and materials on exit. The four large cinemas bake lamp light and occlusion into their vertices as they load. In the theater and those four, a 64 × 32 copy of the picture lights the room on the GPU with no readback.
 * The C# API adapter handles app sessions, authenticated artwork, browsing and Kivo play sessions. The decoder receives only the scoped media URL. No Kotlin bridge is required to open this project.
 * Android uses Media3 ExoPlayer with HLS and advertises H.264/AAC up to 1080p. A worker draws the decoder surface to an EGL buffer and passes RGBA frames to Unity through direct buffers. This path copies pixels and requires on-device performance testing. The player requests only the scoped play URL. Artwork uses the pinned Unity.WebP decoder with four concurrent loads and an in-memory texture cache. Windows uses libmpv with a software presentation buffer capped at 2560 × 1440. Neither path advertises HDR. Kivo handles subtitle burn-in.
 * This is a video client. Audiobooks, offline downloads, administrative settings and a dedicated Quest package are outside this first build. Search returns up to 100 results per kind. The offline contract tests exercise device linking, request construction, timeline behavior and playback recovery. Device playback and comfort require headset testing.
