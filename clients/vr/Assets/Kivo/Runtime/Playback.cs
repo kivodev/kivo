@@ -128,13 +128,16 @@ namespace Kivo.VR
             try
             {
                 var status = decoder.Poll();
-                if (status == MediaState.AudioStalled)
+                if (status == MediaState.AudioStalled || status == MediaState.OutputBlocked)
                 {
                     decoder.Dispose();
                     decoder = null;
                     AudioBlocked = true;
                     Loading = false;
-                    if (!audioRetried && !WithoutAudio) RestartAudio(false);
+                    // A stopped independent mixer clock affects every player. Opening more
+                    // movie tracks here just queues them behind the frozen output.
+                    RetryingAudio = false;
+                    if (status == MediaState.AudioStalled && !audioRetried && !WithoutAudio) RestartAudio(false);
                     else Report();
                     return;
                 }

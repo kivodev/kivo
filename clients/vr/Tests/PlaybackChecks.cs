@@ -98,6 +98,21 @@ sealed class PlaybackChecks : HttpMessageHandler
         Expect(current.Muted && play.Playing && play.Position==18500,"Continue without audio");
         play.RestartAudio(false);
         Expect(!current.Muted && current.Position==8500,"Restore sound");
+        int before=opens;
+        current.State=MediaState.OutputBlocked;
+        play.Tick();
+        Expect(play.AudioBlocked && !play.RetryingAudio && opens==before && current.Closed,
+            "Independent output stall during retry must not loop");
+        play.RestartAudio(false);
+        current.State=MediaState.Ready;
+        current.Position=21500;
+        play.Tick();
+        current.State=MediaState.OutputBlocked;
+        play.Tick();
+        Expect(play.AudioBlocked && opens==before+1 && current.Closed && play.Position==31500,
+            "Confirmed mixer stall skips automatic audio retry even after playback recovered");
+        play.RestartAudio(true);
+        Expect(current.Muted && current.Position==21500,"Bypass frozen output at the latest position");
         current.State=MediaState.TimedOut;
         play.Tick();
         Expect(play.Error?.Contains("timed out")==true && !play.Playing,"Timeout classification");

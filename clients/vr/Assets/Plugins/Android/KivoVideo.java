@@ -2,9 +2,14 @@ package watch.kivo.vr;
 
 import android.content.Context;
 import android.graphics.SurfaceTexture;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import android.opengl.*;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
 import androidx.media3.common.*;
@@ -14,6 +19,9 @@ import androidx.media3.exoplayer.ExoPlayer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import static android.opengl.EGL14.*;
 import static android.opengl.GLES20.*;
 import static android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
@@ -33,7 +41,8 @@ public final class KivoVideo implements Player.Listener {
     private FloatBuffer vertices;
     private int width, height;
     // Keep in sync with MediaState in MpvDecoder.cs.
-    private static final int OPENING=0, READY=1, ENDED=2, FAILED=3, AUDIO_STALLED=4, TIMED_OUT=5;
+    private static final int OPENING=0, READY=1, ENDED=2, FAILED=3, AUDIO_STALLED=4, TIMED_OUT=5, OUTPUT_BLOCKED=6;
+    private LeptonOutput output;
     private volatile int state;
     private boolean audioSelected, advancing;
     private volatile long position;
@@ -49,6 +58,19 @@ public final class KivoVideo implements Player.Listener {
         worker = new Handler(thread.getLooper());
         worker.post(() -> {
             try {
+                if (!withoutAudio && "Valve".equalsIgnoreCase(Build.MANUFACTURER)
+                        && "Lepton".equalsIgnoreCase(Build.MODEL)) {
+                    output = LeptonOutput.acquire();
+                    if (output != null) {
+                        // Avoid queuing yet another movie track behind a blocked output.
+                        while (!closed && !output.moved()) {
+                            if (output.stalled()) { blocked(); return; }
+                            SystemClock.sleep(40);
+                        }
+                        if (closed) return;
+                        Log.i("KivoVideo","Lepton output advancing");
+                    }
+                }
                 setupSurface();
                 player = new ExoPlayer.Builder(app)
                         .setRenderersFactory(new DefaultRenderersFactory(app).setEnableDecoderFallback(true))
@@ -71,6 +93,11 @@ public final class KivoVideo implements Player.Listener {
                         long next = player.getCurrentPosition();
                         advancing = player.isPlaying() && next > position;
                         position = next;
+                        if (output != null && !output.moved() && output.stalled()
+                                && audioSelected && player.isPlaying() && !advancing) {
+                            blocked();
+                            return;
+                        }
                         updateState();
                         worker.postDelayed(this,100);
                     }
@@ -91,11 +118,13 @@ public final class KivoVideo implements Player.Listener {
     }
 
     public void onPlayerError(PlaybackException e) {
+        if (closed || state >= ENDED) return;
         Throwable cause = e.getCause();
         boolean stuck = cause instanceof StuckPlayerException &&
                 ((StuckPlayerException)cause).stuckType == StuckPlayerException.STUCK_PLAYING_NO_PROGRESS;
         if ((stuck && audioSelected) || e.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
                 || e.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) {
+            if (output != null && !output.moved() && output.stalled()) { blocked(); return; }
             Log.w("KivoVideo","Audio output stalled " + e.getErrorCodeName());
             state = AUDIO_STALLED;
         } else if (e.errorCode == PlaybackException.ERROR_CODE_TIMEOUT ||
@@ -103,6 +132,10 @@ public final class KivoVideo implements Player.Listener {
             Log.w("KivoVideo","Playback timeout " + e.getErrorCodeName());
             state = TIMED_OUT;
         } else fail(e.getErrorCodeName());
+    }
+    private void blocked() {
+        Log.w("KivoVideo","Lepton mixer stopped draining PCM");
+        state = OUTPUT_BLOCKED;
     }
     private void fail(String reason) {
         Log.e("KivoVideo","Playback failure " + reason);
@@ -220,6 +253,7 @@ public final class KivoVideo implements Player.Listener {
     public void close() {
         closed = true;
         worker.post(() -> {
+            if (output != null) { output.release(); output = null; }
             if (decoder != null) decoder.setOnFrameAvailableListener(null);
             if (player != null) { player.removeListener(this); player.release(); player = null; }
             if (surface != null) surface.release();
@@ -233,5 +267,75 @@ public final class KivoVideo implements Player.Listener {
             }
             thread.quitSafely();
         });
+    }
+
+    // Lepton can stop consuming PCM when the mixer wakes from standby. Keep a single
+    // silent, hardware-paced loop across pauses, seeks and short gaps between players.
+    // Its playback head also gives us an independent clock, even before Media3 starts.
+    private static final class LeptonOutput {
+        private static final ScheduledExecutorService cleanup = Executors.newSingleThreadScheduledExecutor();
+        private static AudioTrack track;
+        private static int users, generation;
+        private int head;
+        private long lastMovement;
+
+        static synchronized LeptonOutput acquire() {
+            if (track == null) {
+                final int frames = 12000;
+                byte[] silence = new byte[frames * 4];
+                try {
+                    track = new AudioTrack.Builder()
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                            .setAudioFormat(new AudioFormat.Builder()
+                                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                                    .setSampleRate(48000).build())
+                            .setTransferMode(AudioTrack.MODE_STATIC)
+                            .setBufferSizeInBytes(silence.length).build();
+                    if (track.write(silence,0,silence.length) != silence.length
+                            || track.setLoopPoints(0,frames,-1) != AudioTrack.SUCCESS)
+                        throw new IllegalStateException("Cannot loop PCM");
+                    track.play();
+                } catch (RuntimeException e) {
+                    if (track != null) track.release();
+                    track = null;
+                    Log.w("KivoVideo","Lepton output check unavailable " + e.getClass().getSimpleName());
+                    return null; // Let normal Media3 playback work if static loops aren't supported.
+                }
+            }
+            LeptonOutput lease = new LeptonOutput();
+            lease.head = track.getPlaybackHeadPosition();
+            lease.lastMovement = SystemClock.elapsedRealtime();
+            users++;
+            return lease;
+        }
+
+        boolean moved() {
+            int next = track.getPlaybackHeadPosition();
+            if (next == head) return false;
+            head = next;
+            lastMovement = SystemClock.elapsedRealtime();
+            return true;
+        }
+        boolean stalled() { return SystemClock.elapsedRealtime() - lastMovement > 2500; }
+
+        void release() {
+            synchronized (LeptonOutput.class) {
+                if (--users != 0) return;
+                int ticket = ++generation;
+                cleanup.schedule(() -> {
+                    AudioTrack old;
+                    synchronized (LeptonOutput.class) {
+                        if (users != 0 || ticket != generation) return;
+                        old = track;
+                        track = null;
+                    }
+                    old.release();
+                    Log.i("KivoVideo","Lepton output released");
+                },15,TimeUnit.SECONDS);
+            }
+        }
     }
 }

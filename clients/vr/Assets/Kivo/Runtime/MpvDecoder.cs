@@ -7,7 +7,7 @@ using static System.Runtime.InteropServices.CallingConvention;
 
 namespace Kivo.VR
 {
-    internal enum MediaState { Opening, Ready, Ended, Failed, AudioStalled, TimedOut }
+    internal enum MediaState { Opening, Ready, Ended, Failed, AudioStalled, TimedOut, OutputBlocked }
 
     internal interface IDecoder : IDisposable
     {
