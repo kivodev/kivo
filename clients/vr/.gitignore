@@ -1,0 +1,13 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/obj/
+/Builds/
+/Assets/Kivo/Resources/Room*.jpg
+/Assets/Kivo/Resources/Room*.jpg.meta
+*.csproj
+!Tests/*.csproj
+*.sln*
+Tests/bin/
+Tests/obj/

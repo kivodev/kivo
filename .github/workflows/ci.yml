@@ -32,6 +32,7 @@ jobs:
       web: ${{ steps.files.outputs.web }}
       clients: ${{ steps.files.outputs.clients }}
       chromecast: ${{ steps.files.outputs.chromecast }}
+      vr: ${{ steps.files.outputs.vr }}
     steps:
       - id: files
         env:
@@ -41,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            printf '%s\n' full=true server=true web=true clients=true chromecast=true >> "$GITHUB_OUTPUT"
+            printf '%s\n' full=true server=true web=true clients=true chromecast=true vr=true >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=.github/workflows/ci.yml
@@ -63,7 +64,8 @@ jobs:
           # The native apps and their shared Kotlin core.
           clients() { has "$workflow|$make|^shared/|^clients/(core|android|apple)/"; }
           chromecast() { has "$workflow|^clients/chromecast/"; }
-          for job in server web clients chromecast; do out $job $job; done
+          vr() { has "$workflow|^clients/vr/"; }
+          for job in server web clients chromecast vr; do out $job $job; done
           cat "$GITHUB_OUTPUT"
 
   # Everything about the server's code but its tests: it builds, passes
@@ -283,3 +285,16 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+
+  # The VR client's API and playback checks, which need neither Unity nor a headset.
+  vr:
+    needs: changes
+    if: needs.changes.outputs.vr == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project clients/vr/Tests/Contract.csproj
