@@ -48,9 +48,9 @@ test('capabilities from what the device says', () => {
     { codec: 'hevc', delivery: ['file', 'stream'], profiles: ['Main', 'Main 10'], maxLevel: 5.1, maxBitDepth: 10,
       maxWidth: 3840, maxHeight: 2160, maxFrameRate: 60, hdr: ['hdr10', 'hlg'], doviFallback: true, dolbyVision: [{ profile: 8 }] },
   ]);
-  // E-AC-3 passes through from a file; a stream has it in AAC.
+  // E-AC-3 passes through from a file; a stream has it in stereo AAC.
   assert.deepEqual(caps.audio, [
-    { codec: 'aac', delivery: ['file', 'stream'], maxChannels: 6 },
+    { codec: 'aac', delivery: ['file', 'stream'], maxChannels: 2 },
     { codec: 'eac3', delivery: ['file'], maxChannels: 6 },
   ]);
   assert.deepEqual(caps.file, { containers: ['mp4'], trackSelection: false });

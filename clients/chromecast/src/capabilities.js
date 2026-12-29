@@ -34,16 +34,16 @@ const dolbyVisionCandidates = [
   { profile: 8, codecs: 'dvh1.08.06' },
 ];
 
-// Audio in MP4, with the channels each reaches the TV with. A codec the TV
-// only passes through (AC-3, E-AC-3) is offered only where the device says
-// it plays it, which it does only when the TV or receiver decodes it.
+// Audio in MP4, with the channels each reaches the TV with. Decoded codecs
+// stay stereo because Cast OS rejects multi-channel AAC in MSE; surround is
+// AC-3 or E-AC-3 passthrough, offered only when the TV or receiver decodes it.
 const audioCandidates = [
-  { codec: 'aac', codecs: 'mp4a.40.2', channels: 6 },
+  { codec: 'aac', codecs: 'mp4a.40.2', channels: 2 },
   { codec: 'mp3', codecs: 'mp4a.40.34', channels: 2 },
   { codec: 'ac3', codecs: 'ac-3', channels: 6 },
   { codec: 'eac3', codecs: 'ec-3', channels: 6 },
-  { codec: 'opus', codecs: 'opus', channels: 6 },
-  { codec: 'flac', codecs: 'flac', channels: 6 },
+  { codec: 'opus', codecs: 'opus', channels: 2 },
+  { codec: 'flac', codecs: 'flac', channels: 2 },
 ];
 
 /** The audio a stream carries: what Media Source Extensions take in fragmented MP4. */
