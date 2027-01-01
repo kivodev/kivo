@@ -1,0 +1,5 @@
+-- Released apps left stores at version 1 (0.6.0 to 0.7.2) and 5 (up to
+-- 0.5.1), with the same download tables. Versions only go up: a device
+-- refuses to open a store newer than the app's schema, so keep the last
+-- migration.
+DROP TABLE IF EXISTS server_check;
