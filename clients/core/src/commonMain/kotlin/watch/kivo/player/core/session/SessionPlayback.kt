@@ -54,10 +54,11 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
     /**
      * A work for the player: as it was downloaded at once, when it's
      * downloaded, so it shows without the server; then the server's, as
-     * it answers and as it changes.
+     * it answers and as it changes. A download store that can't be read
+     * leaves the server's alone.
      */
     internal fun playableWork(id: String): Flow<Load<WorkDetail>> = flow {
-        core.downloads?.storedWork(id)?.let { emit(Load.Loaded(it)) }
+        quietly { core.downloads?.storedWork(id) }?.let { emit(Load.Loaded(it)) }
         emitAll(session.library.work(id))
     }
 

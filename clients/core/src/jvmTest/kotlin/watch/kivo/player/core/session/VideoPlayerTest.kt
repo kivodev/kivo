@@ -17,6 +17,7 @@ import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.answer
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
@@ -164,6 +165,15 @@ class VideoPlayerTest {
         assertEquals("m1", screen.work?.id)
         assertEquals("v1", screen.version?.id)
         player.dispose()
+    }
+
+    @Test
+    fun aWorkIsTheServersWhenTheDownloadStoreCantBeRead() = runTest {
+        val p = Players(this, withDownloads = true, works = listOf(movie))
+        val session = p.session()
+        p.h.device.downloads!!.driver.execute(null, "DROP TABLE download", 0)
+
+        assertEquals("m1", session.playback.playableWork("m1").answer()?.id)
     }
 
     @Test
